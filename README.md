@@ -30,7 +30,7 @@ psql postgres -c "ALTER USER sunny PASSWORD 'sunny';"
 createdb -O sunny sunnymart
 
 # แล้วรัน (ในโฟลเดอร์โปรเจกต์)
-pnpm setup      # เช็ก Node/pnpm, สร้าง apps/api/.env พร้อมกุญแจ, install, สร้างตาราง, ใส่ข้อมูลคอนโด
+pnpm bootstrap  # เช็ก Node/pnpm, สร้าง apps/api/.env พร้อมกุญแจ, install, สร้างตาราง, ใส่ข้อมูลคอนโด
 pnpm dev        # API :3000 + หน้าเว็บ :5173
 ```
 เปิด **http://localhost:5173**
@@ -58,7 +58,7 @@ pnpm dev
 | `Unsupported engine ... current: v20` หรือ install ไม่ผ่าน | Node เก่าไป `brew install node@22` แล้ว `echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` (Mac Intel ใช้ `/usr/local/opt/...`) เปิด Terminal ใหม่ เช็ก `node -v` แล้ว `pnpm install` อีกครั้ง |
 | `sh: prisma: command not found` | `pnpm install` ยังไม่สำเร็จ (มักเพราะ Node เก่า) แก้ Node ก่อนแล้ว `pnpm install` ใหม่ |
 | `corepack enable` ใช้ไม่ได้ | `brew install pnpm` หรือ `npm install -g pnpm` |
-| คำสั่ง `node -e ... crypto` ใช้ไม่ได้ | ใช้ `openssl rand -base64 32` แทน หรือใช้ `pnpm setup` ซึ่งสร้างกุญแจให้ |
+| คำสั่ง `node -e ... crypto` ใช้ไม่ได้ | ใช้ `openssl rand -base64 32` แทน หรือใช้ `pnpm bootstrap` ซึ่งสร้างกุญแจให้ |
 | `Can't reach database server` / `P1001` | ฐานข้อมูลยังไม่เปิด: `docker compose up -d` หรือ `brew services start postgresql@16` |
 | `password authentication failed for user "sunny"` | สร้าง user ตามคำสั่ง Homebrew ด้านบน หรือแก้ `DATABASE_URL` ใน `apps/api/.env` ให้ตรงกับ Postgres ของคุณ |
 | `Cannot find module './generated/prisma/client.js'` | `pnpm --filter @sunnymart/api db:generate` |

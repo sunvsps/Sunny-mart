@@ -10,6 +10,7 @@
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @sunnymart/api db:migrate",
     "db:seed": "pnpm --filter @sunnymart/api db:seed",
-    "setup": "bash scripts/setup.sh"
+    "setup": "bash scripts/setup.sh",
+    "bootstrap": "bash scripts/setup.sh"
   }
 }
