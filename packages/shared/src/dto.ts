@@ -145,7 +145,12 @@ export type ShopCardDto = {
   /** Can a buyer order right now (open, within hours, or a round still taking orders) */
   orderable: boolean;
   zones: Zone[];
+  ownerId: string;
   ownerRoom: string;
+  ownerNickname: string;
+  menuCount: number;
+  /** Up to 3 dishes for the card preview, recommended first */
+  topItems: { id: string; name: string; priceSatang: number; photoUrl: string }[];
   rating: { avg: number; count: number } | null;
   openRound: Pick<RoundDto, 'id' | 'name' | 'cutAt' | 'deliverAt'> | null;
 };

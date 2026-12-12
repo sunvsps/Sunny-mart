@@ -75,8 +75,10 @@ export function toRoundDto(r: RoundFull, counts: Map<string, number>): RoundDto 
 }
 
 export const shopCardInclude = {
-  owner: { select: { room: true } },
+  owner: { select: { room: true, nickname: true } },
   rounds: { where: { status: 'open' }, orderBy: { cutAt: 'asc' }, take: 1 },
+  menuItems: { where: { archivedAt: null }, orderBy: [{ recommended: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }], take: 3 },
+  _count: { select: { menuItems: { where: { archivedAt: null } } } },
 } satisfies Prisma.ShopInclude;
 export type ShopCardRow = Prisma.ShopGetPayload<{ include: typeof shopCardInclude }>;
 
@@ -91,7 +93,11 @@ export function toShopCard(shop: ShopCardRow, rating: { avg: number; count: numb
     status: effectiveStatus(shop, now),
     orderable: shop.mode === 'now' ? isNowOrderable(shop, now) : !!open,
     zones: shop.zones as Zone[],
+    ownerId: shop.ownerId,
     ownerRoom: shop.owner.room,
+    ownerNickname: shop.owner.nickname,
+    menuCount: shop._count.menuItems,
+    topItems: shop.menuItems.slice(0, 3).map((m) => ({ id: m.id, name: m.name, priceSatang: m.priceSatang, photoUrl: m.photoUrl })),
     rating,
     openRound: open ? { id: open.id, name: open.name, cutAt: open.cutAt.toISOString(), deliverAt: open.deliverAt.toISOString() } : null,
   };

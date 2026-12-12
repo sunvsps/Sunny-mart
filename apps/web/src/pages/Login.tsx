@@ -8,7 +8,8 @@ import {
   type RegisterResponse,
 } from '@sunnymart/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Logo } from '../components/Logo';
+import { CONDO_NAME } from '../components/Logo';
+import { IconSun } from '../components/icons';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -47,15 +48,25 @@ export function LoginPage() {
       setStep({ kind: 'otp', phone: target, devCode: res.devCode });
     });
 
-  return (
-    <main className="onboard">
-      <header className="onboard-hero">
-        <Logo />
-        <h1>ตลาดของลูกบ้าน ในคอนโดเรา</h1>
-        <p>สั่งอาหารจากครัวเพื่อนบ้าน ซื้อขายของใช้ รับของที่ตึก A หรือ B ไม่มีค่าส่ง</p>
-      </header>
+  const head =
+    step.kind === 'otp'
+      ? { h: 'ใส่รหัส OTP', p: `ส่ง SMS รหัส 6 หลักไปที่ ${maskPhone(step.phone)}` }
+      : step.kind === 'profile'
+        ? { h: 'ยินดีต้อนรับ!', p: 'บอกชื่อเล่นและเลขห้อง เพื่อนบ้านจะได้รู้ว่าซื้อขายกับใคร' }
+        : { h: 'ตลาดของลูกบ้าน ในคอนโดเรา', p: 'สั่งอาหารจากครัวเพื่อนบ้าน ซื้อขายเฟอร์นิเจอร์และของใช้ รับของที่ตึก A หรือ B ไม่มีค่าส่ง' };
 
-      <section className="card">
+  return (
+    <div className="onb">
+      <div className="top">
+        <div className="logo">
+          <IconSun />
+          SunnyMart
+        </div>
+        <div className="condo">{CONDO_NAME}</div>
+        <h1>{head.h}</h1>
+        <div>{head.p}</div>
+      </div>
+      <div className="pad">
         {step.kind === 'phone' && (
           <PhoneStep
             phone={phone}
@@ -100,12 +111,12 @@ export function LoginPage() {
         )}
 
         {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+          <div className="ban" role="alert">
+            <b>{error}</b>
+          </div>
         )}
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
 
@@ -117,8 +128,7 @@ function PhoneStep(props: { phone: string; setPhone: (v: string) => void; busy: 
         props.onSubmit();
       }}
     >
-      <h2>เข้าสู่ระบบหรือสมัครด้วยเบอร์มือถือ</h2>
-      <label htmlFor="phone">เบอร์มือถือ</label>
+      <label htmlFor="phone" style={{ marginTop: 0 }}>เบอร์โทร</label>
       <input
         id="phone"
         type="tel"
@@ -130,10 +140,11 @@ function PhoneStep(props: { phone: string; setPhone: (v: string) => void; busy: 
         required
         autoFocus
       />
-      <button className="btn btn-primary" disabled={props.busy}>
+      <p className="note">เบอร์โทรใช้รับรหัส OTP เพื่อเข้าสู่ระบบ ไม่แสดงให้คนอื่นเห็น</p>
+      <button className="btn y" disabled={props.busy} style={{ marginTop: 14 }}>
         {props.busy ? 'กำลังส่งรหัส…' : 'ขอรหัส OTP'}
       </button>
-      <p className="note">ยืนยันเบอร์ด้วย OTP แล้วใช้ได้ทันที ไม่ต้องรอแอดมินอนุมัติ</p>
+      <p className="note" style={{ textAlign: 'center' }}>ยืนยันเบอร์ด้วย OTP แล้วใช้ได้ทันที ไม่ต้องรอแอดมินอนุมัติ</p>
     </form>
   );
 }
@@ -166,13 +177,12 @@ function OtpStep(props: {
         props.onSubmit(code);
       }}
     >
-      <h2>ใส่รหัส 6 หลัก</h2>
-      <p className="note">ส่งรหัส OTP ไปที่ {maskPhone(props.phone)} แล้ว</p>
-      <label htmlFor="otp">รหัส OTP</label>
+      <label htmlFor="otp" style={{ marginTop: 0 }}>รหัส OTP</label>
       <input
         id="otp"
         ref={ref}
-        className="otp-input"
+        className="otpin"
+        placeholder="••••••"
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="\d{6}"
@@ -181,23 +191,23 @@ function OtpStep(props: {
         onChange={(e) => change(e.target.value)}
         required
       />
+      <button className="btn y" style={{ marginTop: 14 }} disabled={props.busy || code.length !== OTP_LENGTH}>
+        {props.busy ? 'กำลังตรวจสอบ…' : 'ยืนยันและเข้าตลาด'}
+      </button>
       {props.devCode && (
-        <button type="button" className="btn btn-ghost dev" onClick={() => change(props.devCode!)}>
-          โหมดทดสอบ: ใส่รหัส {props.devCode}
+        <button type="button" className="btn sim" style={{ marginTop: 8 }} onClick={() => change(props.devCode!)}>
+          โหมดทดสอบ: ใส่รหัส {props.devCode} ให้
         </button>
       )}
-      <button className="btn btn-primary" disabled={props.busy || code.length !== OTP_LENGTH}>
-        {props.busy ? 'กำลังตรวจสอบ…' : 'ยืนยัน'}
-      </button>
-      <div className="row">
-        <button type="button" className="btn btn-ghost" disabled={props.resendIn > 0 || props.busy} onClick={props.onResend}>
-          {props.resendIn > 0 ? `ส่งใหม่ได้ใน ${props.resendIn} วิ` : 'ส่งรหัสอีกครั้ง'}
+      <div className="two" style={{ marginTop: 10 }}>
+        <button type="button" className="btn g" disabled={props.resendIn > 0 || props.busy} onClick={props.onResend}>
+          {props.resendIn > 0 ? `ส่งใหม่ใน ${props.resendIn} วิ` : 'ส่งรหัสอีกครั้ง'}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={props.onBack}>
+        <button type="button" className="btn g" onClick={props.onBack}>
           แก้เบอร์โทร
         </button>
       </div>
-      <p className="note">รหัสใช้ได้ 5 นาที</p>
+      <p className="note">รหัสใช้ได้ 5 นาที ไม่ต้องรอแอดมินอนุมัติ ยืนยันเบอร์แล้วใช้ได้ทันที</p>
     </form>
   );
 }
@@ -218,29 +228,27 @@ function ProfileStep(props: {
         if (consent) props.onSubmit({ nickname, room, building, pdpaConsent: true });
       }}
     >
-      <h2>ยินดีต้อนรับ! บอกเราอีกนิด</h2>
-      <label htmlFor="nickname">ชื่อเล่น</label>
+      <label htmlFor="nickname" style={{ marginTop: 0 }}>ชื่อเล่น</label>
       <input id="nickname" maxLength={30} placeholder="เช่น ซันนี่" value={nickname} onChange={(e) => setNickname(e.target.value)} required />
       <label htmlFor="room">เลขห้อง</label>
       <input id="room" maxLength={12} placeholder="เช่น A-1205" value={room} onChange={(e) => setRoom(e.target.value)} required />
-      <fieldset className="chips">
-        <legend>รับของที่ตึกไหนเป็นประจำ</legend>
+      <label>รับของที่ตึกไหนเป็นประจำ</label>
+      <div className="chips2">
         {(['A', 'B'] as const).map((b) => (
-          <label key={b} className={`chip ${building === b ? 'on' : ''}`}>
+          <label key={b} className="radio" style={{ flex: 1 }}>
             <input type="radio" name="building" value={b} checked={building === b} onChange={() => setBuilding(b)} />
             ตึก {b}
           </label>
         ))}
-      </fieldset>
-      <p className="note">ระบบเลือกตึกนี้ไว้ให้ก่อนตอนสั่ง เปลี่ยนได้ทุกครั้ง</p>
-      <label className="consent">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-        <span>
-          ยินยอมให้เก็บเบอร์โทรและสลิปโอนเงินไว้ 1 ปี เพื่อใช้ตรวจสอบเมื่อมีข้อพิพาทหรือการโกง เฉพาะแอดมินดูได้
-          ตามนโยบายความเป็นส่วนตัว
+      </div>
+      <p className="note">ใช้เป็นจุดวางของตั้งต้นตอนสั่ง เปลี่ยนได้ทุกครั้ง</p>
+      <label className="radio" style={{ alignItems: 'flex-start', marginTop: 14 }}>
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ marginTop: 3 }} />
+        <span style={{ fontSize: 14 }}>
+          ยินยอมให้เก็บเบอร์โทรและสลิปโอนเงินไว้ 1 ปี เพื่อใช้ตรวจสอบเมื่อมีข้อพิพาทหรือการโกง เฉพาะแอดมินดูได้ ตามนโยบายความเป็นส่วนตัว
         </span>
       </label>
-      <button className="btn btn-primary" disabled={props.busy || !consent}>
+      <button className="btn y" disabled={props.busy || !consent}>
         {props.busy ? 'กำลังสมัคร…' : 'เริ่มใช้ SunnyMart'}
       </button>
     </form>

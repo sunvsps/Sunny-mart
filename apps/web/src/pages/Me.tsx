@@ -15,41 +15,55 @@ export function MePage() {
   const setBuilding = (building: Building) => run(async () => setMe(await api<Me>('/me', { method: 'PATCH', body: { building } })), `รับของที่ตึก ${building}`).catch(() => undefined);
 
   return (
-    <main className="page">
-      <TopBar title="ฉัน" back={false} />
-      <section className="pad hello">
-        <span className="avatar">{me.nickname.slice(0, 1)}</span>
-        <div>
-          <b>{me.nickname}</b>
-          <div className="note">ห้อง {me.room} · {me.phoneMasked}</div>
-          <div className="note">{me.condoName}</div>
+    <>
+      <div className="top">
+        <div className="row">
+          <div className="seller">
+            <span className="av" style={{ background: '#1d1a10', color: 'var(--sun)', width: 56, height: 56, fontSize: 22 }}>
+              {me.nickname.slice(0, 1)}
+            </span>
+            <div>
+              <b style={{ fontSize: 20, fontFamily: 'Prompt' }}>{me.nickname}</b>
+              <div>
+                ห้อง {me.room} · รับของที่ตึก {me.building}
+              </div>
+              <div style={{ fontSize: 14, opacity: 0.8 }}>
+                {me.phoneMasked} · {me.condoName}
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-      <section className="card-block">
-        <b>รับของที่ตึกไหนเป็นประจำ</b>
-        <div className="chips">
+      </div>
+      <div className="pad">
+        <Link className="btn g" to="/seller">
+          ดูร้านของฉัน
+        </Link>
+        <label>จุดวางของประจำ</label>
+        <div className="chips2">
           {(['A', 'B'] as const).map((b) => (
-            <button key={b} className={`chip ${me.building === b ? 'on' : ''}`} disabled={busy} onClick={() => me.building !== b && setBuilding(b)}>ตึก {b}</button>
+            <button key={b} className={`chip ${me.building === b ? 'on' : ''}`} disabled={busy} onClick={() => me.building !== b && setBuilding(b)}>
+              ตึก {b}
+            </button>
           ))}
         </div>
-        <p className="note">ระบบเลือกตึกนี้ไว้ให้ก่อนตอนสั่ง เปลี่ยนได้ในหน้าตะกร้า</p>
-      </section>
-      <section className="card-block">
-        <b>PromptPay สำหรับขายของมือสอง</b>
-        <div className="row">
-          <input inputMode="numeric" placeholder="เบอร์โทรหรือเลขบัตรประชาชน" value={pp} onChange={(e) => setPp(e.target.value)} aria-label="PromptPay" />
-          <button className="btn btn-primary small" disabled={busy || !pp} onClick={() => run(() => api('/me/promptpay', { method: 'PUT', body: { promptpayId: pp } }), 'บันทึก PromptPay แล้ว').then(() => setPp('')).catch(() => undefined)}>บันทึก</button>
+        <p className="note">ตอนสั่งจะเลือกตึกนี้ไว้ให้ก่อน เปลี่ยนได้ในหน้าสั่ง</p>
+        <label htmlFor="pp">PromptPay สำหรับรับเงิน (ขายของมือสอง)</label>
+        <div className="two" style={{ gridTemplateColumns: '1fr auto' }}>
+          <input id="pp" inputMode="numeric" placeholder="เบอร์โทรหรือเลขบัตรประชาชน" value={pp} onChange={(e) => setPp(e.target.value)} />
+          <button className="btn" style={{ width: 'auto', padding: '0 18px' }} disabled={busy || !pp} onClick={() => run(() => api('/me/promptpay', { method: 'PUT', body: { promptpayId: pp } }), 'บันทึก PromptPay แล้ว').then(() => setPp('')).catch(() => undefined)}>
+            บันทึก
+          </button>
         </div>
         <p className="note">ร้านอาหารตั้ง PromptPay แยกในหน้าตั้งค่าร้าน</p>
-      </section>
-      <section className="card-block">
-        <div className="row-between">
+      </div>
+      <section className="box" style={{ margin: '12px 16px' }}>
+        <div className="kv">
           <b>ของที่ฉันลงขาย</b>
-          <Link to="/sell/new" className="btn-link">+ ลงขาย</Link>
+          <Link to="/sell/new" className="lnk">+ ลงขาย</Link>
         </div>
         {listings.data?.length === 0 && <p className="note">ยังไม่มี</p>}
         {listings.data?.map((l) => (
-          <Link key={l.id} to={`/listing/${l.id}`} className="row-between line">
+          <Link key={l.id} to={`/listing/${l.id}`} className="kv posrow">
             <span>{l.title}</span>
             <span><Money satang={l.priceSatang} /> · {l.status === 'active' ? `เหลือ ${l.qty}` : l.status === 'sold' ? 'ขายแล้ว' : 'ปิดแล้ว'}</span>
           </Link>
@@ -57,16 +71,16 @@ export function MePage() {
       </section>
       {me.role === 'admin' && (
         <section className="pad">
-          <Link to="/admin" className="btn btn-outline">🛡 หน้าแอดมิน</Link>
+          <Link to="/admin" className="btn g">🛡 หน้าแอดมิน</Link>
         </section>
       )}
       <section className="pad">
-        <details className="privacy">
+        <details className="box">
           <summary>ความเป็นส่วนตัวของข้อมูล</summary>
           <p>เราเก็บเบอร์โทรเต็มและสลิปโอนเงินแบบเข้ารหัส 1 ปีหลังออเดอร์จบ เพื่อใช้ตรวจสอบเมื่อมีข้อพิพาทหรือการโกง เฉพาะแอดมินเปิดดูได้ และทุกครั้งที่เปิดดูจะถูกบันทึกไว้ คนอื่นเห็นแค่ชื่อเล่นและเลขห้อง แชทในออเดอร์ลบอัตโนมัติ 12 ชั่วโมงหลังออเดอร์จบ</p>
         </details>
-        <button className="btn btn-ghost" onClick={() => void signOut()}>ออกจากระบบ</button>
+        <button className="btn g" onClick={() => void signOut()}>ออกจากระบบ</button>
       </section>
-    </main>
+    </>
   );
 }

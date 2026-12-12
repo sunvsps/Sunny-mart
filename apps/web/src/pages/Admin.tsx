@@ -18,7 +18,7 @@ const askReason = (what: string) => {
 export function AdminPage() {
   const [tab, setTab] = useState<'health' | 'reports' | 'users' | 'audit'>('health');
   return (
-    <main className="page">
+    <>
       <TopBar title="แอดมิน" />
       <div className="pad">
         <Segmented label="แอดมิน" value={tab} onChange={setTab} options={[{ value: 'health', label: 'สุขภาพระบบ' }, { value: 'reports', label: 'รายงาน' }, { value: 'users', label: 'สมาชิก' }, { value: 'audit', label: 'Audit log' }]} />
@@ -27,7 +27,7 @@ export function AdminPage() {
       {tab === 'reports' && <ReportsTab />}
       {tab === 'users' && <UsersTab />}
       {tab === 'audit' && <AuditTab />}
-    </main>
+    </>
   );
 }
 
@@ -36,7 +36,7 @@ function HealthTab() {
   if (!data) return <Loading />;
   return (
     <section className="pad">
-      <div className="stats">
+      <div className="two">
         <div><b>{data.ordersToday}</b><span>ออเดอร์วันนี้</span></div>
         <div><b>{data.openShops}</b><span>ร้านเปิด</span></div>
         <div><b>{data.slipsWaiting}</b><span>สลิปรอตรวจ</span></div>
@@ -57,13 +57,13 @@ function ReportsTab() {
     void run(() => api(`/admin/reports/${id}`, { method: 'PATCH', body: { status, result } }), 'อัปเดตแล้ว').then(reload).catch(() => undefined);
   };
   return (
-    <section className="list">
+    <section className="sec">
       {data.length === 0 && <p className="note pad">ไม่มีเรื่องค้าง 🎉</p>}
       {data.map((r) => (
-        <article key={r.id} className="order-card">
-          <div className="row-between">
+        <article key={r.id} className="hc">
+          <div className="kv">
             <b>{REPORT_REASONS[r.reason] ?? r.reason}</b>
-            <span className="pill pill-wait">{r.status === 'open' ? 'ใหม่' : 'กำลังดู'}</span>
+            <span className="pill">{r.status === 'open' ? 'ใหม่' : 'กำลังดู'}</span>
           </div>
           <div className="note">โดย {r.reporter.nickname} ห้อง {r.reporter.room} · {formatThaiDateTime(r.createdAt)}</div>
           {r.order && <Link to={`/order/${r.order.id}`}>ออเดอร์ #{r.order.number} {r.order.shop?.name}</Link>}
@@ -102,12 +102,12 @@ function UsersTab() {
   const { busy, run } = useAction();
   const [phones, setPhones] = useState<Record<string, string>>({});
   return (
-    <section className="list">
+    <section className="sec">
       <input type="search" placeholder="ค้นหาชื่อเล่น เลขห้อง หรือเบอร์ 4 ตัวท้าย" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาสมาชิก" />
       {!data && <Loading />}
       {data?.map((u) => (
-        <article key={u.id} className="order-card">
-          <div className="row-between">
+        <article key={u.id} className="hc">
+          <div className="kv">
             <b>{u.nickname} · ห้อง {u.room}</b>
             <span className={`pill ${u.status === 'active' ? 'pill-ok' : 'pill-bad'}`}>{u.status === 'active' ? 'ใช้งาน' : 'พักบัญชี'}</span>
           </div>
@@ -138,11 +138,11 @@ function AuditTab() {
   if (!data) return <Loading />;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   return (
-    <section className="card-block">
+    <section className="box">
       <p className="note">บันทึกนี้แก้หรือลบไม่ได้ เก็บ 1 ปี</p>
       {data.items.map((a) => (
         <div key={a.id} className="audit-row">
-          <div className="row-between">
+          <div className="kv">
             <b>{a.action}</b>
             <span className="note">{formatThaiDateTime(a.at)}</span>
           </div>
@@ -153,9 +153,9 @@ function AuditTab() {
         </div>
       ))}
       <div className="pager">
-        <button className="btn btn-ghost small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</button>
+        <button className="lnk" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</button>
         <span>หน้า {page}/{pages}</span>
-        <button className="btn btn-ghost small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>›</button>
+        <button className="lnk" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>›</button>
       </div>
     </section>
   );

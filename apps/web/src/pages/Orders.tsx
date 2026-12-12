@@ -1,37 +1,57 @@
-import { formatThaiDateTime, type OrderDto, type Paged } from '@sunnymart/shared';
+import { formatBaht, formatThaiTime, type OrderDto, type Paged } from '@sunnymart/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Empty, ErrorBox, Loading, Money, Segmented, StatusPill, TopBar } from '../components/ui';
+import { ErrorBox, Loading, Segmented, StatusPill, TopBar } from '../components/ui';
 import { useApi } from '../lib/hooks';
 
+/** My orders, bought and sold (prototype `vOrders`). */
 export function OrdersPage() {
-  const [tab, setTab] = useState<'active' | 'past'>('active');
-  const { data, error, reload } = useApi<Paged<OrderDto>>(`/orders?scope=buyer&tab=${tab}`, { pollMs: 15_000 });
+  const [seg, setSeg] = useState<'buyer' | 'seller'>('buyer');
+  const active = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&tab=active&pageSize=50`, { pollMs: 15_000 });
+  const past = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&tab=past&pageSize=30`);
+  const row = (o: OrderDto) => {
+    const w = seg === 'buyer' ? o.seller : o.buyer;
+    return (
+      <Link key={o.id} className="oc" to={`/order/${o.id}`}>
+        <div style={{ flex: 1 }}>
+          <b>{o.shop?.name ?? o.listing?.title}</b>
+          <div className="meta">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</div>
+          <div className="meta">
+            {seg === 'buyer' ? 'จาก ' : 'ลูกค้า '}
+            {w.nickname} · ห้อง {w.room} · {formatBaht(o.totalSatang)} · {formatThaiTime(o.placedAt)}
+          </div>
+          <StatusPill order={o} />
+          {seg === 'buyer' && o.status === 'completed' && o.shop && <span className="qa" style={{ marginLeft: 6 }}>สั่งอีกครั้ง</span>}
+        </div>
+      </Link>
+    );
+  };
   return (
-    <main className="page">
+    <>
       <TopBar title="ออเดอร์ของฉัน" back={false} />
-      <div className="pad">
-        <Segmented label="สถานะ" value={tab} onChange={setTab} options={[{ value: 'active', label: 'กำลังดำเนินการ' }, { value: 'past', label: 'ประวัติ' }]} />
-      </div>
-      {error && <ErrorBox message={error} onRetry={reload} />}
-      {!data && !error && <Loading />}
-      {data?.items.length === 0 && <Empty icon="🧾" title={tab === 'active' ? 'ยังไม่มีออเดอร์ที่กำลังทำ' : 'ยังไม่มีประวัติ'} />}
-      <section className="list">
-        {data?.items.map((o) => (
-          <Link key={o.id} to={`/order/${o.id}`} className="order-card">
-            <div className="row-between">
-              <b>{o.shop?.name ?? o.listing?.title}</b>
-              <StatusPill order={o} />
-            </div>
-            <div className="note">
-              #{o.number} · {formatThaiDateTime(o.placedAt)} · {o.items.map((i) => `${i.name} x${i.qty}`).join(', ')}
-            </div>
-            <b>
-              <Money satang={o.totalSatang} />
-            </b>
+      <Segmented label="ที่ซื้อหรือที่ขาย" value={seg} onChange={setSeg} options={[{ value: 'buyer', label: 'ที่ซื้อ' }, { value: 'seller', label: 'ที่ขาย' }]} />
+      <div className="sec">
+        {seg === 'seller' && (
+          <Link className="btn y" style={{ marginBottom: 12 }} to="/seller/sales">
+            สรุปยอดขาย (POS)
           </Link>
-        ))}
-      </section>
-    </main>
+        )}
+        {active.error && <ErrorBox message={active.error} onRetry={active.reload} />}
+        {!active.data && !active.error && <Loading />}
+        {!!active.data?.items.length && (
+          <>
+            <div className="oh">กำลังดำเนินการ</div>
+            {active.data.items.map(row)}
+          </>
+        )}
+        {!!past.data?.items.length && (
+          <>
+            <div className="oh">ประวัติ</div>
+            {past.data.items.map(row)}
+          </>
+        )}
+        {active.data && past.data && !active.data.items.length && !past.data.items.length && <div className="empty">ยังไม่มีออเดอร์</div>}
+      </div>
+    </>
   );
 }

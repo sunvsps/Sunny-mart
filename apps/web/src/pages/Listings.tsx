@@ -18,9 +18,9 @@ export function ListingPage() {
   if (!l) return <Loading />;
   const mine = l.seller.id === me?.id;
   return (
-    <main className="page">
+    <>
       <TopBar title={l.kind === 'preorder' ? 'พรีออเดอร์' : 'ของมือสอง'} />
-      <div className="gallery">
+      <div className="strip">
         {l.photoUrls.map((p) => (
           <Img key={p} src={p} alt={l.title} className="gallery-img" />
         ))}
@@ -35,9 +35,9 @@ export function ListingPage() {
           {l.closeAt && ` · ปิดรับ ${formatThaiDateTime(l.closeAt)}`}
           {l.deliverAt && ` · ส่ง ${formatThaiDateTime(l.deliverAt)}`}
         </p>
-        {l.status !== 'active' && <div className="banner banner-bad">{l.status === 'sold' ? 'ขายแล้ว' : 'ปิดประกาศแล้ว'}</div>}
+        {l.status !== 'active' && <div className="ban">{l.status === 'sold' ? 'ขายแล้ว' : 'ปิดประกาศแล้ว'}</div>}
         {mine && l.status === 'active' && (
-          <button className="btn btn-outline" disabled={busy} onClick={() => run(() => api(`/my/listings/${l.id}/close`, { body: {} }), 'ปิดประกาศแล้ว').then(() => nav(-1)).catch(() => undefined)}>
+          <button className="btn g" disabled={busy} onClick={() => run(() => api(`/my/listings/${l.id}/close`, { body: {} }), 'ปิดประกาศแล้ว').then(() => nav(-1)).catch(() => undefined)}>
             ปิดประกาศ
           </button>
         )}
@@ -57,7 +57,7 @@ export function ListingPage() {
               </div>
             )}
             <button
-              className="btn btn-primary"
+              className="btn y"
               disabled={busy || !l.pickup.includes(zone)}
               onClick={() => run(async () => nav(`/order/${(await api<OrderDto>(`/listings/${l.id}/order`, { body: { qty, zone } })).id}`), 'สั่งแล้ว รอผู้ขายยืนยัน').catch(() => undefined)}
             >
@@ -66,7 +66,7 @@ export function ListingPage() {
           </>
         )}
       </section>
-    </main>
+    </>
   );
 }
 
@@ -114,10 +114,10 @@ export function SellNewPage() {
     }, 'ลงขายแล้ว').catch(() => undefined);
 
   return (
-    <main className="page">
+    <>
       <TopBar title="ลงขาย" />
-      <form className="form pad" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <div className="rule">🚫 {BANNED_RULE_TEXT}</div>
+      <form className="pad" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div className="ban">🚫 {BANNED_RULE_TEXT}</div>
         <div className="chips">
           <button type="button" className={`chip ${kind === 'used' ? 'on' : ''}`} onClick={() => setKind('used')}>ของมือสอง</button>
           <button type="button" className={`chip ${kind === 'preorder' ? 'on' : ''}`} onClick={() => setKind('preorder')}>พรีออเดอร์ / ฝากหิ้ว</button>
@@ -159,11 +159,11 @@ export function SellNewPage() {
             <input id="ldv" type="datetime-local" value={deliverAt} onChange={(e) => setDeliverAt(e.target.value)} />
           </>
         )}
-        {bannedMsg && <div className="banner banner-bad">{bannedMsg}</div>}
-        <button className="btn btn-primary" disabled={busy || !photos.length || !title.trim() || !/^\d+(\.\d{1,2})?$/.test(price) || !pickup.length}>
+        {bannedMsg && <div className="ban">{bannedMsg}</div>}
+        <button className="btn y" disabled={busy || !photos.length || !title.trim() || !/^\d+(\.\d{1,2})?$/.test(price) || !pickup.length}>
           {busy ? 'กำลังลงขาย…' : !photos.length ? 'ใส่รูปอย่างน้อย 1 รูป' : bannedMsg ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และลงขาย' : 'ลงขาย'}
         </button>
       </form>
-    </main>
+    </>
   );
 }

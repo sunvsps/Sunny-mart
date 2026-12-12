@@ -57,7 +57,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
           </button>
         ))}
       </div>
-      <label className="switch">
+      <label className="opt">
         <input type="checkbox" checked={hasHours} onChange={(e) => setHasHours(e.target.checked)} />
         <span>ตั้งเวลาเปิด-ปิด (นอกเวลาปิดรับเอง)</span>
       </label>
@@ -73,14 +73,14 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
           </div>
         </div>
       )}
-      <label className="switch">
+      <label className="opt">
         <input type="checkbox" checked={payFirst} onChange={(e) => setPayFirst(e.target.checked)} />
         <span>พรีออเดอร์: เก็บเงินก่อนทำ (กันซื้อของมาแล้วไม่มีคนรับ)</span>
       </label>
-      <button className="btn btn-primary" disabled={busy || !name.trim() || !promptpay.trim() || !zones.length}>
+      <button className="btn y" disabled={busy || !name.trim() || !promptpay.trim() || !zones.length}>
         {busy ? 'กำลังบันทึก…' : initial ? 'บันทึก' : 'เปิดร้านเลย'}
       </button>
-      {!initial && <p className="note center">เปิดได้ทันที ไม่ต้องรอแอดมินอนุมัติ</p>}
+      {!initial && <p className="note">เปิดได้ทันที ไม่ต้องรอแอดมินอนุมัติ</p>}
     </form>
   );
 }

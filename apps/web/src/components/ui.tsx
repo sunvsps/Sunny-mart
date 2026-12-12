@@ -1,74 +1,115 @@
 import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { Logo } from './Logo';
+import { CONDO_NAME } from './Logo';
+import { IconBack, IconBag, IconCart, IconHome, IconMe, IconSearch, IconShop, IconSun, IconX } from './icons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
 export function TopBar({ title, back = true, right }: { title?: ReactNode; back?: boolean; right?: ReactNode }) {
   const nav = useNavigate();
   return (
-    <header className="topbar">
-      {back ? (
-        <button className="icon-btn" aria-label="ย้อนกลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
-          ‹
+    <div className="bar">
+      {back && (
+        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+          <IconBack />
         </button>
-      ) : (
-        <Logo />
       )}
-      {title && <h1 className="topbar-title">{title}</h1>}
-      <div className="topbar-right">{right}</div>
+      <h2 style={back ? undefined : { paddingLeft: 6 }}>{title}</h2>
+      {right && <div style={{ marginLeft: 'auto' }}>{right}</div>}
+    </div>
+  );
+}
+
+/** Yellow header with logo, room chip, condo name and the search box (prototype `top()`). */
+export function HomeTop({ room, onSearch }: { room: string; onSearch: () => void }) {
+  return (
+    <header className="top">
+      <div className="row">
+        <div className="logo">
+          <IconSun />
+          SunnyMart
+        </div>
+        <span className="who">ห้อง {room}</span>
+      </div>
+      <div className="condo">{CONDO_NAME}</div>
+      <small>ตลาดลูกบ้าน · ซื้อขายกับเพื่อนบ้านในคอนโดเดียวกัน</small>
+      <button className="fakeq" onClick={onSearch}>
+        <IconSearch />
+        สั่งอะไรดี?
+      </button>
     </header>
   );
 }
 
-export function BottomNav() {
-  const { count } = useCart();
-  const item = (to: string, icon: string, label: string, badge?: number) => (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-item ${isActive ? 'on' : ''}`}>
-      <span className="nav-icon" aria-hidden>
-        {icon}
-        {!!badge && <span className="badge">{badge}</span>}
-      </span>
-      {label}
+export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
+  const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+      <span className="i">{icon}</span>
+      {label + (badge ? ` (${badge})` : '')}
     </NavLink>
   );
   return (
-    <nav className="bottom-nav" aria-label="เมนูหลัก">
-      {item('/', '🏠', 'หน้าแรก')}
-      {item('/cart', '🧺', 'ตะกร้า', count)}
-      {item('/orders', '🧾', 'ออเดอร์')}
-      {item('/seller', '🏪', 'ร้านของฉัน')}
-      {item('/me', '🙂', 'ฉัน')}
+    <nav className="nav" aria-label="เมนูหลัก">
+      {item('/', <IconHome />, 'หน้าแรก')}
+      {item('/orders', <IconBag />, 'ออเดอร์', buyerBadge)}
+      {item('/seller', <IconShop />, 'ร้านของฉัน', sellerBadge)}
+      {item('/me', <IconMe />, 'ฉัน')}
     </nav>
   );
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+/** Floating cart button, shown whenever something is in any basket (prototype `.cfab`). */
+export function CartFab({ low }: { low?: boolean }) {
+  const { shops, count, totalSatang } = useCart();
+  const nav = useNavigate();
+  if (!count) return null;
   return (
-    <dialog ref={ref} className="sheet" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
-      <div className="sheet-body">
-        <div className="sheet-head">
-          {title && <h2>{title}</h2>}
-          <button className="icon-btn" aria-label="ปิด" onClick={onClose}>
-            ×
+    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`รถเข็นของฉัน ${count} รายการ จาก ${shops.length} ร้าน`}>
+      <IconCart />
+      <i>{count}</i>
+      <span>{shops.length > 1 ? `${shops.length} ร้าน` : formatBaht(totalSatang)}</span>
+    </button>
+  );
+}
+
+/** Bottom sheet (prototype `.shade` + `.sheet`). */
+export function Sheet({ open, onClose, title, hero, children, foot }: { open: boolean; onClose: () => void; title?: string; hero?: ReactNode; children: ReactNode; foot?: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-label={title}>
+        {hero}
+        {hero ? (
+          <button className="ib x" aria-label="ปิด" onClick={onClose}>
+            <IconX />
           </button>
+        ) : null}
+        <div className="pad">
+          {!hero && (
+            <div className="kv" style={{ alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: 20 }}>{title}</h2>
+              <button className="ib" aria-label="ปิด" onClick={onClose}>
+                <IconX />
+              </button>
+            </div>
+          )}
+          {children}
         </div>
-        {open && children}
+        {foot}
       </div>
-    </dialog>
+    </div>
   );
 }
 
@@ -79,11 +120,11 @@ export function Toaster() {
   }, []);
   useEffect(() => {
     if (!t) return;
-    const h = setTimeout(() => setT(null), t.kind === 'error' ? 4000 : 2500);
+    const h = setTimeout(() => setT(null), t.kind === 'error' ? 4000 : 2200);
     return () => clearTimeout(h);
   }, [t]);
   return t ? (
-    <div className={`toast ${t.kind}`} role="status" key={t.id}>
+    <div className={`toast ${t.kind === 'error' ? 'error' : ''}`} role="status" key={t.id}>
       {t.msg}
     </div>
   ) : null;
@@ -114,22 +155,17 @@ export function orderHeadline(o: OrderDto): { text: string; tone: 'wait' | 'act'
 
 export function StatusPill({ order }: { order: OrderDto }) {
   const h = orderHeadline(order);
-  return <span className={`pill pill-${h.tone}`}>{h.text}</span>;
+  return <span className={`pill ${{ ok: 'done', bad: 'cancel', act: 'act', wait: 'wait' }[h.tone]}`}>{h.text}</span>;
 }
 
-/** Camera-first photo picker; compresses before handing the blob over. */
-export function PhotoPicker({ value, onChange, label = 'ถ่ายรูป / เลือกรูป', capture }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean }) {
+/** Camera-first photo picker; compresses before handing the blob over (prototype `.ph`). */
+export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <div className="photo-picker">
-      <button type="button" className={`photo-box ${value ? 'has' : ''}`} onClick={() => ref.current?.click()}>
+    <>
+      <button type="button" className="ph" style={style} onClick={() => ref.current?.click()}>
         {value ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {label}</span>}
       </button>
-      {value && (
-        <button type="button" className="btn btn-ghost small" onClick={() => ref.current?.click()}>
-          เปลี่ยนรูป
-        </button>
-      )}
       <input
         ref={ref}
         type="file"
@@ -144,8 +180,8 @@ export function PhotoPicker({ value, onChange, label = 'ถ่ายรูป / 
           e.target.value = '';
         }}
       />
-    </div>
-  );
+    </>
+  )
 }
 
 /** Image that needs the auth header (delivery photos, slips). */
@@ -160,39 +196,37 @@ export function AuthImage({ path, alt, className }: { path: string; alt: string;
       if (url) URL.revokeObjectURL(url);
     };
   }, [path]);
-  return src ? <img src={src} alt={alt} className={className} /> : <div className={`img-ph ${className ?? ''}`}>กำลังโหลดรูป…</div>;
+  return src ? <img src={src} alt={alt} className={className} /> : <div className={`ph-img ${className ?? ''}`} style={{ fontSize: 14 }}>กำลังโหลดรูป…</div>;
 }
 
 export const Img = ({ src, alt, className }: { src: string | null; alt: string; className?: string }) =>
-  src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`img-ph ${className ?? ''}`} aria-hidden>🍱</div>;
+  src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`ph-img ${className ?? ''}`} aria-hidden>🍱</div>;
 
 export function QrCode({ payload, size = 240 }: { payload: string; size?: number }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
     void QRCode.toDataURL(payload, { width: size * 2, margin: 1 }).then(setSrc);
   }, [payload, size]);
-  return src ? <img src={src} width={size} height={size} alt="QR PromptPay" className="qr" /> : null;
+  return src ? <img src={src} width={size} height={size} alt="QR PromptPay" className="qr" style={{ width: size, height: size }} /> : null;
 }
 
-export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+export function Empty({ title, children }: { icon?: string; title: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <div className="empty-icon" aria-hidden>
-        {icon}
-      </div>
-      <b>{title}</b>
-      {children && <div className="note">{children}</div>}
+      {title}
+      {children && <div className="note" style={{ marginTop: 6 }}>{children}</div>}
     </div>
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string }) {
+/** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
+export function Segmented<T extends string>({ value, options, onChange, label, four }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean }) {
   return (
-    <div className="segmented" role="tablist" aria-label={label}>
+    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}
-          {!!o.badge && <span className="badge inline">{o.badge}</span>}
+          {!!o.badge && <> <i>{o.badge}</i></>}
         </button>
       ))}
     </div>
@@ -205,10 +239,10 @@ export function Loading() {
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="error-box" role="alert">
+    <div className="err" role="alert">
       {message}
       {onRetry && (
-        <button className="btn btn-ghost small" onClick={onRetry}>
+        <button className="lnk" onClick={onRetry}>
           ลองใหม่
         </button>
       )}

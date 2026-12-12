@@ -194,6 +194,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       where = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
       if (q.tab && q.tab in sellerTabs) Object.assign(where, sellerTabs[q.tab as keyof typeof sellerTabs]);
       if (q.roundId) where.roundId = q.roundId;
+      if (q.tab === 'active') where.status = { in: ['pending', 'accepted', 'dropped'] };
+      if (q.tab === 'past') where.status = { in: ['completed', 'cancelled', 'rejected'] };
     }
     const [rows, total] = await Promise.all([
       db.order.findMany({

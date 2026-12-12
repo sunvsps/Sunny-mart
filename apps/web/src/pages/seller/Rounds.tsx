@@ -38,9 +38,9 @@ export function RoundNewPage() {
     }, 'เปิดรับรอบแล้ว ประกาศใน OpenChat ได้เลย').catch(() => undefined);
 
   return (
-    <main className="page">
+    <>
       <TopBar title="ตั้งรอบส่ง" />
-      <form className="form pad" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="pad" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <label>ชื่อรอบ</label>
         <div className="chips">
           {NAMES.map((n) => (
@@ -75,9 +75,9 @@ export function RoundNewPage() {
           const on = m.id in picked;
           return (
             <div key={m.id} className={`round-item ${on ? 'on' : ''}`}>
-              <label className="grow row">
+              <label className="tx row">
                 <input type="checkbox" checked={on} onChange={() => setPicked((p) => { const n = { ...p }; on ? delete n[m.id] : (n[m.id] = ''); return n; })} />
-                <Img src={m.photoUrl} alt="" className="cart-img" />
+                <Img src={m.photoUrl} alt="" className="d" />
                 <span>
                   {m.name}
                   <br />
@@ -89,11 +89,11 @@ export function RoundNewPage() {
           );
         })}
         {shop.data.menu.length === 0 && <Link to="/seller/menu/new">เพิ่มเมนูก่อน</Link>}
-        <button className="btn btn-primary" disabled={busy || !Object.keys(picked).length || !zones.length || deliver < cut}>
+        <button className="btn y" disabled={busy || !Object.keys(picked).length || !zones.length || deliver < cut}>
           {deliver < cut ? 'เวลาส่งต้องหลังเวลาปิดรับ' : 'เปิดรับรอบนี้'}
         </button>
       </form>
-    </main>
+    </>
   );
 }
 
@@ -124,10 +124,10 @@ export function RoundPage() {
   const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งผ่าน SunnyMart 👉 ${link}`;
 
   return (
-    <main className="page">
+    <>
       <TopBar title={round.name} />
       <section className="pad">
-        <div className="stats">
+        <div className="two">
           <div><b>{counts.orders}</b><span>ออเดอร์</span></div>
           <div><b>{counts.dropped}</b><span>วางแล้ว</span></div>
           <div><b>{counts.payRequested}</b><span>แจ้งจ่าย</span></div>
@@ -138,26 +138,26 @@ export function RoundPage() {
         </p>
         {round.status === 'open' && (
           <div className="two">
-            <button className="btn btn-outline" onClick={async () => toast((await copyText(announce)) ? 'คัดลอกแล้ว ไปวางใน OpenChat' : 'คัดลอกไม่สำเร็จ')}>
+            <button className="btn g" onClick={async () => toast((await copyText(announce)) ? 'คัดลอกแล้ว ไปวางใน OpenChat' : 'คัดลอกไม่สำเร็จ')}>
               📣 ประกาศใน OpenChat
             </button>
-            <button className="btn btn-outline" disabled={busy} onClick={() => run(() => api(`/my/shop/rounds/${round.id}/close`, { body: {} }), 'ปิดรับแล้ว').then(refresh).catch(() => undefined)}>
+            <button className="btn g" disabled={busy} onClick={() => run(() => api(`/my/shop/rounds/${round.id}/close`, { body: {} }), 'ปิดรับแล้ว').then(refresh).catch(() => undefined)}>
               ปิดรับตอนนี้เลย
             </button>
           </div>
         )}
       </section>
 
-      <section className="card-block">
-        <div className="row-between">
+      <section className="box">
+        <div className="kv">
           <b>🍳 ใบสรุปรอบ (ต้องทำ)</b>
-          <button className="btn-link" onClick={async () => toast((await copyText(sheet)) ? 'คัดลอกใบสรุปแล้ว' : 'คัดลอกไม่สำเร็จ')}>
+          <button className="lnk" onClick={async () => toast((await copyText(sheet)) ? 'คัดลอกใบสรุปแล้ว' : 'คัดลอกไม่สำเร็จ')}>
             คัดลอก
           </button>
         </div>
         {totals.length === 0 && <p className="note">ยังไม่มีคนสั่ง</p>}
         {totals.map((t) => (
-          <div key={t.name} className="row-between line">
+          <div key={t.name} className="kv line">
             <span>{t.name}</span>
             <b className="big">{t.qty}</b>
           </div>
@@ -165,8 +165,8 @@ export function RoundPage() {
       </section>
 
       {toNotify > 0 && (
-        <div className="sticky-cta">
-          <button className="btn btn-primary" disabled={busy} onClick={() => run(() => api<{ notified: number }>(`/my/shop/rounds/${round.id}/notify-pay`, { body: {} }), `แจ้ง ${toNotify} คนให้จ่ายเงินแล้ว`).then(refresh).catch(() => undefined)}>
+        <div className="foot">
+          <button className="btn y" disabled={busy} onClick={() => run(() => api<{ notified: number }>(`/my/shop/rounds/${round.id}/notify-pay`, { body: {} }), `แจ้ง ${toNotify} คนให้จ่ายเงินแล้ว`).then(refresh).catch(() => undefined)}>
             แจ้ง {toNotify} คนที่วางแล้วให้จ่ายเงิน
           </button>
         </div>
@@ -177,13 +177,13 @@ export function RoundPage() {
         .map((z) => (
           <section key={z}>
             <h2 className="pad-x">📍 {ZONE_LABELS[z]}</h2>
-            <div className="list">
+            <div className="sec">
               {orders.data!.items
                 .filter((o) => o.zone === z && o.status !== 'cancelled' && o.status !== 'rejected')
                 .sort((a, b) => a.number - b.number)
                 .map((o) => (
-                  <article key={o.id} className="order-card seller">
-                    <Link to={`/order/${o.id}`} className="row-between">
+                  <article key={o.id} className="hc seller">
+                    <Link to={`/order/${o.id}`} className="kv">
                       <b>#{o.number} · {o.buyer.nickname} ห้อง {o.buyer.room}</b>
                       <span className={`pill ${o.payment?.status === 'confirmed' ? 'pill-ok' : o.payment?.status === 'slip_uploaded' ? 'pill-act' : 'pill-wait'}`}>
                         {o.payment?.status === 'confirmed' ? 'จ่ายแล้ว' : o.payment?.status === 'slip_uploaded' ? 'รอตรวจสลิป' : o.payRequestedAt ? 'ยังไม่จ่าย' : o.droppedAt ? `วางแล้ว ช่อง ${o.slot}` : 'ยังไม่วาง'}
@@ -203,13 +203,13 @@ export function RoundPage() {
 
       <section className="pad">
         <button
-          className="btn btn-outline"
+          className="btn g"
           disabled={busy}
           onClick={() => run(() => api(`/my/shop/rounds/${round.id}/finish`, { body: {} }), 'จบรอบแล้ว').then(() => nav('/seller/rounds/new', { replace: true })).catch(() => undefined)}
         >
           จบรอบ แล้วตั้งรอบถัดไป
         </button>
       </section>
-    </main>
+    </>
   );
 }

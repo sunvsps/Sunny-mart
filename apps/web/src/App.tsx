@@ -1,9 +1,13 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { BottomNav, Toaster } from './components/ui';
+import { BottomNav, CartFab, Toaster } from './components/ui';
+import type { OrderDto, Paged } from '@sunnymart/shared';
+import { useApi } from './lib/hooks';
 import { useAuth } from './lib/auth';
 import { CartProvider } from './lib/cart';
 import { AdminPage } from './pages/Admin';
-import { CartPage } from './pages/Cart';
+import { CartPage, CartsPage } from './pages/Cart';
+import { BrowsePage, SearchPage } from './pages/Browse';
+import { ChatPage } from './pages/Chat';
 import { HomePage } from './pages/Home';
 import { ListingPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
@@ -17,17 +21,28 @@ import { RoundNewPage, RoundPage } from './pages/seller/Rounds';
 import { SalesPage } from './pages/seller/Sales';
 import { ShopSettingsPage } from './pages/seller/Settings';
 
-const TAB_ROOTS = ['/', '/cart', '/orders', '/seller', '/me'];
+const TAB_ROOTS = ['/', '/orders', '/seller', '/me'];
+/** Pages with their own bottom bar: the cart button sits lower there (prototype `.cfab.low`). */
+const LOW_FAB = /^\/(shop|cart|order|listing|sell|search|browse|seller\/menu)/;
 
 function Shell() {
   const loc = useLocation();
   const showNav = TAB_ROOTS.includes(loc.pathname);
+  const toPay = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=active&pageSize=20', { pollMs: 30_000 });
+  const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>('/orders/seller-counts', { pollMs: 30_000 });
+  const buyerBadge = toPay.data?.items.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded').length ?? 0;
+  const sellerBadge = counts.data ? counts.data.new : 0;
+  const hideFab = loc.pathname.startsWith('/cart') || /^\/shop\//.test(loc.pathname) || /\/chat$/.test(loc.pathname);
   return (
-    <div className={showNav ? 'with-nav' : ''}>
+    <div id="app" style={showNav ? undefined : { paddingBottom: 0 }}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/shop/:id" element={<ShopPage />} />
-        <Route path="/cart" element={<CartPage />} />
+        <Route path="/cart" element={<CartsPage />} />
+        <Route path="/cart/:shopId" element={<CartPage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/browse/:kind" element={<BrowsePage />} />
+        <Route path="/order/:id/chat" element={<ChatPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/order/:id" element={<OrderPage />} />
         <Route path="/listing/:id" element={<ListingPage />} />
@@ -44,14 +59,20 @@ function Shell() {
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {showNav && <BottomNav />}
+      {!hideFab && <CartFab low={!showNav && LOW_FAB.test(loc.pathname)} />}
+      {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
     </div>
   );
 }
 
 export function App() {
   const { me, loading } = useAuth();
-  if (loading) return <div className="splash">กำลังโหลด…</div>;
+  if (loading)
+    return (
+      <div id="app">
+        <div className="splash">กำลังโหลด…</div>
+      </div>
+    );
   return (
     <>
       <Toaster />
@@ -62,7 +83,9 @@ export function App() {
           </CartProvider>
         </HashRouter>
       ) : (
-        <LoginPage />
+        <div id="app" style={{ paddingBottom: 0 }}>
+          <LoginPage />
+        </div>
       )}
     </>
   );

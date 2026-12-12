@@ -1,118 +1,204 @@
-import { ZONE_LABELS, type CheckoutBody, type OrderDto, type Zone } from '@sunnymart/shared';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Empty, Img, Money, TopBar } from '../components/ui';
+import { formatBaht, formatThaiTime, type CheckoutBody, type OrderDto, type ShopDetailDto, type Zone } from '@sunnymart/shared';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Img, TopBar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { useAction } from '../lib/hooks';
+import { useAction, useApi } from '../lib/hooks';
 
+/** All baskets, one card per shop (prototype `vCarts`). */
+export function CartsPage() {
+  const cart = useCart();
+  if (!cart.shops.length)
+    return (
+      <>
+        <TopBar title="รถเข็นของฉัน" />
+        <div className="empty">
+          ยังไม่มีของในรถเข็น
+          <div style={{ height: 12 }} />
+          <Link className="btn y" to="/">
+            ไปเลือกร้าน
+          </Link>
+        </div>
+      </>
+    );
+  return (
+    <>
+      <TopBar title="รถเข็นของฉัน" />
+      <div className="pad" style={{ paddingTop: 8 }}>
+        <p className="meta" style={{ marginTop: 0 }}>
+          แยกตะกร้าตามร้าน แต่ละร้านสั่งและจ่ายแยกกัน {cart.shops.length} ร้าน · {cart.count} รายการ
+        </p>
+        {cart.shops.map((s) => {
+          const n = s.lines.reduce((a, l) => a + l.qty, 0);
+          const t = s.lines.reduce((a, l) => a + l.qty * l.unitSatang, 0);
+          return (
+            <div className="bcard" key={s.shopId}>
+              <div className="bh">
+                <span className="logoimg">
+                  <Img src={s.lines[0]?.photoUrl ?? null} alt="" />
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>{s.shopName}</b>
+                  <span className="meta">{s.roundName ? `🛵 ${s.roundName}` : '⚡ สั่งได้เลย'}</span>
+                </span>
+                <button className="xb" onClick={() => cart.removeShop(s.shopId)} aria-label={`ลบตะกร้า ${s.shopName}`}>
+                  🗑
+                </button>
+              </div>
+              <div className="bi">
+                {s.lines.map((l) => (
+                  <div className="kv" style={{ padding: '3px 0' }} key={l.key}>
+                    <span>
+                      {l.qty}× {l.name}
+                      {l.optionLabels.length > 0 && <span className="meta"> ({l.optionLabels.join(', ')})</span>}
+                    </span>
+                    <span>{formatBaht(l.unitSatang * l.qty)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="bf">
+                <span>
+                  <span className="meta">{n} รายการ</span>
+                  <br />
+                  <b style={{ fontSize: 18 }}>{formatBaht(t)}</b>
+                </span>
+                <Link className="btn g" style={{ width: 'auto', padding: '10px 14px' }} to={`/shop/${s.shopId}`}>
+                  เพิ่มเมนู
+                </Link>
+                <Link className="btn y" style={{ width: 'auto', padding: '10px 16px' }} to={`/cart/${s.shopId}`}>
+                  ดูตะกร้า
+                </Link>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** One shop's basket and checkout (prototype `vCart`). */
 export function CartPage() {
+  const { shopId = '' } = useParams();
   const cart = useCart();
   const { me } = useAuth();
   const nav = useNavigate();
-  const [zone, setZone] = useState<Zone>(me?.building ?? 'A');
   const { busy, run } = useAction();
+  const shop = useApi<ShopDetailDto>(`/shops/${shopId}`).data;
+  const c = cart.cart[shopId];
+  const [zone, setZone] = useState<Zone>(me?.building ?? 'A');
+  useEffect(() => {
+    if (shop && !shop.zones.includes(zone)) setZone(shop.zones.includes(me?.building ?? 'A') ? (me?.building ?? 'A') : shop.zones[0]!);
+  }, [shop, zone, me]);
 
-  if (!cart.shops.length)
+  if (!c?.lines.length)
     return (
-      <main className="page">
-        <TopBar title="ตะกร้า" back={false} />
-        <Empty icon="🧺" title="ตะกร้ายังว่าง">
-          <Link to="/">ไปเลือกร้านกันเลย</Link>
-        </Empty>
-      </main>
+      <>
+        <TopBar title="ตะกร้า" />
+        <div className="empty">ตะกร้าว่าง</div>
+      </>
     );
+  const n = c.lines.reduce((a, l) => a + l.qty, 0);
+  const total = c.lines.reduce((a, l) => a + l.qty * l.unitSatang, 0);
+  const round = shop?.openRound;
+  const zones: Zone[] = shop?.zones ?? ['A', 'B', 'door'];
 
   const place = () =>
     run(async () => {
       const body: CheckoutBody = {
         zone,
-        shops: cart.shops.map((s) => ({
-          shopId: s.shopId,
-          roundId: s.roundId,
-          note: s.note || null,
-          lines: s.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, optionIds: l.optionIds, note: l.note || null })),
-        })),
+        shops: [{ shopId, roundId: c.roundId, note: c.note || null, lines: c.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, optionIds: l.optionIds, note: l.note || null })) }],
       };
       const res = await api<{ orders: OrderDto[] }>('/checkout', { body });
-      cart.clear();
-      nav(res.orders.length === 1 ? `/order/${res.orders[0]!.id}` : '/orders', { replace: true });
+      cart.removeShop(shopId);
+      nav(`/order/${res.orders[0]!.id}`, { replace: true });
     }, 'สั่งแล้ว รอร้านยืนยัน ยังไม่ต้องจ่ายเงิน').catch(() => undefined);
 
-  return (
-    <main className="page">
-      <TopBar title="ตะกร้า" back={false} />
-      <section className="pad">
-        <label>รับของที่</label>
-        <div className="chips">
-          {(['A', 'B', 'door'] as const).map((z) => (
-            <button key={z} type="button" className={`chip ${zone === z ? 'on' : ''}`} onClick={() => setZone(z)}>
-              {ZONE_LABELS[z]}
-            </button>
-          ))}
-        </div>
-        <p className="note">ร้านวางของที่ช่องส่งอาหาร ถ่ายรูปถุงและบอกเลขช่องให้</p>
-      </section>
+  const zoneRadio = (z: Zone, label: string) => {
+    const ok = zones.includes(z);
+    return (
+      <label key={z} className={`radio ${ok ? '' : 'dis'}`}>
+        <input type="radio" name="zone" checked={zone === z} disabled={!ok} onChange={() => setZone(z)} />
+        {label}
+        {z === me?.building ? ' · ประจำ' : ''}
+        {ok ? '' : ' · ร้านไม่รับ'}
+      </label>
+    );
+  };
 
-      {cart.shops.map((s) => {
-        const sub = s.lines.reduce((n, l) => n + l.qty * l.unitSatang, 0);
-        return (
-          <section key={s.shopId} className="card-block">
-            <div className="row-between">
-              <b>
-                {s.shopName}
-                {s.roundName && <span className="pill pill-blue">{s.roundName}</span>}
-              </b>
-              <button className="btn-link" onClick={() => cart.removeShop(s.shopId)}>
-                ลบร้านนี้
+  return (
+    <>
+      <TopBar title={`ตะกร้า · ${c.shopName}`} />
+      <div className="pad">
+        {c.lines.map((l) => (
+          <div className="ci" key={l.key}>
+            <div className="tx">
+              <b>{l.name}</b>
+              {l.optionLabels.length > 0 && <div className="meta">{l.optionLabels.join(', ')}</div>}
+              {l.note && <div className="meta">โน้ต: {l.note}</div>}
+              <div>{formatBaht(l.unitSatang * l.qty)}</div>
+            </div>
+            <div className="qty">
+              <button aria-label="ลด" onClick={() => cart.setQty(shopId, l.key, l.qty - 1)}>
+                −
+              </button>
+              <b>{l.qty}</b>
+              <button aria-label="เพิ่ม" onClick={() => cart.setQty(shopId, l.key, l.qty + 1)}>
+                +
               </button>
             </div>
-            {s.lines.map((l) => (
-              <div key={l.key} className="cart-line">
-                <Img src={l.photoUrl} alt="" className="cart-img" />
-                <div className="grow">
-                  <div>{l.name}</div>
-                  {(l.optionLabels.length > 0 || l.note) && <div className="note">{[...l.optionLabels, l.note].filter(Boolean).join(', ')}</div>}
-                  <Money satang={l.unitSatang * l.qty} />
-                </div>
-                <div className="qty-row small">
-                  <button className="qty-btn" aria-label="ลด" onClick={() => cart.setQty(s.shopId, l.key, l.qty - 1)}>
-                    −
-                  </button>
-                  <b>{l.qty}</b>
-                  <button className="qty-btn" aria-label="เพิ่ม" onClick={() => cart.setQty(s.shopId, l.key, l.qty + 1)}>
-                    +
-                  </button>
-                </div>
-              </div>
-            ))}
-            <input placeholder="ฝากบอกร้าน (ไม่บังคับ)" maxLength={200} value={s.note} onChange={(e) => cart.setNote(s.shopId, e.target.value)} aria-label={`หมายเหตุถึง ${s.shopName}`} />
-            <div className="row-between total-row">
-              <span>รวม</span>
-              <b>
-                <Money satang={sub} />
-              </b>
-            </div>
-          </section>
-        );
-      })}
+          </div>
+        ))}
+        <Link className="btn g" style={{ marginTop: 12 }} to={`/shop/${shopId}`}>
+          + สั่งเมนูอื่นเพิ่ม
+        </Link>
 
-      <div className="sticky-cta">
-        <div className="row-between">
-          <span>
-            ทั้งหมด {cart.shops.length} ร้าน
-            {cart.shops.length > 1 && <span className="note"> · แยกจ่ายแต่ละร้าน</span>}
-          </span>
-          <b>
-            <Money satang={cart.totalSatang} />
-          </b>
+        {round && (
+          <div className="rb" style={{ margin: '14px 0 0' }}>
+            <div className="rb1">🛵 {round.name}</div>
+            <div className="rb2">
+              ส่ง <b>{formatThaiTime(round.deliverAt)}</b> · ปิดรับ {formatThaiTime(round.cutAt)}
+            </div>
+          </div>
+        )}
+        <label>{round ? 'ส่งที่โซนไหน' : 'รับของยังไง'}</label>
+        {zoneRadio('A', 'รับที่จุดวางของ ตึก A')}
+        {zoneRadio('B', 'รับที่จุดวางของ ตึก B')}
+        {zoneRadio('door', `ส่งถึงหน้าห้อง (ห้อง ${me?.room ?? ''})`)}
+
+        <label htmlFor="cnote">โน้ตถึงร้าน</label>
+        <input id="cnote" placeholder="เช่น ขอช้อนส้อมด้วย" maxLength={200} value={c.note} onChange={(e) => cart.setNote(shopId, e.target.value)} />
+
+        <div className="box">
+          <div className="kv">
+            <span>อาหาร {n} รายการ</span>
+            <span>{formatBaht(total)}</span>
+          </div>
+          <div className="kv">
+            <span>ค่าส่งในคอนโด</span>
+            <span>ฟรี</span>
+          </div>
+          <div className="kv t">
+            <span>ยอดชำระ</span>
+            <span>{formatBaht(total)}</span>
+          </div>
         </div>
-        <button className="btn btn-primary" disabled={busy} onClick={place}>
-          {busy ? 'กำลังสั่ง…' : 'สั่งเลย (จ่ายตอนได้ของ)'}
-        </button>
-        <p className="note center">ไม่มีค่าส่ง · แอปไม่เก็บเงิน โอนเข้า PromptPay ร้านโดยตรง</p>
+        <p className="note">
+          {round
+            ? shop?.payFirst
+              ? 'ร้านนี้เก็บเงินก่อน หลังสั่งจะเห็น QR PromptPay ของร้านในออเดอร์'
+              : 'ยังไม่ต้องจ่ายตอนนี้ พอร้านส่งของ ระบบจะแจ้ง QR PromptPay และยอดของคุณในออเดอร์'
+            : 'จ่ายผ่าน QR PromptPay ของร้านหลังร้านวางของ · แอปไม่เก็บเงิน โอนเข้าร้านโดยตรง'}
+        </p>
       </div>
-    </main>
+      <div style={{ height: 70 }} />
+      <div className="foot">
+        <button className="btn y" disabled={busy || (shop ? !shop.orderable : false)} onClick={place}>
+          {busy ? 'กำลังสั่ง…' : shop && !shop.orderable ? 'ร้านยังไม่เปิดรับออเดอร์' : `${round ? `จองรอบส่ง ${formatThaiTime(round.deliverAt)}` : 'สั่งอาหาร'} · ${formatBaht(total)}`}
+        </button>
+      </div>
+    </>
   );
 }
