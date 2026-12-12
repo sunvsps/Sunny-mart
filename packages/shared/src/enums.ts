@@ -19,9 +19,8 @@ export type ShopStatus = (typeof SHOP_STATUSES)[number];
 export const ORDER_STATUSES = [
   'pending', // waiting for the shop to accept (auto-cancel after 15 min)
   'accepted', // shop is preparing
-  'dropped', // shop dropped it at building A/B with photo + slot; buyer must pay
-  'slip_uploaded', // buyer uploaded a slip; seller must confirm
-  'completed', // seller confirmed the money arrived
+  'dropped', // shop dropped it at building A/B with photo + slot
+  'completed', // dropped AND seller confirmed the money (payment state lives on payments)
   'rejected',
   'cancelled',
 ] as const;

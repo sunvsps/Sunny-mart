@@ -1,0 +1,88 @@
+import type { ShopDetailDto } from '@sunnymart/shared';
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { notFound } from '../lib/errors.js';
+import {
+  effectiveStatus,
+  isRoundOrderable,
+  menuInclude,
+  roundOrderedCounts,
+  shopCardInclude,
+  shopRatings,
+  toMenuItemDto,
+  toShopCard,
+} from '../lib/shop.js';
+
+const listQuery = z.object({ mode: z.enum(['now', 'round']).optional(), q: z.string().trim().max(50).optional() });
+
+/** Buyer-facing browsing. Anyone logged in can browse shops in their condo. */
+export const shopRoutes: FastifyPluginAsync = async (app) => {
+  const { db } = app.deps;
+  app.addHook('preHandler', app.authenticate);
+
+  app.get('/shops', async (req) => {
+    const { mode, q } = listQuery.parse(req.query);
+    const shops = await db.shop.findMany({
+      where: {
+        condoId: req.user!.condoId,
+        owner: { status: 'active' },
+        ...(mode ? { mode } : {}),
+        ...(q
+          ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { menuItems: { some: { name: { contains: q, mode: 'insensitive' }, archivedAt: null } } }] }
+          : {}),
+      },
+      include: shopCardInclude,
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+    const ratings = await shopRatings(db, shops.map((s) => s.id));
+    const cards = shops.map((s) => toShopCard(s, ratings.get(s.id) ?? null));
+    // Orderable shops first, then by name.
+    return cards.sort((a, b) => Number(b.orderable) - Number(a.orderable) || a.name.localeCompare(b.name, 'th'));
+  });
+
+  app.get('/shops/:id', async (req): Promise<ShopDetailDto> => {
+    const { id } = req.params as { id: string };
+    const shop = await db.shop.findFirst({
+      where: { id, condoId: req.user!.condoId },
+      include: {
+        ...shopCardInclude,
+        menuItems: { where: { archivedAt: null }, include: menuInclude, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+        reviews: { orderBy: { createdAt: 'desc' }, take: 20, include: { reviewer: { select: { nickname: true } } } },
+      },
+    });
+    if (!shop) throw notFound('ไม่พบร้านนี้');
+    const ratings = await shopRatings(db, [shop.id]);
+    const card = toShopCard(shop, ratings.get(shop.id) ?? null);
+
+    let menu = shop.menuItems.map((m) => toMenuItemDto(m));
+    const round = shop.mode === 'round' ? shop.rounds[0] : null;
+    if (round && isRoundOrderable(round)) {
+      const full = await db.round.findUniqueOrThrow({ where: { id: round.id }, include: { items: true } });
+      const counts = await roundOrderedCounts(db, round.id);
+      const limits = new Map(full.items.map((i) => [i.itemId, i.limit]));
+      menu = shop.menuItems
+        .filter((m) => limits.has(m.id))
+        .map((m) => {
+          const limit = limits.get(m.id) ?? null;
+          return toMenuItemDto(m, limit === null ? null : Math.max(0, limit - (counts.get(m.id) ?? 0)));
+        });
+    }
+
+    return {
+      ...card,
+      status: effectiveStatus(shop),
+      hours: (shop.hours as ShopDetailDto['hours']) ?? null,
+      busyUntil: shop.busyUntil?.toISOString() ?? null,
+      payFirst: shop.payFirst,
+      menu,
+      reviews: shop.reviews.map((r) => ({
+        rating: r.rating,
+        text: r.text,
+        reply: r.reply,
+        createdAt: r.createdAt.toISOString(),
+        reviewer: r.reviewer.nickname,
+      })),
+    };
+  });
+};

@@ -1,0 +1,74 @@
+import type { OrderDto, Zone } from '@sunnymart/shared';
+import type { Prisma, User } from '../db.js';
+
+export const orderInclude = {
+  shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true, room: true } } } },
+  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true, room: true } } } },
+  round: { select: { id: true, name: true, deliverAt: true } },
+  buyer: { select: { id: true, nickname: true, room: true, building: true } },
+  items: true,
+  deliveryPhoto: true,
+  payment: true,
+  review: true,
+} satisfies Prisma.OrderInclude;
+export type OrderFull = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+
+export const sellerIdOf = (o: OrderFull) => o.shop?.ownerId ?? o.listing?.sellerId ?? '';
+
+export function viewerRole(o: OrderFull, user: Pick<User, 'id' | 'role'>): OrderDto['viewerRole'] | null {
+  if (o.buyerId === user.id) return 'buyer';
+  if (sellerIdOf(o) === user.id) return 'seller';
+  if (user.role === 'admin') return 'admin';
+  return null;
+}
+
+export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date()): OrderDto {
+  const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '', room: '' };
+  const chatOpen = !o.endedAt || o.endedAt.getTime() + 12 * 3600_000 > now.getTime();
+  return {
+    id: o.id,
+    number: o.number,
+    status: o.status,
+    checkoutId: o.checkoutId,
+    zone: o.zone as Zone,
+    slot: o.slot,
+    note: o.note,
+    prepMinutes: o.prepMinutes,
+    subtotalSatang: o.subtotalSatang,
+    gpSatang: o.gpSatang,
+    totalSatang: o.totalSatang,
+    cancelReason: o.cancelReason,
+    placedAt: o.placedAt.toISOString(),
+    acceptedAt: o.acceptedAt?.toISOString() ?? null,
+    droppedAt: o.droppedAt?.toISOString() ?? null,
+    payRequestedAt: o.payRequestedAt?.toISOString() ?? null,
+    completedAt: o.completedAt?.toISOString() ?? null,
+    cancelledAt: o.cancelledAt?.toISOString() ?? null,
+    readyBy: o.acceptedAt && o.prepMinutes ? new Date(o.acceptedAt.getTime() + o.prepMinutes * 60_000).toISOString() : null,
+    shop: o.shop ? { id: o.shop.id, name: o.shop.name, mode: o.shop.mode } : null,
+    listing: o.listing ? { id: o.listing.id, title: o.listing.title } : null,
+    round: o.round ? { id: o.round.id, name: o.round.name, deliverAt: o.round.deliverAt.toISOString() } : null,
+    buyer: o.buyer,
+    seller,
+    items: o.items.map((i) => ({
+      name: i.name,
+      qty: i.qty,
+      unitPriceSatang: i.unitPriceSatang,
+      options: i.options as OrderDto['items'][number]['options'],
+      note: i.note,
+    })),
+    deliveryPhotoUrl: o.deliveryPhoto ? `/orders/${o.id}/photo` : null,
+    payment: o.payment
+      ? {
+          status: o.payment.status,
+          amountSatang: o.payment.amountSatang,
+          qrPayload: o.payment.qrPayload,
+          hasSlip: !!o.payment.slipKeyEnc,
+          confirmedAt: o.payment.confirmedAt?.toISOString() ?? null,
+        }
+      : null,
+    review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply } : null,
+    chatOpen,
+    viewerRole: role,
+  };
+}

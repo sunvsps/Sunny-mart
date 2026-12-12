@@ -15,6 +15,8 @@ const schema = z.object({
   PHONE_HASH_KEY: key32,
   SMS_PROVIDER: z.enum(['console']).default('console'),
   DEFAULT_CONDO_ID: z.string().default('life-sathorn-sierra'),
+  UPLOAD_DIR: z.string().default('./uploads-dev'),
+  RUN_JOBS: z.enum(['true', 'false']).default('true'),
 });
 
 export type Env = z.infer<typeof schema>;

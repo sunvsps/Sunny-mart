@@ -58,6 +58,8 @@ model User {
   room         String
   building     Building   @default(A)
   lineId       String?    @map("line_id")
+  /// PromptPay for one-off listings (shops keep their own)
+  promptpayId  String?    @map("promptpay_id")
   status       UserStatus @default(active)
   role         UserRole   @default(member)
   /// Unpaid orders count; 2 strikes suspends the account (decision #14).
@@ -147,8 +149,8 @@ model Shop {
   mode        ShopMode   @default(now)
   status      ShopStatus @default(paused)
   busyUntil   DateTime?  @map("busy_until")
-  /// e.g. { "mon": [["08:00","14:00"]], ... }
-  hours       Json       @default("{}")
+  /// { "open": "08:00", "close": "20:00" } in Bangkok time, null = no fixed hours
+  hours       Json?
   promptpayId String     @map("promptpay_id")
   /// Delivery zones the shop serves: A, B, door (หน้าห้อง)
   zones       String[]   @default(["A", "B"])
@@ -304,7 +306,6 @@ enum OrderStatus {
   pending
   accepted
   dropped
-  slip_uploaded
   completed
   rejected
   cancelled
@@ -344,6 +345,9 @@ model Order {
   placedAt      DateTime    @default(now()) @map("placed_at")
   acceptedAt    DateTime?   @map("accepted_at")
   droppedAt     DateTime?   @map("dropped_at")
+  /// When the buyer was asked to pay (normal shops: at drop; rounds: when the shop taps
+  /// "แจ้งจ่าย"; pay-first pre-orders: at placement)
+  payRequestedAt DateTime?  @map("pay_requested_at")
   slipAt        DateTime?   @map("slip_at")
   completedAt   DateTime?   @map("completed_at")
   cancelledAt   DateTime?   @map("cancelled_at")

@@ -1,0 +1,232 @@
+import { z } from 'zod';
+import type { Building, OrderStatus, ShopMode, ShopStatus } from './enums.js';
+import { normalizePromptPayId } from './promptpay.js';
+
+// ───────── inputs (validated on both sides) ─────────
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'เวลาไม่ถูกต้อง');
+export const ZONES = ['A', 'B', 'door'] as const;
+export type Zone = (typeof ZONES)[number];
+export const ZONE_LABELS: Record<Zone, string> = { A: 'ตึก A', B: 'ตึก B', door: 'หน้าห้อง' };
+
+export const promptpaySchema = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    const n = normalizePromptPayId(v);
+    if (!n) {
+      ctx.addIssue({ code: 'custom', message: 'PromptPay ต้องเป็นเบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก' });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม', 'ของใช้', 'อื่น ๆ'] as const;
+
+export const shopUpsertBody = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
+  category: z.string().trim().min(1).max(30),
+  promptpayId: promptpaySchema,
+  photoUrl: z.string().max(300).nullish(),
+  zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
+  hours: z.object({ open: hhmm, close: hhmm }).nullable(),
+  payFirst: z.boolean().default(false),
+});
+export type ShopUpsertBody = z.input<typeof shopUpsertBody>;
+
+export const optionGroupInput = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อกลุ่มตัวเลือก').max(40),
+  required: z.boolean(),
+  multi: z.boolean(),
+  options: z
+    .array(z.object({ name: z.string().trim().min(1).max(40), extraSatang: z.number().int().min(0).max(1_000_000) }))
+    .min(1, 'กลุ่มตัวเลือกต้องมีอย่างน้อย 1 ตัวเลือก'),
+});
+export type OptionGroupInput = z.infer<typeof optionGroupInput>;
+
+export const menuItemBody = z.object({
+  name: z.string().trim().min(1, 'กรุณาใส่ชื่อเมนู').max(60),
+  description: z.string().trim().max(200).nullish(),
+  section: z.string().trim().max(30).nullish(),
+  priceSatang: z.number().int().min(0).max(10_000_000),
+  photoUrl: z.string().min(1, 'กรุณาใส่รูปเมนู').max(300),
+  recommended: z.boolean().default(false),
+  optionGroups: z.array(optionGroupInput).max(10).default([]),
+  /** Set after the seller saw the banned-item warning and confirmed it's fine. */
+  confirmNotBanned: z.boolean().optional(),
+});
+export type MenuItemBody = z.input<typeof menuItemBody>;
+
+export const roundBody = z.object({
+  name: z.string().trim().min(1).max(30),
+  cutAt: z.coerce.date(),
+  deliverAt: z.coerce.date(),
+  zones: z.array(z.enum(ZONES)).min(1),
+  items: z.array(z.object({ itemId: z.string(), limit: z.number().int().positive().nullable() })).min(1, 'เลือกเมนูของรอบอย่างน้อย 1 เมนู'),
+});
+export type RoundBody = z.input<typeof roundBody>;
+
+export const cartLine = z.object({
+  itemId: z.string(),
+  qty: z.number().int().min(1).max(50),
+  optionIds: z.array(z.string()).default([]),
+  note: z.string().trim().max(120).nullish(),
+});
+export type CartLine = z.input<typeof cartLine>;
+
+export const checkoutBody = z.object({
+  zone: z.enum(ZONES),
+  shops: z
+    .array(z.object({ shopId: z.string(), roundId: z.string().nullish(), note: z.string().trim().max(200).nullish(), lines: z.array(cartLine).min(1) }))
+    .min(1)
+    .max(10),
+});
+export type CheckoutBody = z.input<typeof checkoutBody>;
+
+export const listingBody = z.object({
+  kind: z.enum(['used', 'preorder']),
+  title: z.string().trim().min(1, 'กรุณาใส่ชื่อสินค้า').max(60),
+  description: z.string().trim().max(500).nullish(),
+  category: z.string().trim().min(1).max(30),
+  priceSatang: z.number().int().min(0).max(100_000_000),
+  qty: z.number().int().min(1).max(999),
+  photoUrls: z.array(z.string().max(300)).min(1, 'ใส่รูปอย่างน้อย 1 รูป').max(4),
+  pickup: z.array(z.enum(ZONES)).min(1),
+  closeAt: z.coerce.date().nullish(),
+  deliverAt: z.coerce.date().nullish(),
+  confirmNotBanned: z.boolean().optional(),
+});
+export type ListingBody = z.input<typeof listingBody>;
+
+export const REPORT_REASONS = {
+  banned_item: 'เป็นของห้ามขาย',
+  not_received: 'ไม่ได้รับของ',
+  not_paid: 'ผู้ซื้อไม่จ่ายเงิน',
+  wrong_item: 'ของไม่ตรงปก',
+  rude: 'พฤติกรรมไม่เหมาะสม',
+  other: 'อื่น ๆ',
+} as const;
+
+// ───────── outputs ─────────
+
+export type OptionDto = { id: string; name: string; extraSatang: number };
+export type OptionGroupDto = { id: string; name: string; required: boolean; multi: boolean; options: OptionDto[] };
+export type MenuItemDto = {
+  id: string;
+  name: string;
+  description: string | null;
+  section: string | null;
+  priceSatang: number;
+  photoUrl: string;
+  recommended: boolean;
+  soldOut: 'no' | 'today' | 'indefinite';
+  optionGroups: OptionGroupDto[];
+  /** Pre-order rounds only: remaining quantity, null = unlimited */
+  remaining?: number | null;
+};
+
+export type RoundDto = {
+  id: string;
+  name: string;
+  cutAt: string;
+  deliverAt: string;
+  zones: Zone[];
+  status: 'draft' | 'open' | 'closed' | 'delivering' | 'collecting' | 'done';
+  items: { itemId: string; limit: number | null; ordered: number }[];
+};
+
+export type ShopCardDto = {
+  id: string;
+  name: string;
+  category: string;
+  photoUrl: string | null;
+  mode: ShopMode;
+  status: ShopStatus;
+  /** Can a buyer order right now (open, within hours, or a round still taking orders) */
+  orderable: boolean;
+  zones: Zone[];
+  ownerRoom: string;
+  rating: { avg: number; count: number } | null;
+  openRound: Pick<RoundDto, 'id' | 'name' | 'cutAt' | 'deliverAt'> | null;
+};
+
+export type ShopDetailDto = ShopCardDto & {
+  hours: { open: string; close: string } | null;
+  busyUntil: string | null;
+  payFirst: boolean;
+  menu: MenuItemDto[];
+  reviews: { rating: number; text: string | null; reply: string | null; createdAt: string; reviewer: string }[];
+};
+
+export type MyShopDto = ShopDetailDto & {
+  promptpayId: string;
+  gpBps: number;
+  rounds: RoundDto[];
+  /** Pending orders in an unfinished round lock the switch back to normal mode */
+  modeLock: { locked: boolean; pendingOrders: number };
+};
+
+export type OrderLineDto = { name: string; qty: number; unitPriceSatang: number; options: { group: string; name: string; extraSatang: number }[]; note: string | null };
+
+export type OrderDto = {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  checkoutId: string;
+  zone: Zone;
+  slot: string | null;
+  note: string | null;
+  prepMinutes: number | null;
+  subtotalSatang: number;
+  gpSatang: number;
+  totalSatang: number;
+  cancelReason: string | null;
+  placedAt: string;
+  acceptedAt: string | null;
+  droppedAt: string | null;
+  payRequestedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  readyBy: string | null;
+  shop: { id: string; name: string; mode: ShopMode } | null;
+  listing: { id: string; title: string } | null;
+  round: { id: string; name: string; deliverAt: string } | null;
+  buyer: { id: string; nickname: string; room: string; building: Building };
+  seller: { id: string; nickname: string; room: string };
+  items: OrderLineDto[];
+  deliveryPhotoUrl: string | null;
+  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
+  review: { rating: number; text: string | null; reply: string | null } | null;
+  chatOpen: boolean;
+  /** Who is looking: lets the client pick buyer vs seller actions */
+  viewerRole: 'buyer' | 'seller' | 'admin';
+};
+
+export type ChatMessageDto = { id: string; senderId: string; text: string; sentAt: string; mine: boolean };
+
+export type ListingDto = {
+  id: string;
+  kind: 'used' | 'preorder';
+  title: string;
+  description: string | null;
+  category: string;
+  priceSatang: number;
+  qty: number;
+  photoUrls: string[];
+  pickup: Zone[];
+  closeAt: string | null;
+  deliverAt: string | null;
+  status: 'active' | 'sold' | 'closed' | 'hidden';
+  seller: { id: string; nickname: string; room: string };
+  createdAt: string;
+};
+
+export type SalesSummaryDto = {
+  range: 'today' | '7d' | 'all';
+  totals: { orders: number; paidSatang: number; outstandingSatang: number; gpSatang: number; netSatang: number };
+  topItems: { name: string; qty: number; salesSatang: number }[];
+  chase: { orderId: string; number: number; buyer: string; room: string; totalSatang: number; paymentStatus: string; droppedAt: string | null }[];
+  orders: { items: OrderDto[]; page: number; pageSize: number; total: number };
+};
+
+export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };

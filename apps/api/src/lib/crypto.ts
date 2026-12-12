@@ -18,6 +18,20 @@ export class FieldCipher {
     return `v1:${Buffer.concat([iv, cipher.getAuthTag(), ct]).toString('base64')}`;
   }
 
+  /** Same scheme for file bytes (slip images): iv | tag | ciphertext. */
+  encryptBytes(plain: Buffer): Buffer {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.key, iv);
+    const ct = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), ct]);
+  }
+
+  decryptBytes(raw: Buffer): Buffer {
+    const decipher = createDecipheriv('aes-256-gcm', this.key, raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
+  }
+
   decrypt(payload: string): string {
     if (!payload.startsWith('v1:')) throw new Error('unknown cipher version');
     const raw = Buffer.from(payload.slice(3), 'base64');

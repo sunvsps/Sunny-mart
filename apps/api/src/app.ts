@@ -1,4 +1,5 @@
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
@@ -7,7 +8,15 @@ import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
 import { ConsoleSms, type SmsSender } from './lib/sms.js';
+import { LocalStorage, MAX_UPLOAD_BYTES, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
+import { adminRoutes } from './routes/admin.js';
+import { fileRoutes } from './routes/files.js';
+import { listingRoutes } from './routes/listings.js';
+import { myShopRoutes } from './routes/my-shop.js';
+import { orderRoutes } from './routes/orders.js';
+import { salesRoutes } from './routes/sales.js';
+import { shopRoutes } from './routes/shops.js';
 import { authRoutes } from './routes/auth.js';
 import { meRoutes } from './routes/me.js';
 
@@ -25,11 +34,12 @@ export type AppDeps = {
   env: Env;
   db: Db;
   sms: SmsSender;
+  storage: Storage;
   cipher: FieldCipher;
   tokens: TokenService;
 };
 
-export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; logger?: boolean }): Promise<FastifyInstance> {
+export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       opts.logger === false
@@ -49,6 +59,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; logger
     env: opts.env,
     db: opts.db,
     sms: opts.sms ?? new ConsoleSms(app.log),
+    storage: opts.storage ?? new LocalStorage(opts.env.UPLOAD_DIR),
     cipher: new FieldCipher(opts.env.DATA_ENCRYPTION_KEY),
     tokens: new TokenService(opts.env.JWT_SECRET),
   };
@@ -56,6 +67,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; logger
 
   await app.register(cors, { origin: opts.env.WEB_ORIGIN.split(','), credentials: false });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
   app.decorateRequest('user', undefined);
   app.decorate('authenticate', async (req) => {
@@ -79,7 +91,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; logger
       return reply.status(400).send({ error: { code: 'invalid_input', message: first?.message ?? 'ข้อมูลไม่ถูกต้อง' } });
     }
     if (err instanceof HttpError) {
-      return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message } });
+      return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, ...err.extra } });
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 429) {
@@ -96,6 +108,13 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; logger
 
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(meRoutes);
+  await app.register(fileRoutes);
+  await app.register(shopRoutes);
+  await app.register(myShopRoutes);
+  await app.register(orderRoutes);
+  await app.register(salesRoutes);
+  await app.register(listingRoutes);
+  await app.register(adminRoutes);
 
   return app;
 }

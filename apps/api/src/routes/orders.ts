@@ -1,0 +1,449 @@
+import { randomUUID } from 'node:crypto';
+import { REPORT_REASONS, checkoutBody, type OrderDto } from '@sunnymart/shared';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { Prisma } from '../db.js';
+import { audit } from '../lib/audit.js';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { orderInclude, sellerIdOf, toOrderDto, viewerRole, type OrderFull } from '../lib/order-dto.js';
+import {
+  CHAT_TTL_MS,
+  STRIKES_TO_SUSPEND,
+  UNPAID_CANCEL_AFTER_MS,
+  endOrder,
+  ensurePayment,
+  maybeComplete,
+} from '../lib/order-flow.js';
+import { effectiveSoldOut, isNowOrderable, menuInclude, roundOrderedCounts } from '../lib/shop.js';
+import { MIME_BY_EXT } from '../lib/storage.js';
+import { readImageUpload } from '../lib/upload.js';
+
+const sellerTabs = {
+  new: { status: { in: ['pending'] } },
+  cooking: { status: { in: ['accepted'] } },
+  awaiting_pay: { status: { in: ['dropped'] } },
+  done: { status: { in: ['completed', 'cancelled', 'rejected'] } },
+} satisfies Record<string, Prisma.OrderWhereInput>;
+
+export const orderRoutes: FastifyPluginAsync = async (app) => {
+  const { db, storage, cipher } = app.deps;
+  app.addHook('preHandler', app.authenticate);
+
+  async function loadOrder(req: FastifyRequest, id: string) {
+    const o = await db.order.findUnique({ where: { id }, include: orderInclude });
+    if (!o) throw notFound('ไม่พบออเดอร์นี้');
+    const role = viewerRole(o, req.user!);
+    if (!role) throw notFound('ไม่พบออเดอร์นี้');
+    return { o, role };
+  }
+  const asSeller = async (req: FastifyRequest) => {
+    const { id } = req.params as { id: string };
+    const { o, role } = await loadOrder(req, id);
+    if (role !== 'seller') throw forbidden('not_seller', 'เฉพาะร้านของออเดอร์นี้');
+    return o;
+  };
+  const asBuyer = async (req: FastifyRequest) => {
+    const { id } = req.params as { id: string };
+    const { o, role } = await loadOrder(req, id);
+    if (role !== 'buyer') throw forbidden('not_buyer', 'เฉพาะผู้สั่งออเดอร์นี้');
+    return o;
+  };
+  const dto = async (req: FastifyRequest, id: string) => {
+    const { o, role } = await loadOrder(req, id);
+    return toOrderDto(o, role);
+  };
+  const promptpayOf = async (o: OrderFull) => {
+    if (o.shopId) return (await db.shop.findUniqueOrThrow({ where: { id: o.shopId } })).promptpayId;
+    const seller = await db.user.findUniqueOrThrow({ where: { id: sellerIdOf(o) } });
+    if (!seller.promptpayId) throw badRequest('no_promptpay', 'ผู้ขายยังไม่ได้ตั้ง PromptPay');
+    return seller.promptpayId;
+  };
+  const logStatus = (req: FastifyRequest, o: OrderFull, action: string, after?: Prisma.InputJsonValue) =>
+    audit(db, { condoId: o.condoId, actorId: req.user!.id, action, targetType: 'order', targetId: o.id, before: { status: o.status }, after, ip: req.ip });
+
+  // ───── checkout: a multi-shop cart becomes one order per shop ─────
+
+  app.post('/checkout', async (req, reply) => {
+    const body = checkoutBody.parse(req.body);
+    const buyer = req.user!;
+    const checkoutId = randomUUID();
+    const now = new Date();
+
+    const created = await db.$transaction(async (tx) => {
+      const ids: string[] = [];
+      for (const group of body.shops) {
+        const shop = await tx.shop.findFirst({ where: { id: group.shopId, condoId: buyer.condoId }, include: { owner: true } });
+        if (!shop || shop.owner.status !== 'active') throw badRequest('shop_unavailable', 'ร้านนี้ปิดให้บริการแล้ว');
+        if (shop.ownerId === buyer.id) throw badRequest('own_shop', 'สั่งจากร้านของตัวเองไม่ได้');
+
+        let round: { id: string; zones: string[] } | null = null;
+        let counts = new Map<string, number>();
+        let limits = new Map<string, number | null>();
+        if (group.roundId) {
+          // Lock the round row so two buyers can't both take the last portion.
+          await tx.$queryRaw`SELECT id FROM rounds WHERE id = ${group.roundId} FOR UPDATE`;
+          const r = await tx.round.findFirst({ where: { id: group.roundId, shopId: shop.id }, include: { items: true } });
+          if (!r || r.status !== 'open' || r.cutAt <= now) throw badRequest('round_closed', `${shop.name} ปิดรับรอบนี้แล้ว`);
+          round = r;
+          counts = await roundOrderedCounts(tx, r.id);
+          limits = new Map(r.items.map((i) => [i.itemId, i.limit]));
+        } else if (shop.mode !== 'now' || !isNowOrderable(shop, now)) {
+          throw badRequest('shop_closed', `${shop.name} ยังไม่เปิดรับออเดอร์ตอนนี้`);
+        }
+        const zones = round ? round.zones : shop.zones;
+        if (!zones.includes(body.zone)) throw badRequest('zone_unavailable', `${shop.name} ไม่ส่งที่จุดนี้`);
+
+        const items = await tx.menuItem.findMany({
+          where: { shopId: shop.id, archivedAt: null, id: { in: group.lines.map((l) => l.itemId) } },
+          include: menuInclude,
+        });
+        const byId = new Map(items.map((i) => [i.id, i]));
+        let subtotal = 0;
+        const wanted = new Map<string, number>();
+        const lines = group.lines.map((line) => {
+          const item = byId.get(line.itemId);
+          if (!item) throw badRequest('item_unavailable', 'มีเมนูที่ร้านเอาออกไปแล้ว');
+          if (effectiveSoldOut(item, now) !== 'no') throw badRequest('sold_out', `${item.name} หมดแล้ว`);
+          if (round && !limits.has(item.id)) throw badRequest('not_in_round', `${item.name} ไม่อยู่ในรอบนี้`);
+          wanted.set(item.id, (wanted.get(item.id) ?? 0) + line.qty);
+
+          const chosen: { group: string; name: string; extraSatang: number }[] = [];
+          for (const g of item.optionGroups) {
+            const picks = g.options.filter((o) => line.optionIds.includes(o.id));
+            if (g.required && picks.length === 0) throw badRequest('option_required', `${item.name}: กรุณาเลือก${g.name}`);
+            if (!g.multi && picks.length > 1) throw badRequest('option_single', `${item.name}: ${g.name} เลือกได้ 1 อย่าง`);
+            for (const p of picks) chosen.push({ group: g.name, name: p.name, extraSatang: p.extraPriceSatang });
+          }
+          const known = new Set(item.optionGroups.flatMap((g) => g.options.map((o) => o.id)));
+          if (line.optionIds.some((id) => !known.has(id))) throw badRequest('bad_option', 'ตัวเลือกไม่ถูกต้อง');
+
+          const unit = item.priceSatang + chosen.reduce((s, c) => s + c.extraSatang, 0);
+          subtotal += unit * line.qty;
+          return { itemId: item.id, name: item.name, qty: line.qty, unitPriceSatang: unit, options: chosen, note: line.note ?? null };
+        });
+
+        for (const [itemId, qty] of wanted) {
+          const limit = limits.get(itemId);
+          if (limit != null && (counts.get(itemId) ?? 0) + qty > limit) {
+            const left = Math.max(0, limit - (counts.get(itemId) ?? 0));
+            throw conflict('round_limit', `${byId.get(itemId)!.name} เหลือ ${left} ที่`);
+          }
+        }
+
+        const gpSatang = Math.round((subtotal * shop.gpBps) / 10_000);
+        const payNow = !!round && shop.payFirst;
+        const order = await tx.order.create({
+          data: {
+            condoId: buyer.condoId,
+            buyerId: buyer.id,
+            checkoutId,
+            shopId: shop.id,
+            roundId: round?.id ?? null,
+            // Pre-order rounds need no accept tap: the system reserves the portion.
+            status: round ? 'accepted' : 'pending',
+            acceptedAt: round ? now : null,
+            zone: body.zone,
+            note: group.note ?? null,
+            subtotalSatang: subtotal,
+            gpBps: shop.gpBps,
+            gpSatang,
+            totalSatang: subtotal,
+            payRequestedAt: payNow ? now : null,
+            items: { create: lines },
+          },
+        });
+        if (payNow) await ensurePayment(tx, order, shop.promptpayId);
+        await audit(tx, {
+          condoId: buyer.condoId,
+          actorId: buyer.id,
+          action: 'order.create',
+          targetType: 'order',
+          targetId: order.id,
+          after: { shopId: shop.id, roundId: round?.id ?? null, totalSatang: subtotal, lines: lines.length },
+          ip: req.ip,
+        });
+        ids.push(order.id);
+      }
+      return ids;
+    });
+
+    const orders = await db.order.findMany({ where: { id: { in: created } }, include: orderInclude, orderBy: { number: 'asc' } });
+    reply.status(201);
+    return { checkoutId, orders: orders.map((o) => toOrderDto(o, 'buyer')) };
+  });
+
+  // ───── lists ─────
+
+  app.get('/orders', async (req) => {
+    const q = z
+      .object({
+        scope: z.enum(['buyer', 'seller']).default('buyer'),
+        tab: z.enum(['active', 'past', 'new', 'cooking', 'awaiting_pay', 'done']).optional(),
+        roundId: z.string().optional(),
+        page: z.coerce.number().int().min(1).default(1),
+        pageSize: z.coerce.number().int().min(1).max(100).default(30),
+      })
+      .parse(req.query);
+    const me = req.user!.id;
+    let where: Prisma.OrderWhereInput;
+    if (q.scope === 'buyer') {
+      where = { buyerId: me };
+      if (q.tab === 'active') where.status = { in: ['pending', 'accepted', 'dropped'] };
+      if (q.tab === 'past') where.status = { in: ['completed', 'cancelled', 'rejected'] };
+    } else {
+      where = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
+      if (q.tab && q.tab in sellerTabs) Object.assign(where, sellerTabs[q.tab as keyof typeof sellerTabs]);
+      if (q.roundId) where.roundId = q.roundId;
+    }
+    const [rows, total] = await Promise.all([
+      db.order.findMany({
+        where,
+        include: orderInclude,
+        orderBy: { placedAt: q.tab === 'new' || q.tab === 'cooking' ? 'asc' : 'desc' },
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+      }),
+      db.order.count({ where }),
+    ]);
+    return { items: rows.map((o) => toOrderDto(o, q.scope)), page: q.page, pageSize: q.pageSize, total };
+  });
+
+  /** Badge counts for the seller home tabs. */
+  app.get('/orders/seller-counts', async (req) => {
+    const me = req.user!.id;
+    const base = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
+    const [n, c, p] = await Promise.all([
+      db.order.count({ where: { ...base, ...sellerTabs.new } }),
+      db.order.count({ where: { ...base, ...sellerTabs.cooking } }),
+      db.order.count({ where: { ...base, ...sellerTabs.awaiting_pay } }),
+    ]);
+    return { new: n, cooking: c, awaiting_pay: p };
+  });
+
+  app.get('/orders/:id', async (req): Promise<OrderDto> => dto(req, (req.params as { id: string }).id));
+
+  // ───── seller actions ─────
+
+  /** UC-06: accept with a prep time (10–45 min) so the buyer sees when to expect it. */
+  app.post('/orders/:id/accept', async (req) => {
+    const o = await asSeller(req);
+    const { prepMinutes } = z.object({ prepMinutes: z.number().int().min(5).max(120) }).parse(req.body);
+    if (o.status !== 'pending') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้รอรับแล้ว');
+    await db.$transaction(async (tx) => {
+      if (o.listingId) {
+        const qty = o.items.reduce((s, i) => s + i.qty, 0);
+        const res = await tx.listing.updateMany({ where: { id: o.listingId, qty: { gte: qty } }, data: { qty: { decrement: qty } } });
+        if (!res.count) throw conflict('out_of_stock', 'ของเหลือไม่พอ');
+        await tx.listing.updateMany({ where: { id: o.listingId, qty: 0, kind: 'used' }, data: { status: 'sold' } });
+      }
+      await tx.order.update({ where: { id: o.id }, data: { status: 'accepted', acceptedAt: new Date(), prepMinutes } });
+    });
+    await logStatus(req, o, 'order.accept', { status: 'accepted', prepMinutes });
+    return dto(req, o.id);
+  });
+
+  app.post('/orders/:id/reject', async (req) => {
+    const o = await asSeller(req);
+    const { reason } = z.object({ reason: z.string().trim().min(1, 'กรุณาบอกเหตุผล').max(120) }).parse(req.body);
+    if (o.status !== 'pending' && o.status !== 'accepted') throw conflict('bad_state', 'ยกเลิกออเดอร์นี้ไม่ได้แล้ว');
+    await endOrder(db, o.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() });
+    await logStatus(req, o, 'order.reject', { status: 'rejected', reason });
+    return dto(req, o.id);
+  });
+
+  /** UC-07: drop at building A/B (or door) with one bag photo + slot number per order. */
+  app.post('/orders/:id/drop', async (req) => {
+    const o = await asSeller(req);
+    if (o.status !== 'accepted') throw conflict('bad_state', 'ต้องรับออเดอร์ก่อนวางของ');
+    const { file, fields } = await readImageUpload(req);
+    const slot = z.string().trim().min(1, 'กรุณาใส่เลขช่อง').max(20).parse(fields.slot ?? '');
+    const key = await storage.put('private', file!.ext, file!.data);
+    const now = new Date();
+    const requestPay = !o.roundId; // rounds notify everyone in one tap later
+    const promptpayId = await promptpayOf(o);
+    await db.$transaction(async (tx) => {
+      await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot } });
+      await tx.order.update({
+        where: { id: o.id },
+        data: { status: 'dropped', slot, droppedAt: now, ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}) },
+      });
+      await ensurePayment(tx, o, promptpayId);
+      await maybeComplete(tx, o.id);
+    });
+    await logStatus(req, o, 'order.drop', { status: 'dropped', slot });
+    return dto(req, o.id);
+  });
+
+  /** UC-09: seller checked the bank app and confirms the money arrived. */
+  app.post('/orders/:id/confirm-payment', async (req) => {
+    const o = await asSeller(req);
+    if (!o.payment || !o.payRequestedAt) throw conflict('bad_state', 'ยังไม่ได้แจ้งให้ลูกค้าจ่ายเงิน');
+    if (o.payment.status === 'confirmed') return dto(req, o.id);
+    if (o.status === 'cancelled' || o.status === 'rejected') throw conflict('bad_state', 'ออเดอร์นี้ถูกยกเลิกแล้ว');
+    await db.$transaction(async (tx) => {
+      await tx.payment.update({ where: { orderId: o.id }, data: { status: 'confirmed', confirmedAt: new Date() } });
+      await maybeComplete(tx, o.id);
+    });
+    await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.confirm', targetType: 'order', targetId: o.id, before: { payment: o.payment.status }, after: { payment: 'confirmed' }, ip: req.ip });
+    return dto(req, o.id);
+  });
+
+  /** "ยอดยังไม่เข้า" — the buyer is asked to check and re-send. */
+  app.post('/orders/:id/payment-not-received', async (req) => {
+    const o = await asSeller(req);
+    if (o.payment?.status !== 'slip_uploaded') throw conflict('bad_state', 'ยังไม่มีสลิปให้ตรวจ');
+    await db.payment.update({ where: { orderId: o.id }, data: { status: 'not_received' } });
+    await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.not_received', targetType: 'order', targetId: o.id, ip: req.ip });
+    return dto(req, o.id);
+  });
+
+  /** After 2h without payment the seller may close the order; the buyer gets a strike (2 = suspended). */
+  app.post('/orders/:id/cancel-unpaid', async (req) => {
+    const o = await asSeller(req);
+    if (o.status !== 'dropped' || !o.payRequestedAt || o.payment?.status === 'confirmed') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้ค้างจ่าย');
+    if (Date.now() - o.payRequestedAt.getTime() < UNPAID_CANCEL_AFTER_MS) throw conflict('too_early', 'รอให้ครบ 2 ชั่วโมงหลังแจ้งจ่ายก่อน');
+    await db.$transaction(async (tx) => {
+      await endOrder(tx, o.id, { status: 'cancelled', cancelReason: 'ลูกค้าไม่จ่ายเงิน', cancelledAt: new Date() });
+      const buyer = await tx.user.update({ where: { id: o.buyerId }, data: { unpaidStrikes: { increment: 1 } } });
+      if (buyer.unpaidStrikes >= STRIKES_TO_SUSPEND && buyer.status === 'active') {
+        await tx.user.update({ where: { id: buyer.id }, data: { status: 'suspended' } });
+        await audit(tx, { condoId: o.condoId, actorId: null, action: 'user.auto_suspend', targetType: 'user', targetId: buyer.id, reason: `ไม่จ่ายเงิน ${buyer.unpaidStrikes} ครั้ง` });
+      }
+    });
+    await logStatus(req, o, 'order.cancel_unpaid', { status: 'cancelled' });
+    return dto(req, o.id);
+  });
+
+  // ───── buyer actions ─────
+
+  app.post('/orders/:id/cancel', async (req) => {
+    const o = await asBuyer(req);
+    const allowed = o.status === 'pending' || (o.roundId && o.status === 'accepted' && o.round && !o.droppedAt);
+    if (!allowed) throw conflict('bad_state', 'ร้านรับออเดอร์แล้ว ยกเลิกเองไม่ได้ ทักแชทคุยกับร้านได้เลย');
+    if (o.roundId) {
+      const r = await db.round.findUniqueOrThrow({ where: { id: o.roundId } });
+      if (r.cutAt <= new Date()) throw conflict('bad_state', 'ปิดรับรอบนี้แล้ว ยกเลิกเองไม่ได้');
+    }
+    await endOrder(db, o.id, { status: 'cancelled', cancelReason: 'ลูกค้ายกเลิก', cancelledAt: new Date() });
+    await logStatus(req, o, 'order.cancel_by_buyer', { status: 'cancelled' });
+    return dto(req, o.id);
+  });
+
+  /** UC-08: upload the transfer slip. Stored encrypted, kept 1 year. */
+  app.post('/orders/:id/slip', async (req) => {
+    const o = await asBuyer(req);
+    if (!o.payRequestedAt || !o.payment) throw conflict('bad_state', 'ร้านยังไม่ได้แจ้งให้จ่ายเงิน');
+    if (o.payment.status === 'confirmed') throw conflict('bad_state', 'ร้านยืนยันรับเงินแล้ว');
+    if (o.status === 'cancelled' || o.status === 'rejected') throw conflict('bad_state', 'ออเดอร์นี้ถูกยกเลิกแล้ว');
+    const { file } = await readImageUpload(req);
+    const key = await storage.put('secure', 'enc', cipher.encryptBytes(file!.data));
+    const old = o.payment.slipKeyEnc;
+    await db.payment.update({
+      where: { orderId: o.id },
+      data: { slipKeyEnc: cipher.encrypt(`${key}|${file!.ext}`), status: 'slip_uploaded' },
+    });
+    await db.order.update({ where: { id: o.id }, data: { slipAt: new Date() } });
+    if (old) await storage.remove(cipher.decrypt(old).split('|')[0]!);
+    await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.slip_upload', targetType: 'order', targetId: o.id, ip: req.ip });
+    return dto(req, o.id);
+  });
+
+  // ───── files: only the two parties (and admins via /admin) ─────
+
+  app.get('/orders/:id/photo', async (req, reply) => {
+    const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
+    if (role === 'admin') throw forbidden('use_admin', 'แอดมินดูผ่านหน้าแอดมิน');
+    if (!o.deliveryPhoto) throw notFound('ยังไม่มีรูป');
+    const data = await storage.get(o.deliveryPhoto.photoUrl);
+    if (!data) throw notFound('ไม่พบรูป');
+    const ext = o.deliveryPhoto.photoUrl.split('.').pop() ?? 'jpg';
+    return reply.header('content-type', MIME_BY_EXT[ext] ?? 'image/jpeg').header('cache-control', 'private, max-age=3600').send(data);
+  });
+
+  app.get('/orders/:id/slip', async (req, reply) => {
+    const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
+    if (role === 'admin') throw forbidden('use_admin', 'แอดมินดูสลิปผ่านหน้าแอดมิน (มีบันทึกการเปิดดู)');
+    if (!o.payment?.slipKeyEnc) throw notFound('ยังไม่มีสลิป');
+    const [key, ext] = cipher.decrypt(o.payment.slipKeyEnc).split('|');
+    const raw = await storage.get(key!);
+    if (!raw) throw notFound('ไม่พบสลิป');
+    return reply.header('content-type', MIME_BY_EXT[ext ?? 'jpg'] ?? 'image/jpeg').header('cache-control', 'private, no-store').send(cipher.decryptBytes(raw));
+  });
+
+  // ───── chat (UC-10): hard-deleted 12h after the order ends ─────
+
+  app.get('/orders/:id/messages', async (req) => {
+    const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
+    if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
+    const msgs = await db.chatMessage.findMany({ where: { orderId: o.id }, orderBy: { sentAt: 'asc' }, take: 500 });
+    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, sentAt: m.sentAt.toISOString(), mine: m.senderId === req.user!.id }));
+  });
+
+  app.post('/orders/:id/messages', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
+    if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
+    const { text } = z.object({ text: z.string().trim().min(1).max(1000) }).parse(req.body);
+    if (o.endedAt && o.endedAt.getTime() + CHAT_TTL_MS <= Date.now()) throw conflict('chat_closed', 'แชทของออเดอร์นี้ปิดแล้ว');
+    const m = await db.chatMessage.create({
+      data: { orderId: o.id, senderId: req.user!.id, text, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null },
+    });
+    reply.status(201);
+    return { id: m.id, senderId: m.senderId, text: m.text, sentAt: m.sentAt.toISOString(), mine: true };
+  });
+
+  // ───── reviews (UC-17) and reports ─────
+
+  app.post('/orders/:id/review', async (req, reply) => {
+    const o = await asBuyer(req);
+    const body = z
+      .object({ rating: z.number().int().min(1).max(5), tags: z.array(z.string().max(20)).max(5).default([]), text: z.string().trim().max(500).nullish() })
+      .parse(req.body);
+    if (o.status !== 'completed') throw conflict('bad_state', 'รีวิวได้หลังออเดอร์สำเร็จ');
+    if (o.review) throw conflict('already_reviewed', 'รีวิวออเดอร์นี้แล้ว');
+    await db.review.create({ data: { orderId: o.id, reviewerId: req.user!.id, shopId: o.shopId, rating: body.rating, tags: body.tags, text: body.text ?? null } });
+    reply.status(201);
+    return dto(req, o.id);
+  });
+
+  app.post('/reviews/:id/reply', async (req) => {
+    const { id } = req.params as { id: string };
+    const { reply: text } = z.object({ reply: z.string().trim().min(1).max(300) }).parse(req.body);
+    const review = await db.review.findUnique({ where: { id }, include: { shop: true, order: { include: { listing: true } } } });
+    const ownerId = review?.shop?.ownerId ?? review?.order.listing?.sellerId;
+    if (!review || ownerId !== req.user!.id) throw notFound('ไม่พบรีวิว');
+    if (review.reply) throw conflict('already_replied', 'ตอบรีวิวนี้ไปแล้ว (ตอบได้ครั้งเดียว)');
+    await db.review.update({ where: { id }, data: { reply: text, repliedAt: new Date() } });
+    return { ok: true };
+  });
+
+  app.get('/my/reviews', async (req) => {
+    const rows = await db.review.findMany({
+      where: { OR: [{ shop: { ownerId: req.user!.id } }, { order: { listing: { sellerId: req.user!.id } } }] },
+      include: { reviewer: { select: { nickname: true } }, order: { select: { number: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
+  });
+
+  app.post('/reports', async (req, reply) => {
+    const body = z
+      .object({
+        orderId: z.string().optional(),
+        listingId: z.string().optional(),
+        shopItemId: z.string().optional(),
+        reason: z.enum(Object.keys(REPORT_REASONS) as [keyof typeof REPORT_REASONS]),
+        detail: z.string().trim().max(1000).nullish(),
+      })
+      .refine((b) => b.orderId || b.listingId, 'ต้องระบุออเดอร์หรือประกาศ')
+      .parse(req.body);
+    if (body.orderId) await loadOrder(req, body.orderId);
+    if (body.listingId && !(await db.listing.findFirst({ where: { id: body.listingId, condoId: req.user!.condoId } }))) throw notFound();
+    const report = await db.report.create({
+      data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, reason: body.reason, detail: body.detail ?? null },
+    });
+    await audit(db, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'report.create', targetType: 'report', targetId: report.id, after: { reason: body.reason }, ip: req.ip });
+    reply.status(201);
+    return { id: report.id };
+  });
+};
