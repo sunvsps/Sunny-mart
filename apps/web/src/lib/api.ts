@@ -73,3 +73,36 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   return data as T;
 }
+
+/** Absolute URL for an API path (images, downloads). */
+export const apiUrl = (path: string) => (path.startsWith('http') ? path : `${BASE}${path}`);
+
+/** multipart upload with one image under "photo" plus text fields. */
+export async function upload<T>(path: string, file: Blob, fields: Record<string, string> = {}, retry = true): Promise<T> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  form.append('photo', file, 'photo.jpg');
+  const tokens = tokenStore.get();
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), { method: 'POST', body: form, headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {} });
+  } catch {
+    throw new ApiFailure(0, 'offline', 'อัปโหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  }
+  if (res.status === 401 && retry && tokens && (await refresh())) return upload<T>(path, file, fields, false);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (data as ApiError | null)?.error;
+    throw new ApiFailure(res.status, err?.code ?? 'unknown', err?.message ?? 'อัปโหลดไม่สำเร็จ');
+  }
+  return data as T;
+}
+
+/** Authenticated binary GET (private photos, slips, CSV). */
+export async function fetchBlob(path: string, retry = true): Promise<Blob> {
+  const tokens = tokenStore.get();
+  const res = await fetch(apiUrl(path), { headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {} });
+  if (res.status === 401 && retry && tokens && (await refresh())) return fetchBlob(path, false);
+  if (!res.ok) throw new ApiFailure(res.status, 'download_failed', 'โหลดไฟล์ไม่สำเร็จ');
+  return res.blob();
+}

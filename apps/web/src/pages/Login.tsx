@@ -149,7 +149,9 @@ function OtpStep(props: {
 }) {
   const [code, setCode] = useState('');
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
 
   function change(v: string) {
     const digits = v.replace(/\D/g, '').slice(0, OTP_LENGTH);

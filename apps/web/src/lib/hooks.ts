@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiFailure, api } from './api';
+
+/** Tiny data hook: load on mount / when path changes, optional polling, manual reload. */
+export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!!path);
+  const pathRef = useRef(path);
+  pathRef.current = path;
+
+  const reload = useCallback(async () => {
+    const p = pathRef.current;
+    if (!p) return;
+    try {
+      const d = await api<T>(p);
+      if (pathRef.current === p) {
+        setData(d);
+        setError(null);
+      }
+    } catch (e) {
+      setError(e instanceof ApiFailure ? e.message : 'โหลดข้อมูลไม่สำเร็จ');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setLoading(!!path);
+    void reload();
+    if (!path || !opts.pollMs) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void reload();
+    }, opts.pollMs);
+    return () => clearInterval(t);
+  }, [path, opts.pollMs, reload]);
+
+  return { data, error, loading, reload, setData };
+}
+
+/** Run an action with busy + error state; errors become a toast. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(async <R,>(fn: () => Promise<R>, okMessage?: string): Promise<R | undefined> => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (okMessage) toast(okMessage);
+      return r;
+    } catch (e) {
+      toast(e instanceof ApiFailure ? e.message : 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
+      throw e;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, run };
+}
+
+type ToastFn = (msg: string, kind?: 'ok' | 'error') => void;
+let toastImpl: ToastFn = () => {};
+export const toast: ToastFn = (m, k) => toastImpl(m, k);
+export const setToastImpl = (fn: ToastFn) => {
+  toastImpl = fn;
+};
+
+/** Re-render every `ms` (countdowns). */
+export function useNow(ms = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}

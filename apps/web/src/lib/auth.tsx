@@ -7,6 +7,7 @@ type AuthState = {
   loading: boolean;
   signIn: (pair: TokenPair, me: Me) => void;
   signOut: () => Promise<void>;
+  setMe: (me: Me) => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -35,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (t) await api('/auth/logout', { body: { refreshToken: t.refreshToken } }).catch(() => undefined);
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ me, loading, signIn, signOut, setMe }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
