@@ -10,23 +10,63 @@
 | `apps/api` | Node.js + TypeScript, Fastify, Prisma 7 + PostgreSQL |
 | `packages/shared` | Zod schemas, enums and helpers shared by web and API |
 
-## Run locally
+## รันในเครื่อง (Run locally)
 
+### สิ่งที่ต้องมี
+| ของ | ติดตั้ง (Mac) | เช็ก |
+| --- | --- | --- |
+| Node.js **22 ขึ้นไป** | `brew install node@22` แล้วตั้ง PATH (ดูด้านล่าง) | `node -v` → v22.x |
+| pnpm | `brew install pnpm` | `pnpm -v` |
+| PostgreSQL 16 | Docker Desktop **หรือ** `brew install postgresql@16` | |
+
+### วิธีเร็ว (สคริปต์เดียว)
+```bash
+# เปิดฐานข้อมูลก่อน เลือกอย่างใดอย่างหนึ่ง
+docker compose up -d                       # ถ้ามี Docker
+# หรือ
+brew services start postgresql@16
+createuser -s sunny
+psql postgres -c "ALTER USER sunny PASSWORD 'sunny';"
+createdb -O sunny sunnymart
+
+# แล้วรัน (ในโฟลเดอร์โปรเจกต์)
+pnpm setup      # เช็ก Node/pnpm, สร้าง apps/api/.env พร้อมกุญแจ, install, สร้างตาราง, ใส่ข้อมูลคอนโด
+pnpm dev        # API :3000 + หน้าเว็บ :5173
+```
+เปิด **http://localhost:5173**
+
+### ล็อกอินตอนทดสอบ
+- ใส่เบอร์มือถือไทยอะไรก็ได้ → กด "ขอรหัส OTP" → กดปุ่ม **"โหมดทดสอบ: ใส่รหัส …"** (ไม่มี SMS ส่งออกจริง)
+- อยากลองเป็นร้านและลูกค้าพร้อมกัน: เปิดอีกหน้าต่างแบบ Incognito แล้วสมัครอีกเบอร์
+- ตั้งตัวเองเป็นแอดมิน: `pnpm --filter @sunnymart/api make-admin 08xxxxxxxx` แล้วรีเฟรช ปุ่มอยู่ที่แท็บ "ฉัน"
+- ลองบนมือถือใน Wi-Fi เดียวกัน: `pnpm --filter @sunnymart/web dev --host` แล้วเปิด `http://<IP เครื่อง Mac>:5173`
+
+### ทีละขั้น (ถ้าไม่ใช้สคริปต์)
 ```bash
 pnpm install
-docker compose up -d                 # Postgres on :5432 (or use your own)
 cp apps/api/.env.example apps/api/.env
-# fill DATA_ENCRYPTION_KEY and PHONE_HASH_KEY:
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-pnpm --filter @sunnymart/api db:deploy && pnpm --filter @sunnymart/api db:generate && pnpm db:seed
-pnpm dev                             # API :3000, web :5173 (proxies /api) → open http://localhost:5173
+openssl rand -base64 32    # รัน 2 ครั้ง เอาไปใส่ DATA_ENCRYPTION_KEY และ PHONE_HASH_KEY ใน apps/api/.env
+pnpm --filter @sunnymart/api db:deploy
+pnpm --filter @sunnymart/api db:generate
+pnpm db:seed
+pnpm dev
 ```
 
-Make yourself admin after signing up in the app: `pnpm --filter @sunnymart/api make-admin 08xxxxxxxx`.
+### แก้ปัญหาที่เจอบ่อย
+| อาการ | วิธีแก้ |
+| --- | --- |
+| `Unsupported engine ... current: v20` หรือ install ไม่ผ่าน | Node เก่าไป `brew install node@22` แล้ว `echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` (Mac Intel ใช้ `/usr/local/opt/...`) เปิด Terminal ใหม่ เช็ก `node -v` แล้ว `pnpm install` อีกครั้ง |
+| `sh: prisma: command not found` | `pnpm install` ยังไม่สำเร็จ (มักเพราะ Node เก่า) แก้ Node ก่อนแล้ว `pnpm install` ใหม่ |
+| `corepack enable` ใช้ไม่ได้ | `brew install pnpm` หรือ `npm install -g pnpm` |
+| คำสั่ง `node -e ... crypto` ใช้ไม่ได้ | ใช้ `openssl rand -base64 32` แทน หรือใช้ `pnpm setup` ซึ่งสร้างกุญแจให้ |
+| `Can't reach database server` / `P1001` | ฐานข้อมูลยังไม่เปิด: `docker compose up -d` หรือ `brew services start postgresql@16` |
+| `password authentication failed for user "sunny"` | สร้าง user ตามคำสั่ง Homebrew ด้านบน หรือแก้ `DATABASE_URL` ใน `apps/api/.env` ให้ตรงกับ Postgres ของคุณ |
+| `Cannot find module './generated/prisma/client.js'` | `pnpm --filter @sunnymart/api db:generate` |
+| `default condo ... is missing` ตอนสมัคร | `pnpm db:seed` |
+| `EADDRINUSE :3000` หรือ `:5173` | มีโปรแกรมใช้พอร์ตอยู่ `lsof -i :3000` แล้วปิดตัวนั้น |
+| ขอรหัส OTP บ่อยแล้วโดนบล็อก | รอ 60 วินาทีต่อเบอร์ หรือรีสตาร์ต `pnpm dev` (ลิมิตต่อ IP อยู่ในหน่วยความจำ) |
 
-In dev, `SMS_PROVIDER=console` sends no SMS: the OTP is returned to the app and shown as a "โหมดทดสอบ" button.
-
-Tests need a Postgres database `sunnymart_test` (override with `TEST_DATABASE_URL`): `pnpm test`.
+ทดสอบ: ต้องมีฐานข้อมูล `sunnymart_test` (`createdb -O sunny sunnymart_test`) แล้ว `pnpm test`
 
 ## Data and privacy rules (PDPA)
 
