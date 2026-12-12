@@ -1,0 +1,519 @@
+// SunnyMart MVP1 schema: the 17-table ERD from the spec, plus 2 auth tables
+// (otp_challenges, sessions). Every row belongs to a condo, directly or through
+// users/shops, so more condos can be added later without a rewrite.
+// Money is integer satang. Table/column names are snake_case in Postgres.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Accounts and condo ─────────────────────────
+
+enum Building {
+  A
+  B
+}
+
+enum UserRole {
+  member
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+}
+
+model Condo {
+  id           String   @id @default(cuid())
+  name         String
+  address      String?
+  /// Drop-off points, e.g. [{ "code": "A", "label": "ช่องส่งอาหารตึก A" }]
+  pickupPoints Json     @default("[]") @map("pickup_points")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  users    User[]
+  shops    Shop[]
+  listings Listing[]
+  orders   Order[]
+
+  @@map("condos")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  condoId      String     @map("condo_id")
+  /// Full phone, AES-256-GCM encrypted. Admin-only, every read is audit-logged.
+  phoneEnc     String     @map("phone_enc")
+  /// HMAC-SHA256 of the E.164 phone, for login lookup without decrypting.
+  phoneHash    String     @unique @map("phone_hash")
+  phoneLast4   String     @map("phone_last4")
+  nickname     String
+  room         String
+  building     Building   @default(A)
+  lineId       String?    @map("line_id")
+  status       UserStatus @default(active)
+  role         UserRole   @default(member)
+  /// Unpaid orders count; 2 strikes suspends the account (decision #14).
+  unpaidStrikes Int       @default(0) @map("unpaid_strikes")
+  pdpaConsentAt DateTime  @map("pdpa_consent_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+
+  condo         Condo          @relation(fields: [condoId], references: [id])
+  shops         Shop[]
+  listings      Listing[]
+  orders        Order[]        @relation("BuyerOrders")
+  chatMessages  ChatMessage[]
+  reviews       Review[]
+  reports       Report[]
+  auditLogs     AuditLog[]
+  sessions      Session[]
+
+  @@index([condoId])
+  @@map("users")
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phoneHash  String    @map("phone_hash")
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([phoneHash, createdAt])
+  @@map("otp_challenges")
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ───────────────────────── Shops, menu and rounds ─────────────────────────
+
+enum ShopMode {
+  now
+  round
+}
+
+enum ShopStatus {
+  open
+  busy
+  paused
+}
+
+enum SoldOut {
+  no
+  today
+  indefinite
+}
+
+enum RoundStatus {
+  draft
+  open
+  closed
+  delivering
+  collecting
+  done
+}
+
+model Shop {
+  id          String     @id @default(cuid())
+  condoId     String     @map("condo_id")
+  ownerId     String     @map("owner_id")
+  name        String
+  category    String
+  photoUrl    String?    @map("photo_url")
+  mode        ShopMode   @default(now)
+  status      ShopStatus @default(paused)
+  busyUntil   DateTime?  @map("busy_until")
+  /// e.g. { "mon": [["08:00","14:00"]], ... }
+  hours       Json       @default("{}")
+  promptpayId String     @map("promptpay_id")
+  /// Delivery zones the shop serves: A, B, door (หน้าห้อง)
+  zones       String[]   @default(["A", "B"])
+  /// Pre-order: collect money before cooking (decision #11)
+  payFirst    Boolean    @default(false) @map("pay_first")
+  /// GP percent in basis points (0 during the trial, decision #6)
+  gpBps       Int        @default(0) @map("gp_bps")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  condo     Condo      @relation(fields: [condoId], references: [id])
+  owner     User       @relation(fields: [ownerId], references: [id])
+  menuItems MenuItem[]
+  rounds    Round[]
+  orders    Order[]
+  reviews   Review[]
+
+  @@index([condoId, mode, status])
+  @@index([ownerId])
+  @@map("shops")
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  shopId      String   @map("shop_id")
+  section     String?
+  name        String
+  description String?
+  priceSatang Int      @map("price_satang")
+  photoUrl    String   @map("photo_url")
+  recommended Boolean  @default(false)
+  soldOut     SoldOut  @default(no) @map("sold_out")
+  soldOutAt   DateTime? @map("sold_out_at")
+  sortOrder   Int      @default(0) @map("sort_order")
+  archivedAt  DateTime? @map("archived_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  optionGroups OptionGroup[]
+  roundItems   RoundItem[]
+  orderItems   OrderItem[]
+
+  @@index([shopId])
+  @@map("menu_items")
+}
+
+model OptionGroup {
+  id        String  @id @default(cuid())
+  itemId    String  @map("item_id")
+  name      String
+  /// "ต้องเลือก" — buyer must pick at least one
+  required  Boolean @default(false)
+  /// "เลือกได้หลายอย่าง"
+  multi     Boolean @default(false)
+  sortOrder Int     @default(0) @map("sort_order")
+
+  item    MenuItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  options Option[]
+
+  @@index([itemId])
+  @@map("option_groups")
+}
+
+model Option {
+  id               String @id @default(cuid())
+  groupId          String @map("group_id")
+  name             String
+  extraPriceSatang Int    @default(0) @map("extra_price_satang")
+  sortOrder        Int    @default(0) @map("sort_order")
+
+  group OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("options")
+}
+
+model Round {
+  id        String      @id @default(cuid())
+  shopId    String      @map("shop_id")
+  /// e.g. "รอบเช้า", "รอบเที่ยง" — a shop can run several rounds per day
+  name      String
+  cutAt     DateTime    @map("cut_at")
+  deliverAt DateTime    @map("deliver_at")
+  zones     String[]    @default(["A", "B"])
+  status    RoundStatus @default(draft)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  shop   Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items  RoundItem[]
+  orders Order[]
+
+  @@index([shopId, status])
+  @@map("rounds")
+}
+
+model RoundItem {
+  roundId String @map("round_id")
+  itemId  String @map("item_id")
+  /// null = unlimited
+  limit   Int?
+
+  round Round    @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  item  MenuItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([roundId, itemId])
+  @@map("round_items")
+}
+
+enum ListingKind {
+  used
+  preorder
+}
+
+enum ListingStatus {
+  active
+  sold
+  closed
+  hidden
+}
+
+/// One-off listings: second-hand goods and pre-order/ฝากหิ้ว.
+model Listing {
+  id          String        @id @default(cuid())
+  condoId     String        @map("condo_id")
+  sellerId    String        @map("seller_id")
+  kind        ListingKind
+  title       String
+  description String?
+  category    String
+  priceSatang Int           @map("price_satang")
+  qty         Int           @default(1)
+  photoUrls   String[]      @map("photo_urls")
+  pickup      String[]      @default(["A", "B"])
+  closeAt     DateTime?     @map("close_at")
+  deliverAt   DateTime?     @map("deliver_at")
+  status      ListingStatus @default(active)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  condo   Condo    @relation(fields: [condoId], references: [id])
+  seller  User     @relation(fields: [sellerId], references: [id])
+  orders  Order[]
+  reports Report[]
+
+  @@index([condoId, status])
+  @@map("listings")
+}
+
+// ───────────────────────── Orders ─────────────────────────
+
+enum OrderStatus {
+  pending
+  accepted
+  dropped
+  slip_uploaded
+  completed
+  rejected
+  cancelled
+}
+
+enum PaymentStatus {
+  awaiting_slip
+  slip_uploaded
+  confirmed
+  not_received
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  /// Human-friendly number shown to shop and buyer, e.g. #1042
+  number        Int         @default(autoincrement()) @unique
+  condoId       String      @map("condo_id")
+  buyerId       String      @map("buyer_id")
+  /// A multi-shop cart becomes one order per shop sharing a checkout_id.
+  checkoutId    String      @map("checkout_id")
+  shopId        String?     @map("shop_id")
+  listingId     String?     @map("listing_id")
+  /// null = normal (order now) shop
+  roundId       String?     @map("round_id")
+  status        OrderStatus @default(pending)
+  /// "A" | "B" | "door"
+  zone          String      @default("A")
+  /// Drop-off slot number, set by the shop when dropping the bag
+  slot          String?
+  note          String?
+  prepMinutes   Int?        @map("prep_minutes")
+  subtotalSatang Int        @map("subtotal_satang")
+  gpBps         Int         @default(0) @map("gp_bps")
+  gpSatang      Int         @default(0) @map("gp_satang")
+  totalSatang   Int         @map("total_satang")
+  cancelReason  String?     @map("cancel_reason")
+  placedAt      DateTime    @default(now()) @map("placed_at")
+  acceptedAt    DateTime?   @map("accepted_at")
+  droppedAt     DateTime?   @map("dropped_at")
+  slipAt        DateTime?   @map("slip_at")
+  completedAt   DateTime?   @map("completed_at")
+  cancelledAt   DateTime?   @map("cancelled_at")
+  /// When the order reached a final state; chat expires 12h later.
+  endedAt       DateTime?   @map("ended_at")
+
+  condo          Condo           @relation(fields: [condoId], references: [id])
+  buyer          User            @relation("BuyerOrders", fields: [buyerId], references: [id])
+  shop           Shop?           @relation(fields: [shopId], references: [id])
+  listing        Listing?        @relation(fields: [listingId], references: [id])
+  round          Round?          @relation(fields: [roundId], references: [id])
+  items          OrderItem[]
+  deliveryPhoto  DeliveryPhoto?
+  payment        Payment?
+  chatMessages   ChatMessage[]
+  review         Review?
+  reports        Report[]
+
+  @@index([shopId, status, placedAt])
+  @@index([buyerId, placedAt])
+  @@index([roundId])
+  @@index([checkoutId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String  @id @default(cuid())
+  orderId         String  @map("order_id")
+  itemId          String? @map("item_id")
+  /// Snapshot of the name/price at order time, so menu edits don't change history
+  name            String
+  qty             Int
+  unitPriceSatang Int     @map("unit_price_satang")
+  /// [{ "group": "ระดับความเผ็ด", "name": "เผ็ดน้อย", "extraSatang": 0 }]
+  options         Json    @default("[]")
+  note            String?
+  /// What to do if the item runs out: "call" | "skip" | "cancel"
+  ifOut           String? @map("if_out")
+
+  order Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item  MenuItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Exactly one bag photo per order (decision #8).
+model DeliveryPhoto {
+  id       String   @id @default(cuid())
+  orderId  String   @unique @map("order_id")
+  photoUrl String   @map("photo_url")
+  slot     String
+  takenAt  DateTime @default(now()) @map("taken_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("delivery_photos")
+}
+
+/// The app never holds money: the buyer pays the seller's PromptPay directly.
+model Payment {
+  id           String        @id @default(cuid())
+  orderId      String        @unique @map("order_id")
+  amountSatang Int           @map("amount_satang")
+  /// EMVCo PromptPay payload rendered as the QR
+  qrPayload    String        @map("qr_payload")
+  /// Encrypted object-storage key of the slip image. Kept 1 year, admin-only.
+  slipKeyEnc   String?       @map("slip_key_enc")
+  status       PaymentStatus @default(awaiting_slip)
+  confirmedAt  DateTime?     @map("confirmed_at")
+  /// Delete slip after this date (order end + 1 year)
+  retainUntil  DateTime?     @map("retain_until")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("payments")
+}
+
+/// Per-order chat. Hard-deleted at expires_at (order end + 12h).
+model ChatMessage {
+  id        String    @id @default(cuid())
+  orderId   String    @map("order_id")
+  senderId  String    @map("sender_id")
+  text      String
+  sentAt    DateTime  @default(now()) @map("sent_at")
+  expiresAt DateTime? @map("expires_at")
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id])
+
+  @@index([orderId, sentAt])
+  @@index([expiresAt])
+  @@map("chat_messages")
+}
+
+model Review {
+  id         String    @id @default(cuid())
+  orderId    String    @unique @map("order_id")
+  reviewerId String    @map("reviewer_id")
+  shopId     String?   @map("shop_id")
+  rating     Int
+  tags       String[]  @default([])
+  text       String?
+  /// The shop may reply once (UC-17)
+  reply      String?
+  repliedAt  DateTime? @map("replied_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reviewer User  @relation(fields: [reviewerId], references: [id])
+  shop     Shop? @relation(fields: [shopId], references: [id])
+
+  @@index([shopId])
+  @@map("reviews")
+}
+
+// ───────────────────────── Trust and audit ─────────────────────────
+
+enum ReportStatus {
+  open
+  reviewing
+  resolved
+  dismissed
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  reporterId String       @map("reporter_id")
+  orderId    String?      @map("order_id")
+  listingId  String?      @map("listing_id")
+  /// e.g. "banned_item", "not_paid", "not_received", "other"
+  reason     String
+  detail     String?
+  /// Evidence the reporter attached (chat is deleted after 12h)
+  evidence   Json         @default("[]")
+  status     ReportStatus @default(open)
+  result     String?
+  createdAt  DateTime     @default(now()) @map("created_at")
+  resolvedAt DateTime?    @map("resolved_at")
+
+  reporter User     @relation(fields: [reporterId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id])
+  listing  Listing? @relation(fields: [listingId], references: [id])
+
+  @@index([status])
+  @@map("reports")
+}
+
+/// Append-only. UPDATE is blocked by a trigger; DELETE only for rows older than 1 year.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  condoId    String?  @map("condo_id")
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  before     Json?
+  after      Json?
+  /// Required when an admin views a full phone number or slip
+  reason     String?
+  ip         String?
+  at         DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([targetType, targetId])
+  @@index([actorId, at])
+  @@index([at])
+  @@map("audit_logs")
+}

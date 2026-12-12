@@ -1,0 +1,42 @@
+import { SignJWT, jwtVerify } from 'jose';
+
+export const ACCESS_TTL_SECONDS = 15 * 60;
+export const REFRESH_TTL_DAYS = 60;
+export const SIGNUP_TTL_SECONDS = 15 * 60;
+
+export class TokenService {
+  private readonly key: Uint8Array;
+  constructor(secret: string) {
+    this.key = new TextEncoder().encode(secret);
+  }
+
+  signAccess(userId: string, role: string) {
+    return new SignJWT({ role, typ: 'access' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(userId)
+      .setIssuedAt()
+      .setExpirationTime(`${ACCESS_TTL_SECONDS}s`)
+      .sign(this.key);
+  }
+
+  async verifyAccess(token: string): Promise<{ userId: string }> {
+    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    if (payload.typ !== 'access' || !payload.sub) throw new Error('not an access token');
+    return { userId: payload.sub };
+  }
+
+  /** Proof that a phone passed OTP, used to finish signup. Holds only encrypted/hashed phone. */
+  signSignup(phoneHash: string, phoneEnc: string, phoneLast4: string) {
+    return new SignJWT({ typ: 'signup', ph: phoneHash, pe: phoneEnc, l4: phoneLast4 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime(`${SIGNUP_TTL_SECONDS}s`)
+      .sign(this.key);
+  }
+
+  async verifySignup(token: string) {
+    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    if (payload.typ !== 'signup') throw new Error('not a signup token');
+    return { phoneHash: String(payload.ph), phoneEnc: String(payload.pe), phoneLast4: String(payload.l4) };
+  }
+}

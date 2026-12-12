@@ -1,0 +1,80 @@
+/* SunnyMart brand: sun yellow + trust blue, Prompt for headings, Sarabun for body. */
+:root {
+  color-scheme: light dark;
+  --sun: #ffc61a;
+  --sun-soft: light-dark(#fff1c2, #3a3014);
+  --blue: light-dark(#1f4fd1, #8fb0ff);
+  --ok: light-dark(#17804a, #52c98a);
+  --danger: #d93a22;
+  --bg: light-dark(#fffaf0, #17140a);
+  --card: light-dark(#fff, #241f10);
+  --ink: light-dark(#1d1a10, #f7f0dc);
+  --mut: light-dark(#6e6650, #b7ad8d);
+  --line: light-dark(#efe3c3, #3a331c);
+  --radius: 16px;
+  font-family: Sarabun, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; }
+h1, h2, b, .btn, .logo-name { font-family: Prompt, Sarabun, sans-serif; }
+h1 { font-size: 26px; line-height: 1.25; margin: 18px 0 6px; }
+h2 { font-size: 19px; margin: 0 0 14px; }
+
+#root { max-width: 480px; margin: 0 auto; min-height: 100dvh; }
+.splash { display: grid; place-items: center; min-height: 100dvh; color: var(--mut); }
+
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-name { font-weight: 700; font-size: 20px; line-height: 1; }
+.logo-name span { color: var(--blue); }
+.logo-condo { font-size: 12.5px; color: var(--mut); margin-top: 3px; }
+
+.onboard-hero { background: var(--sun); color: #1d1a10; padding: calc(20px + env(safe-area-inset-top)) 20px 44px; }
+.onboard-hero .logo-condo { color: #5a4a10; }
+.onboard-hero .logo-name span { color: #1f4fd1; }
+.onboard-hero p { margin: 0; color: #3d3410; }
+
+.card { background: var(--card); border-radius: var(--radius); margin: -24px 14px 24px; padding: 20px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.08); }
+
+label { display: block; font-weight: 500; margin: 14px 0 6px; }
+input[type='tel'], input:not([type]), input[inputmode='numeric'] {
+  width: 100%; font: inherit; font-size: 18px; padding: 13px 14px;
+  border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink);
+}
+input:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 40%, transparent); border-color: var(--blue); }
+.otp-input { letter-spacing: 0.5em; text-align: center; font-size: 26px !important; font-family: Prompt, monospace; }
+
+.btn { display: block; width: 100%; min-height: 50px; margin-top: 16px; border: 0; border-radius: 999px; font-size: 17px; font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--sun); color: #1d1a10; }
+.btn-ghost { background: transparent; color: var(--blue); min-height: 44px; margin-top: 8px; }
+.btn.dev { border: 1.5px dashed var(--line); color: var(--mut); }
+.row { display: flex; gap: 8px; }
+.row .btn { flex: 1; font-size: 15px; }
+
+.note { font-size: 14px; color: var(--mut); margin: 8px 0 0; }
+.error { color: var(--danger); font-weight: 500; margin: 14px 0 0; }
+
+.chips { border: 0; padding: 0; margin: 14px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
+.chips legend { font-weight: 500; margin-bottom: 6px; padding: 0; }
+.chip { flex: 1; margin: 0; text-align: center; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); cursor: pointer; font-family: Prompt, sans-serif; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip.on { border-color: var(--sun); background: var(--sun-soft); }
+.chip:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--blue) 40%, transparent); }
+.consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14.5px; margin-top: 18px; }
+.consent input { margin-top: 4px; width: 20px; height: 20px; flex: none; }
+
+.topbar { background: var(--sun); color: #1d1a10; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
+.topbar .logo-condo { color: #5a4a10; }
+.topbar .logo-name span { color: #1f4fd1; }
+.pad { padding: 16px; }
+.hello { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; background: #1d1a10; color: var(--sun); display: grid; place-items: center; font: 600 20px Prompt, sans-serif; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.tile-blue { grid-column: span 2; border-color: color-mix(in srgb, var(--blue) 40%, var(--line)); }
+.tile-emoji { font-size: 26px; }

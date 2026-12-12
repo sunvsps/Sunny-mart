@@ -1,0 +1,76 @@
+import { z } from 'zod';
+import { BUILDINGS, USER_ROLES, USER_STATUSES } from './enums.js';
+import { normalizeThaiPhone } from './phone.js';
+
+export const OTP_LENGTH = 6;
+export const OTP_TTL_SECONDS = 5 * 60;
+export const OTP_RESEND_SECONDS = 60;
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    const n = normalizeThaiPhone(v);
+    if (!n) {
+      ctx.addIssue({ code: 'custom', message: 'เบอร์มือถือไม่ถูกต้อง' });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+export const otpRequestBody = z.object({ phone: phoneSchema });
+export type OtpRequestBody = z.input<typeof otpRequestBody>;
+
+export const otpRequestResponse = z.object({
+  expiresInSeconds: z.number(),
+  resendInSeconds: z.number(),
+  /** Only present when SMS_PROVIDER=console (local dev). */
+  devCode: z.string().optional(),
+});
+export type OtpRequestResponse = z.infer<typeof otpRequestResponse>;
+
+export const otpVerifyBody = z.object({
+  phone: phoneSchema,
+  code: z.string().trim().regex(/^\d{6}$/, 'รหัส OTP ต้องเป็นตัวเลข 6 หลัก'),
+});
+export type OtpVerifyBody = z.input<typeof otpVerifyBody>;
+
+export const registerBody = z.object({
+  signupToken: z.string().min(1),
+  nickname: z.string().trim().min(1, 'กรุณาใส่ชื่อเล่น').max(30),
+  room: z.string().trim().min(1, 'กรุณาใส่เลขห้อง').max(12),
+  building: z.enum(BUILDINGS),
+  pdpaConsent: z.literal(true, { message: 'กรุณายินยอมนโยบายความเป็นส่วนตัว' }),
+});
+export type RegisterBody = z.input<typeof registerBody>;
+
+export const refreshBody = z.object({ refreshToken: z.string().min(1) });
+
+export const meSchema = z.object({
+  id: z.string(),
+  condoId: z.string(),
+  condoName: z.string(),
+  nickname: z.string(),
+  room: z.string(),
+  building: z.enum(BUILDINGS),
+  role: z.enum(USER_ROLES),
+  status: z.enum(USER_STATUSES),
+  phoneMasked: z.string(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+export const tokenPair = z.object({
+  accessToken: z.string(),
+  refreshToken: z.string(),
+  accessExpiresInSeconds: z.number(),
+});
+export type TokenPair = z.infer<typeof tokenPair>;
+
+/** /auth/otp/verify either logs an existing resident in, or asks for the signup profile. */
+export type OtpVerifyResponse =
+  | ({ status: 'logged_in'; me: Me } & TokenPair)
+  | { status: 'needs_profile'; signupToken: string };
+
+export type RegisterResponse = { me: Me } & TokenPair;
+
+export type ApiError = { error: { code: string; message: string } };
