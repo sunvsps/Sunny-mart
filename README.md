@@ -18,8 +18,8 @@ docker compose up -d                 # Postgres on :5432 (or use your own)
 cp apps/api/.env.example apps/api/.env
 # fill DATA_ENCRYPTION_KEY and PHONE_HASH_KEY:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-pnpm db:migrate && pnpm --filter @sunnymart/api db:generate && pnpm db:seed
-pnpm dev                             # API :3000, web :5173 (proxies /api)
+pnpm --filter @sunnymart/api db:deploy && pnpm --filter @sunnymart/api db:generate && pnpm db:seed
+pnpm dev                             # API :3000, web :5173 (proxies /api) → open http://localhost:5173
 ```
 
 Make yourself admin after signing up in the app: `pnpm --filter @sunnymart/api make-admin 08xxxxxxxx`.
