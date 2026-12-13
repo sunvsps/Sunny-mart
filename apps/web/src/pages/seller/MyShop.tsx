@@ -1,9 +1,9 @@
 import { formatBaht, formatThaiTime, type MyShopDto, type OrderDto, type Paged, type SalesSummaryDto } from '@sunnymart/shared';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CountdownPill, dayLabel } from '../../components/cards';
-import { IconSun } from '../../components/icons';
-import { ErrorBox, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
+import { IconBack, IconEye, IconGear } from '../../components/icons';
+import { ErrorBox, Img, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
 import { ShopForm } from './ShopForm';
@@ -15,22 +15,13 @@ export function MyShopPage() {
   if (shop.error && !shop.data)
     return shop.error.includes('ยังไม่ได้เปิดร้าน') ? (
       <>
-        <div className="top">
-          <div className="row">
-            <div className="logo">
-              <IconSun />
-              เปิดร้านของฉัน
-            </div>
-          </div>
-          <div className="hmhint">ขายอาหาร ขนม หรือของใช้ให้เพื่อนบ้าน รับออเดอร์ วางของที่ตึก A/B แล้วรับเงินผ่าน PromptPay ของคุณเอง</div>
-        </div>
-        <div className="pad">
-          <ShopForm onSaved={(s) => shop.setData(s)} />
-          <div style={{ height: 12 }} />
-          <Link to="/sell/new" className="btn g">
-            แค่อยากขายของมือสองชิ้นเดียว
+        <div className="bar">
+          <Link className="ib" to="/food" aria-label="กลับ">
+            <IconBack />
           </Link>
+          <h2>เปิดร้านอาหาร</h2>
         </div>
+        <ShopForm onSaved={(s) => shop.setData(s)} />
       </>
     ) : (
       <ErrorBox message={shop.error} onRetry={shop.reload} />
@@ -66,15 +57,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   return (
     <>
       <div className="top">
-        <div className="row">
-          <div className="logo">
-            <IconSun />
-            {shop.name}
-          </div>
-          <Link to="/seller/settings" className="who">
-            ตั้งค่า
-          </Link>
-        </div>
+        <HubHead shop={shop} />
         <div className="hmode" role="tablist" aria-label="รูปแบบร้าน">
           <button role="tab" aria-selected={shop.mode === 'now'} className={`${shop.mode === 'now' ? 'on' : ''} ${locked ? 'lk' : ''}`} disabled={busy} onClick={() => (locked ? setLockMsg(!lockMsg) : shop.mode !== 'now' && setMode('now'))}>
             {locked ? '🔒' : '⚡'} เปิดร้านปกติ
@@ -135,20 +118,17 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
       {shop.mode === 'now' && <NewOrderAlert />}
 
       <div className="qrow">
-        <Link className="hi" to="/seller/menu/new">
-          <i>➕</i>เพิ่มเมนู
-        </Link>
         <Link to="/seller/menu">
-          <i>📋</i>เมนู / ของหมด
+          <i>📋</i>เมนู/สต๊อก<small>{offCount ? `${offCount} รายการหมด` : 'มีของครบ'}</small>
         </Link>
         <Link to="/seller/sales">
-          <i>📊</i>สรุปยอด
+          <i>📊</i>สรุปยอด<small>วันนี้ {formatBaht(t?.paidSatang ?? 0)}</small>
+        </Link>
+        <Link to="/seller/reviews">
+          <i>⭐</i>รีวิวร้าน<small>{shop.rating ? `★ ${shop.rating.avg.toFixed(1)}` : 'ยังไม่มี'}</small>
         </Link>
         <button onClick={() => setInvite(true)}>
-          <i>📣</i>
-          {shop.mode === 'round' ? 'ประกาศรอบ' : 'ชวนลูกค้า'}
-          <br />
-          ใน OpenChat
+          <i>📣</i>ประกาศรอบ<small>ใน OpenChat</small>
         </button>
       </div>
 
@@ -189,36 +169,6 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
         <RoundHome shop={shop} />
       )}
 
-      <div className="sec" style={{ paddingTop: 0 }}>
-        <h2>จัดการร้าน</h2>
-        <div className="two">
-          <Link className="kpi" to="/seller/menu">
-            <span>เมนูและสต็อก</span>
-            <b style={{ fontSize: 15 }}>{offCount} รายการหมด</b>
-          </Link>
-          <Link className="kpi" to="/seller/sales">
-            <span>สรุปยอดขาย</span>
-            <b style={{ fontSize: 15 }}>แบบ POS</b>
-          </Link>
-          <Link className="kpi" to={`/shop/${shop.id}`}>
-            <span>หน้าร้าน</span>
-            <b style={{ fontSize: 15 }}>มุมมองลูกค้า</b>
-          </Link>
-          <Link className="kpi" to="/sell/new">
-            <span>ลงขายของใช้</span>
-            <b style={{ fontSize: 15 }}>/ พรีออเดอร์</b>
-          </Link>
-          <Link className="kpi" to="/seller/settings">
-            <span>รีวิวร้าน</span>
-            <b style={{ fontSize: 15 }}>{shop.rating ? `★ ${shop.rating.avg} · ${shop.rating.count} รีวิว` : 'ยังไม่มี'}</b>
-          </Link>
-          <Link className="kpi" to="/seller/settings">
-            <span>ตั้งค่าร้าน</span>
-            <b style={{ fontSize: 15 }}>เวลา / PromptPay</b>
-          </Link>
-        </div>
-      </div>
-
       <Sheet open={invite} onClose={() => setInvite(false)} title={shop.mode === 'round' ? 'ประกาศรอบส่งใน OpenChat' : 'ชวนลูกค้าจาก OpenChat'}>
         <InviteText shop={shop} />
       </Sheet>
@@ -226,14 +176,12 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   );
 }
 
-/** Yellow alert with a 5-minute countdown for the oldest new order (prototype `.alert`). */
+/** Yellow alert for new orders; the seller accepts from the list below, no countdown (ตลาดลูกบ้าน rule). */
 function NewOrderAlert() {
   const list = useApi<Paged<OrderDto>>('/orders?scope=seller&tab=new&pageSize=20', { pollMs: 10_000 });
-  const now = useNow(1000);
   const nw = list.data?.items ?? [];
   if (!nw.length) return null;
   const o = nw[0]!;
-  const left = new Date(o.placedAt).getTime() + 5 * 60_000 - now;
   return (
     <Link className="alert" to={`/order/${o.id}`}>
       <span style={{ fontSize: 22 }}>🔔</span>
@@ -242,10 +190,31 @@ function NewOrderAlert() {
         <div className="meta">
           #{o.number} · {o.buyer.nickname} ห้อง {o.buyer.room} · {formatBaht(o.totalSatang)}
         </div>
-        <div className="meta">กดรับภายใน 5 นาที ลูกค้ารออยู่</div>
+        <div className="meta">กด “รับออเดอร์” ในรายการด้านล่างได้เลย</div>
       </span>
-      <span className={`cd ${left <= 0 ? 'late' : ''}`}>{left > 0 ? `${Math.floor(left / 60_000)}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, '0')}` : 'เลยเวลา'}</span>
     </Link>
+  );
+}
+
+/** Shop header: small photo, name, kinds, customer view and settings (prototype `hubHead`). */
+function HubHead({ shop }: { shop: MyShopDto }) {
+  return (
+    <div className="hh">
+      <span className="logoimg">
+        <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" />
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="hn">{shop.name}</div>
+        <div className="hk">{shop.category}</div>
+      </div>
+      <Link className="hb" to={`/shop/${shop.id}`}>
+        <IconEye />
+        มุมมองลูกค้า
+      </Link>
+      <Link className="hb i" to="/seller/settings" aria-label="ตั้งค่าร้าน">
+        <IconGear />
+      </Link>
+    </div>
   );
 }
 
@@ -256,12 +225,15 @@ const ago = (iso: string) => {
 
 function NowOrders() {
   const [tab, setTab] = useState<Tab>('new');
+  const [flash, setFlash] = useState(0);
   const counts = useApi<Record<string, number>>('/orders/seller-counts', { pollMs: 10_000 });
   const list = useApi<Paged<OrderDto>>(`/orders?scope=seller&tab=${tab}&pageSize=50`, { pollMs: 10_000 });
   return (
     <>
       <Segmented
         four
+        flash={flash ? 'cooking' : undefined}
+        flashKey={flash}
         label="ออเดอร์"
         value={tab}
         onChange={setTab}
@@ -275,17 +247,54 @@ function NowOrders() {
       <div className="sec">
         {!list.data && <Loading />}
         {list.data?.items.length === 0 && <div className="empty">{tab === 'new' ? 'ยังไม่มีออเดอร์ใหม่ (หน้านี้อัปเดตเองทุก 10 วินาที)' : 'ไม่มีออเดอร์ในช่องนี้'}</div>}
-        {list.data?.items.map((o) => <SellerOrderCard key={o.id} order={o} />)}
+        {list.data?.items.map((o) => (
+          <SellerOrderCard
+            key={o.id}
+            order={o}
+            onChange={() => {
+              void list.reload();
+              void counts.reload();
+              setFlash(Date.now());
+            }}
+          />
+        ))}
       </div>
     </>
   );
 }
 
-/** Compact order card for the seller hub (prototype `.hc`). */
-export function SellerOrderCard({ order: o }: { order: OrderDto; onChange?: (o: OrderDto) => void }) {
+/** Compact order card for the seller hub (prototype `.hc`). New orders get ปฏิเสธ / รับออเดอร์ right in the card. */
+export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onChange?: (o: OrderDto) => void }) {
   const now = useNow(30_000);
+  const { busy, run } = useAction();
+  const nav = useNavigate();
+  const accept = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void run(async () => onChange?.(await api<OrderDto>(`/orders/${o.id}/accept`, { body: { prepMinutes: 20 } })), 'รับแล้ว ย้ายไปช่อง “กำลังทำ”').catch(() => undefined);
+  };
   const quick =
-    o.status === 'pending' ? 'รับ / ปฏิเสธ' : o.status === 'accepted' ? 'แจ้งวางของ' : o.payment?.status === 'slip_uploaded' ? 'ตรวจสลิป' : null;
+    o.status === 'pending' ? (
+      <span className="qas">
+        <span
+          className="qa g"
+          role="button"
+          onClick={(e) => {
+            e.preventDefault();
+            nav(`/order/${o.id}`);
+          }}
+        >
+          ปฏิเสธ
+        </span>
+        <span className="qa" role="button" aria-disabled={busy} onClick={accept}>
+          รับออเดอร์
+        </span>
+      </span>
+    ) : o.status === 'accepted' ? (
+      <span className="qa">แจ้งวางของ</span>
+    ) : o.payment?.status === 'slip_uploaded' ? (
+      <span className="qa">ตรวจสลิป</span>
+    ) : null;
   const due = o.status === 'accepted' && o.readyBy ? new Date(o.readyBy).getTime() - now : null;
   return (
     <Link className="hc" to={`/order/${o.id}`} style={{ display: 'block' }}>
@@ -302,7 +311,7 @@ export function SellerOrderCard({ order: o }: { order: OrderDto; onChange?: (o: 
         <span>
           <b>{formatBaht(o.totalSatang)}</b> · <StatusPill order={o} />
         </span>
-        {quick && <span className="qa">{quick}</span>}
+        {quick}
       </div>
     </Link>
   );

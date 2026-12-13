@@ -146,6 +146,10 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   app.post('/me/delete', { preHandler: app.authenticate }, async (req, reply) => {
     deleteMeBody.parse(req.body);
     const me = req.user!;
+    const open = await db.order.count({
+      where: { status: { in: ['pending', 'accepted', 'dropped'] }, OR: [{ buyerId: me.id }, { shop: { ownerId: me.id } }, { listing: { sellerId: me.id } }] },
+    });
+    if (open) throw conflict('open_orders', `ยังมีออเดอร์ค้าง ${open} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
     await db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: me.id },

@@ -239,3 +239,93 @@ export type SalesSummaryDto = {
 };
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
+
+// ───────── services (Gowabi-style) and community board (Pantip-style) ─────────
+
+export const SERVICE_CATEGORIES = ['ac', 'maid', 'swim', 'ot', 'trainer'] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+export const servicePackageInput = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อแพ็กเกจ').max(60),
+  minutes: z.number().int().min(15).max(600),
+  priceSatang: z.number().int().min(0).max(10_000_000),
+});
+
+export const serviceShopBody = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้านบริการ').max(40),
+  category: z.enum(SERVICE_CATEGORIES),
+  photoUrl: z.string().min(1, 'ใส่รูปก่อน').max(300),
+  description: z.string().trim().max(300).nullish(),
+  packages: z.array(servicePackageInput).min(1, 'เพิ่มแพ็กเกจอย่างน้อย 1 แพ็กเกจ').max(12),
+});
+export type ServiceShopBody = z.input<typeof serviceShopBody>;
+
+export type ServicePackageDto = { id: string; name: string; minutes: number; priceSatang: number };
+export type ProviderCardDto = {
+  id: string;
+  name: string;
+  category: ServiceCategory;
+  photoUrl: string | null;
+  description: string | null;
+  owner: { id: string; nickname: string; room: string };
+  rating: { avg: number; count: number } | null;
+  packages: ServicePackageDto[];
+};
+
+export const bookingBody = z.object({
+  packageId: z.string(),
+  /** Start of the slot, ISO time. */
+  startAt: z.coerce.date(),
+  note: z.string().trim().max(200).nullish(),
+});
+export type BookingBody = z.input<typeof bookingBody>;
+
+export type BookingStatus = 'pending' | 'confirmed' | 'done' | 'cancelled' | 'declined';
+export type BookingDto = {
+  id: string;
+  number: number;
+  status: BookingStatus;
+  startAt: string;
+  minutes: number;
+  priceSatang: number;
+  packageName: string;
+  note: string | null;
+  provider: { id: string; name: string; ownerId: string };
+  buyer: { id: string; nickname: string; room: string };
+  createdAt: string;
+};
+
+export const POST_TAGS = ['q', 'news', 'lost', 'rev', 'act'] as const;
+export type PostTag = (typeof POST_TAGS)[number];
+
+export const postBody = z.object({
+  tag: z.enum(POST_TAGS),
+  title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
+  body: z.string().trim().max(5000).default(''),
+});
+export const commentBody = z.object({ body: z.string().trim().min(1).max(2000) });
+
+export type PostCardDto = {
+  id: string;
+  tag: PostTag;
+  title: string;
+  body: string;
+  author: { id: string; nickname: string; room: string };
+  createdAt: string;
+  likes: number;
+  liked: boolean;
+  comments: number;
+};
+export type CommentDto = { id: string; n: number; body: string; author: { nickname: string; room: string }; createdAt: string };
+export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
+
+// ───────── marketplace chat ─────────
+
+export type ThreadDto = {
+  id: string;
+  kind: 'market' | 'service';
+  about: string;
+  other: { id: string; nickname: string; room: string };
+  last: { body: string; at: string } | null;
+};
+export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };

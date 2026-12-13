@@ -180,6 +180,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         scope: z.enum(['buyer', 'seller']).default('buyer'),
         tab: z.enum(['active', 'past', 'new', 'cooking', 'awaiting_pay', 'done']).optional(),
         roundId: z.string().optional(),
+        /** food = shop orders, market = listing orders */
+        kind: z.enum(['food', 'market']).optional(),
         page: z.coerce.number().int().min(1).default(1),
         pageSize: z.coerce.number().int().min(1).max(100).default(30),
       })
@@ -197,6 +199,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       if (q.tab === 'active') where.status = { in: ['pending', 'accepted', 'dropped'] };
       if (q.tab === 'past') where.status = { in: ['completed', 'cancelled', 'rejected'] };
     }
+    if (q.kind) where = { AND: [where, q.kind === 'food' ? { shopId: { not: null } } : { listingId: { not: null } }] };
     const [rows, total] = await Promise.all([
       db.order.findMany({
         where,
@@ -421,11 +424,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/my/reviews', async (req) => {
     const rows = await db.review.findMany({
       where: { OR: [{ shop: { ownerId: req.user!.id } }, { order: { listing: { sellerId: req.user!.id } } }] },
-      include: { reviewer: { select: { nickname: true } }, order: { select: { number: true } } },
+      include: { reviewer: { select: { nickname: true, room: true } }, order: { select: { number: true } } },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
+    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, reviewerRoom: r.reviewer.room, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
   });
 
   app.post('/reports', async (req, reply) => {

@@ -174,7 +174,10 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
     <>
       {o.status === 'pending' && (
         <>
-          <p className="meta">ส่งออเดอร์แล้ว รอ {o.seller.nickname} ยืนยัน ยังไม่ต้องจ่ายเงิน</p>
+          <div className="box ycan">
+            <b>ยกเลิกได้จนกว่าร้านจะกดรับออเดอร์</b>
+            <div className="meta">ส่งออเดอร์แล้ว รอ {o.seller.nickname} กดรับ ยังไม่ต้องจ่ายเงิน</div>
+          </div>
           <button className="btn g" disabled={busy} onClick={cancel}>
             ยกเลิกออเดอร์
           </button>

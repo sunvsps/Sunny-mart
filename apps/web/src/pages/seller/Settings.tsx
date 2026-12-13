@@ -10,7 +10,7 @@ export function ShopSettingsPage() {
   return (
     <>
       <TopBar title="ตั้งค่าร้าน" />
-      <section className="pad">{shop.data ? <ShopForm initial={shop.data} onSaved={() => nav('/seller')} /> : <Loading />}</section>
+      {shop.data ? <ShopForm initial={shop.data} onSaved={() => nav('/seller')} /> : <Loading />}
     </>
   );
 }

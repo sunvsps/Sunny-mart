@@ -1,0 +1,272 @@
+/* Shared building blocks for the main ตลาดลูกบ้าน screens (prototype index.html). */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { apiUrl } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { useLang } from '../lib/lang';
+import { Ic, type IcName } from './icons';
+
+/** Page root for the main screens: scopes main.css. */
+export const Ix = ({ children }: { children: ReactNode }) => <div className="ix">{children}</div>;
+
+/** Sticky title bar with a back arrow (prototype `bar()`). `back` is a path, or "<" for history back. */
+export function Bar({ title, back, right, sub }: { title: ReactNode; back: string; right?: ReactNode; sub?: ReactNode }) {
+  const nav = useNavigate();
+  const { L } = useLang();
+  return (
+    <div className="bar">
+      <button className="ib" aria-label={L('กลับ', 'Back')} onClick={() => (back === '<' ? (history.length > 1 ? nav(-1) : nav('/')) : nav(back))}>
+        <Ic n="back" />
+      </button>
+      <h2>
+        {title}
+        {sub && <small>{sub}</small>}
+      </h2>
+      {right}
+    </div>
+  );
+}
+
+type NavItem = [to: string, icon: IcName, th: string, en: string, badge?: number];
+
+/** Footer for each section (prototype `NAVS`). */
+export function Footer({ items }: { items: NavItem[] }) {
+  const { L } = useLang();
+  const nav = useNavigate();
+  const here = useLocation().pathname;
+  return (
+    <nav className="nav" style={{ gridTemplateColumns: `repeat(${items.length},1fr)` }}>
+      {items.map(([to, icon, th, en, badge]) => (
+        <button key={to} className={here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined} onClick={() => nav(to)}>
+          <Ic n={icon} />
+          {!!badge && <span className="bdg">{badge}</span>}
+          <span>{L(th, en)}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export const MAIN_NAV: NavItem[] = [
+  ['/', 'home', 'หน้าแรก', 'Home'],
+  ['/orders', 'list', 'รายการ', 'Orders'],
+  ['/me', 'user', 'ฉัน', 'Me'],
+];
+
+/** Bottom sheet or centred dialog (prototype `.ov` + `.sheet`). */
+export function Sheet({ open, onClose, center, children, className }: { open: boolean; onClose: () => void; center?: boolean; children: ReactNode; className?: string }) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="ix">
+      <div className={`ov ${center ? 'c' : ''}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <div className={`sheet ${className ?? ''}`} role="dialog" aria-modal="true">
+          {!center && <div className="grab" />}
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Avatar({ size = 44, name, src }: { size?: number; name?: string; src?: string | null }) {
+  const { me } = useAuth();
+  const n = name ?? me?.nickname ?? '';
+  const pic = src === undefined ? me?.avatarUrl : src;
+  return (
+    <div className="av" style={{ width: size, height: size, fontSize: size / 2.4 }}>
+      {pic ? <img src={apiUrl(pic)} alt="" /> : n.slice(0, 1)}
+    </div>
+  );
+}
+
+/** Ratios offered by the cropper: menu and item photos can be 1:1, 4:3 or 3:4; shop, service and profile photos are square. */
+export type CropKind = 'square' | 'free' | 'round';
+
+/**
+ * Pick a photo from the device, then drag and zoom to frame it (prototype `pickSheet` + `drawCrop`).
+ * Calls `onDone` with a 1000px-wide JPEG blob and a preview URL.
+ */
+export function PhotoCrop({ open, onClose, kind, onDone }: { open: boolean; onClose: () => void; kind: CropKind; onDone: (blob: Blob, url: string) => void }) {
+  const { L } = useLang();
+  const file = useRef<HTMLInputElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (open && !src) file.current?.click();
+  }, [open, src]);
+  const close = () => {
+    setSrc(null);
+    onClose();
+  };
+  return (
+    <>
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => setSrc(String(r.result));
+          r.readAsDataURL(f);
+        }}
+      />
+      {open && !src && (
+        <Sheet open onClose={close}>
+          <h2>{L('เลือกรูป', 'Choose a photo')}</h2>
+          <div className="lst" style={{ margin: '8px -16px 0' }}>
+            <button className="li" onClick={() => file.current?.click()}>
+              <Ic n="camera" />
+              <div className="b">{L('ถ่ายรูปหรือเลือกจากเครื่อง', 'Take or choose a photo')}</div>
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {open && src && (
+        <Cropper
+          src={src}
+          ratios={kind === 'free' ? [[1, '1:1'], [4 / 3, '4:3'], [3 / 4, '3:4']] : [[1, '1:1']]}
+          round={kind === 'round'}
+          onCancel={close}
+          onDone={(b, u) => {
+            setSrc(null);
+            onDone(b, u);
+            onClose();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string; ratios: [number, string][]; round?: boolean; onCancel: () => void; onDone: (blob: Blob, url: string) => void }) {
+  const { L } = useLang();
+  const [r, setR] = useState(ratios[0]![0]);
+  const [z, setZ] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<[number, number] | null>(null);
+  const clamp = (x: number, y: number, zoom = z) => {
+    const el = box.current;
+    if (!el) return { x, y };
+    const mx = (el.clientWidth * zoom - el.clientWidth) / 2;
+    const my = (el.clientHeight * zoom - el.clientHeight) / 2;
+    return { x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+  };
+  const out = () =>
+    new Promise<Blob | null>((res) => {
+      const el = box.current!;
+      const W = 1000;
+      const H = Math.round(W / r);
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas');
+        cv.width = W;
+        cv.height = H;
+        const g = cv.getContext('2d')!;
+        const k = W / el.clientWidth;
+        const s0 = Math.max(W / img.naturalWidth, H / img.naturalHeight) * z;
+        const dw = img.naturalWidth * s0;
+        const dh = img.naturalHeight * s0;
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, W, H);
+        g.drawImage(img, W / 2 + pos.x * k - dw / 2, H / 2 + pos.y * k - dh / 2, dw, dh);
+        cv.toBlob((b) => res(b), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => res(null);
+      img.src = src;
+    });
+  return (
+    <Sheet open onClose={onCancel}>
+      <h2>{L('ครอปรูป', 'Crop photo')}</h2>
+      <p className="hint" style={{ margin: 0 }}>
+        {L('ลากเพื่อเลื่อน ใช้แถบด้านล่างเพื่อซูม', 'Drag to move, use the slider to zoom')}
+      </p>
+      <div
+        ref={box}
+        className={`crop ${round ? 'round' : ''}`}
+        style={{ aspectRatio: String(r) }}
+        onPointerDown={(e) => {
+          drag.current = [e.clientX - pos.x, e.clientY - pos.y];
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => drag.current && setPos(clamp(e.clientX - drag.current[0], e.clientY - drag.current[1]))}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+      >
+        <img src={src} alt="" style={{ transform: `translate(${pos.x}px,${pos.y}px) scale(${z})` }} />
+        <div className="g" />
+      </div>
+      {ratios.length > 1 && (
+        <div className="seg" style={{ marginBottom: 10 }}>
+          {ratios.map(([v, t]) => (
+            <button
+              key={t}
+              className={Math.abs(r - v) < 0.01 ? 'on' : ''}
+              onClick={() => {
+                setR(v);
+                setPos({ x: 0, y: 0 });
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <label className="l" htmlFor="cz" style={{ marginTop: 4 }}>
+        {L('ซูม', 'Zoom')}
+      </label>
+      <input
+        type="range"
+        id="cz"
+        min="1"
+        max="3"
+        step="0.01"
+        value={z}
+        onChange={(e) => {
+          const nz = +e.target.value;
+          setZ(nz);
+          setPos((p) => clamp(p.x, p.y, nz));
+        }}
+      />
+      <br />
+      <br />
+      <div className="btns">
+        <button className="btn g" onClick={onCancel}>
+          {L('ยกเลิก', 'Cancel')}
+        </button>
+        <button
+          className="btn y"
+          onClick={async () => {
+            const b = await out();
+            if (b) onDone(b, URL.createObjectURL(b));
+          }}
+        >
+          <Ic n="check" />
+          {L('ใช้รูปนี้', 'Use photo')}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** "2 ชม." / "2h" since a time. */
+export function useAgo() {
+  const { L } = useLang();
+  return (iso: string) => {
+    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (m < 1) return L('เมื่อกี้', 'just now');
+    if (m < 60) return L(`${m} นาที`, `${m}m`);
+    if (m < 1440) return L(`${Math.floor(m / 60)} ชม.`, `${Math.floor(m / 60)}h`);
+    return L(`${Math.floor(m / 1440)} วัน`, `${Math.floor(m / 1440)}d`);
+  };
+}
+

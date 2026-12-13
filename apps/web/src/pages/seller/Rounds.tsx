@@ -75,13 +75,17 @@ export function RoundNewPage() {
           const on = m.id in picked;
           return (
             <div key={m.id} className={`round-item ${on ? 'on' : ''}`}>
-              <label className="tx row">
+              <label className="tx row" style={{ alignItems: 'center' }}>
                 <input type="checkbox" checked={on} onChange={() => setPicked((p) => { const n = { ...p }; on ? delete n[m.id] : (n[m.id] = ''); return n; })} />
-                <Img src={m.photoUrl} alt="" className="d" />
+                <span className="rth">
+                  <Img src={m.photoUrl} alt="" />
+                </span>
                 <span>
                   {m.name}
                   <br />
-                  <span className="note"><Money satang={m.priceSatang} /></span>
+                  <b>
+                    <Money satang={m.priceSatang} />
+                  </b>
                 </span>
               </label>
               {on && <input className="limit" inputMode="numeric" placeholder="ไม่จำกัด" aria-label={`จำนวน ${m.name}`} value={picked[m.id]} onChange={(e) => setPicked((p) => ({ ...p, [m.id]: e.target.value.replace(/\D/g, '') }))} />}

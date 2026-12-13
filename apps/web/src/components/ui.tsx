@@ -6,8 +6,7 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { CONDO_NAME } from './Logo';
-import { IconBack, IconBag, IconCart, IconHome, IconMe, IconSearch, IconShop, IconSun, IconX } from './icons';
+import { IconBack, IconBag, IconCart, IconHome, IconShop, IconX } from './icons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -26,40 +25,21 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
   );
 }
 
-/** Yellow header with logo, room chip, condo name and the search box (prototype `top()`). */
-export function HomeTop({ room, onSearch }: { room: string; onSearch: () => void }) {
-  return (
-    <header className="top">
-      <div className="row">
-        <div className="logo">
-          <IconSun />
-          SunnyMart
-        </div>
-        <span className="who">ห้อง {room}</span>
-      </div>
-      <div className="condo">{CONDO_NAME}</div>
-      <small>ตลาดลูกบ้าน · ซื้อขายกับเพื่อนบ้านในคอนโดเดียวกัน</small>
-      <button className="fakeq" onClick={onSearch}>
-        <IconSearch />
-        สั่งอะไรดี?
-      </button>
-    </header>
-  );
-}
-
+/** Footer of the food section (prototype food.html `nav()`): หน้าแรก · รถเข็น · ออเดอร์ · ร้านอาหารของฉัน. */
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
+  const { count } = useCart();
   const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+    <NavLink to={to} end className={({ isActive }) => (isActive ? 'on' : '')}>
       <span className="i">{icon}</span>
       {label + (badge ? ` (${badge})` : '')}
     </NavLink>
   );
   return (
-    <nav className="nav" aria-label="เมนูหลัก">
-      {item('/', <IconHome />, 'หน้าแรก')}
-      {item('/orders', <IconBag />, 'ออเดอร์', buyerBadge)}
-      {item('/seller', <IconShop />, 'ร้านของฉัน', sellerBadge)}
-      {item('/me', <IconMe />, 'ฉัน')}
+    <nav className="nav" aria-label="เมนูอาหาร">
+      {item('/food', <IconHome />, 'หน้าแรก')}
+      {item('/cart', <IconCart />, 'รถเข็น', count)}
+      {item('/food/orders', <IconBag />, 'ออเดอร์', buyerBadge)}
+      {item('/seller', <IconShop />, 'ร้านอาหารของฉัน', sellerBadge)}
     </nav>
   );
 }
@@ -220,11 +200,11 @@ export function Empty({ title, children }: { icon?: string; title: string; child
 }
 
 /** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
-export function Segmented<T extends string>({ value, options, onChange, label, four }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean }) {
+export function Segmented<T extends string>({ value, options, onChange, label, four, flash, flashKey }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean; flash?: T; flashKey?: number }) {
   return (
     <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
+        <button key={`${o.value}${o.value === flash ? flashKey : ''}`} role="tab" aria-selected={value === o.value} className={`${value === o.value ? 'on' : ''} ${o.value === flash ? 'flash' : ''}`} onClick={() => onChange(o.value)}>
           {o.label}
           {!!o.badge && <> <i>{o.badge}</i></>}
         </button>
@@ -257,4 +237,59 @@ export async function copyText(text: string) {
   } catch {
     return false;
   }
+}
+
+/**
+ * 10-second "sending your order" countdown, so a mis-tap can be undone (ตลาดลูกบ้าน rule,
+ * prototype food.html `startCd`). Calls onSend at 0 or when the buyer taps ส่งเลย.
+ */
+export function SendCountdown({ open, onCancel, onSend }: { open: boolean; onCancel: () => void; onSend: () => void }) {
+  const [n, setN] = useState(10);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    setN(10);
+    sent.current = false;
+    const t = setInterval(() => setN((x) => x - 1), 1000);
+    return () => clearInterval(t);
+  }, [open]);
+  useEffect(() => {
+    if (open && n <= 0 && !sent.current) {
+      sent.current = true;
+      onSend();
+    }
+  }, [open, n, onSend]);
+  if (!open) return null;
+  return (
+    <div className="shade c">
+      <div className="sheet cdbox" role="alertdialog" aria-label="กำลังส่งออเดอร์">
+        <h2>กำลังส่งออเดอร์ให้ร้าน</h2>
+        <p className="meta">กดผิดหรือเปลี่ยนใจ ยกเลิกได้ก่อนนับถึง 0</p>
+        <div className="cdr" style={{ '--p': `${Math.max(0, n) * 10}%` } as CSSProperties}>
+          <b aria-live="polite">{Math.max(0, n)}</b>
+        </div>
+        <div className="two">
+          <button
+            className="btn g"
+            onClick={() => {
+              sent.current = true;
+              onCancel();
+            }}
+          >
+            ยกเลิก
+          </button>
+          <button
+            className="btn y"
+            onClick={() => {
+              if (sent.current) return;
+              sent.current = true;
+              onSend();
+            }}
+          >
+            ส่งเลย
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

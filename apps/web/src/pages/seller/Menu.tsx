@@ -2,17 +2,17 @@ import { BANNED_RULE_TEXT, type MenuItemBody, type MenuItemDto, type MyShopDto, 
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { IconPlus } from '../../components/icons';
-import { Img, Loading, Money, PhotoPicker, Sheet, TopBar } from '../../components/ui';
+import { Img, Loading, Money, Sheet, TopBar } from '../../components/ui';
+import { PhotoCrop } from '../../ix/kit';
 import { formatBaht } from '@sunnymart/shared';
 import { ApiFailure, api, upload } from '../../lib/api';
 import { toast, useAction, useApi } from '../../lib/hooks';
 
 const SOLD_LABEL = { no: 'มีขาย', today: 'หมดวันนี้', indefinite: 'หมดไม่มีกำหนด' } as const;
 
-/** UC-15: menu list with one-tap sold-out, plus import from an OpenChat post (UC-15c). */
+/** UC-15: menu list with one-tap sold-out. One "เพิ่มเมนูใหม่" button on top; no OpenChat import (ตลาดลูกบ้าน rule). */
 export function MenuManagePage() {
   const shop = useApi<MyShopDto>('/my/shop');
-  const [importing, setImporting] = useState(false);
   const { run } = useAction();
   if (!shop.data) return <Loading />;
   const setSold = (item: MenuItemDto, soldOut: MenuItemDto['soldOut']) =>
@@ -29,15 +29,17 @@ export function MenuManagePage() {
         <Link className="addm" to="/seller/menu/new">
           <IconPlus /> เพิ่มเมนูใหม่
         </Link>
-        <div style={{ height: 8 }} />
-        <button type="button" className="impc" onClick={() => setImporting(true)}>
-          <span style={{ fontSize: 28 }}>📋</span>
-          <span>
-            <b>มีโพสต์เมนูใน OpenChat อยู่แล้ว?</b>
-            <span className="meta">วางข้อความทีเดียว ระบบแยกเป็นหลายเมนูพร้อมราคาให้</span>
+        <div className="legend">
+          <span className="sw demo">
+            <input type="checkbox" checked readOnly tabIndex={-1} aria-hidden="true" />
+            <span />
           </span>
-        </button>
-        <p className="meta">แตะเมนูเพื่อแก้ไขรูป ราคา และตัวเลือก ปิดสวิตช์เมื่อของหมด ลูกค้าจะเห็นป้าย “หมด” และสั่งไม่ได้</p>
+          <div>
+            <b>สวิตช์ข้างเมนู = มีขาย / หมด</b>
+            <br />
+            ปิดเมื่อของหมด ลูกค้าจะเห็นป้าย “หมด” และสั่งเมนูนั้นไม่ได้ เปิดกลับเมื่อมีของ เมนูไม่ถูกลบ · แตะชื่อเมนูเพื่อแก้รูป ราคา และตัวเลือก
+          </div>
+        </div>
         {shop.data.menu.length === 0 && <div className="empty">ยังไม่มีเมนู</div>}
         {sections.map((sec) => (
           <div key={sec}>
@@ -61,10 +63,13 @@ export function MenuManagePage() {
                         {m.soldOut !== 'no' && <span className="pill cancel">{m.soldOut === 'today' ? 'หมดวันนี้' : 'หมดไม่มีกำหนด'}</span>}
                       </div>
                     </Link>
-                    <label className="sw">
-                      <input type="checkbox" checked={m.soldOut === 'no'} onChange={(e) => setSold(m, e.target.checked ? 'no' : 'today')} aria-label={`มีขาย ${m.name}`} />
-                      <span />
-                    </label>
+                    <div className="swl">
+                      <label className="sw">
+                        <input type="checkbox" checked={m.soldOut === 'no'} onChange={(e) => setSold(m, e.target.checked ? 'no' : 'today')} aria-label={`มีขาย ${m.name}`} />
+                        <span />
+                      </label>
+                      <small className={m.soldOut === 'no' ? '' : 'no'}>{m.soldOut === 'no' ? 'มีขาย' : 'หมด'}</small>
+                    </div>
                   </div>
                   {m.soldOut !== 'no' && (
                     <div className="offc">
@@ -81,18 +86,7 @@ export function MenuManagePage() {
               ))}
           </div>
         ))}
-        <Link className="addm" to="/seller/menu/new">
-          <IconPlus /> เพิ่มเมนูใหม่
-        </Link>
       </div>
-      <Sheet open={importing} onClose={() => setImporting(false)} title="นำเข้าเมนูจากโพสต์ OpenChat">
-        <ImportMenu
-          onDone={() => {
-            setImporting(false);
-            void shop.reload();
-          }}
-        />
-      </Sheet>
     </>
   );
 }
@@ -108,56 +102,14 @@ export function parseMenuPost(text: string) {
   return out;
 }
 
-function ImportMenu({ onDone }: { onDone: () => void }) {
-  const [text, setText] = useState('');
-  const [off, setOff] = useState<Set<number>>(new Set());
-  const [confirm, setConfirm] = useState<string | null>(null);
-  const { busy, run } = useAction();
-  const rows = parseMenuPost(text);
-  const chosen = rows.filter((_, i) => !off.has(i));
-  const save = (confirmNotBanned = false) =>
-    run(async () => {
-      try {
-        await api('/my/shop/menu/import', { body: { items: chosen, confirmNotBanned } });
-        onDone();
-      } catch (e) {
-        if (e instanceof ApiFailure && e.code === 'banned_warning') return setConfirm(e.message);
-        throw e;
-      }
-    }).catch(() => undefined);
-  return (
-    <div>
-      <p className="meta" style={{ marginTop: 6 }}>บอทอ่านโพสต์ในกลุ่มไม่ได้ คัดลอกโพสต์เมนูของคุณมาวางที่นี่ ระบบแยกชื่อและราคาให้</p>
-      <textarea rows={6} placeholder={'วางโพสต์เมนูเดิม เช่น\nกะเพราหมูสับ 60\nข้าวผัดปู 80 บาท'} value={text} onChange={(e) => setText(e.target.value)} />
-      {rows.length > 0 && <p className="note">พบ {rows.length} เมนู ติ๊กออกบรรทัดที่ไม่ใช่เมนู</p>}
-      {rows.map((r, i) => (
-        <label key={i} className="opt">
-          <input type="checkbox" checked={!off.has(i)} onChange={() => setOff((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
-          <span>{r.name}</span>
-          <span className="note">
-            <Money satang={r.priceSatang} />
-          </span>
-        </label>
-      ))}
-      <p className="note">เมนูที่นำเข้าใช้ภาพตัวอย่างไปก่อน แก้ใส่รูปจริงทีหลังได้ · {BANNED_RULE_TEXT}</p>
-      {confirm && (
-        <div className="ban">
-          <b>{confirm}</b>
-        </div>
-      )}
-      <button className="btn y" disabled={busy || !chosen.length} onClick={() => save(!!confirm)}>
-        {confirm ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และนำเข้า' : `นำเข้า ${chosen.length} เมนู`}
-      </button>
-    </div>
-  );
-}
-
 const TEMPLATES: Record<string, OptionGroupInput> = {
   'ความเผ็ด': { name: 'ระดับความเผ็ด', required: true, multi: false, options: [{ name: 'ไม่เผ็ด', extraSatang: 0 }, { name: 'เผ็ดน้อย', extraSatang: 0 }, { name: 'เผ็ดกลาง', extraSatang: 0 }, { name: 'เผ็ดมาก', extraSatang: 0 }] },
   'ไข่': { name: 'เพิ่มไข่', required: false, multi: true, options: [{ name: 'ไข่ดาว', extraSatang: 1000 }, { name: 'ไข่เจียว', extraSatang: 1000 }] },
   'ขนาด': { name: 'ขนาด', required: true, multi: false, options: [{ name: 'ธรรมดา', extraSatang: 0 }, { name: 'พิเศษ', extraSatang: 1000 }] },
   'ความหวาน': { name: 'ความหวาน', required: true, multi: false, options: [{ name: 'หวานน้อย', extraSatang: 0 }, { name: 'หวานปกติ', extraSatang: 0 }, { name: 'ไม่หวาน', extraSatang: 0 }] },
 };
+
+/** UC-15b Add Menu: photo (required), name, price, option groups. Built for one-hand phone use. */
 
 /** UC-15b Add Menu: photo (required), name, price, option groups. Built for one-hand phone use. */
 export function MenuEditPage() {
@@ -171,6 +123,7 @@ export function MenuEditPage() {
 
 function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sections: string[]; onSaved: () => void }) {
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [crop, setCrop] = useState(false);
   const [name, setName] = useState(existing?.name ?? '');
   const [price, setPrice] = useState(existing ? String(existing.priceSatang / 100) : '');
   const [description, setDescription] = useState(existing?.description ?? '');
@@ -227,41 +180,36 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
           void save(!!bannedMsg);
         }}
       >
-        {!existing && (
-          <Link className="impc" to="/seller/menu">
-            <span style={{ fontSize: 28 }}>📋</span>
-            <span>
-              <b>มีโพสต์เมนูใน OpenChat อยู่แล้ว?</b>
-              <span className="meta">วางข้อความทีเดียว ระบบแยกเป็นหลายเมนูพร้อมราคาให้ (ปุ่มอยู่ในหน้าเมนู)</span>
-            </span>
-          </Link>
-        )}
         <label>
           รูปเมนู <span className="reqt">*</span>
         </label>
-        {!photo && existing ? (
-          <button type="button" className="ph" style={{ aspectRatio: '16/10' }} onClick={() => document.getElementById('menu-photo-pick')?.click()}>
-            <Img src={existing.photoUrl} alt="" />
-          </button>
-        ) : null}
-        <div style={!photo && existing ? { display: 'none' } : undefined} id="menu-photo-wrap">
-          <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} label="แตะเพื่อถ่ายหรือเลือกรูปเมนู" style={{ aspectRatio: '16/10' }} />
+        <div className="phs">
+          <div className="ph sm" role="button" tabIndex={0} onClick={() => setCrop(true)} onKeyDown={(e) => e.key === 'Enter' && setCrop(true)}>
+            {photo ? (
+              <img src={photo.url} alt="รูปเมนู" />
+            ) : existing ? (
+              <Img src={existing.photoUrl} alt="รูปเมนู" />
+            ) : (
+              <span style={{ textAlign: 'center', fontSize: 13 }}>
+                📷
+                <br />
+                รูปเมนู
+              </span>
+            )}
+          </div>
+          <div className="meta">
+            เลือกรูปแล้วเลื่อนและซูม เลือกส่วนที่จะโชว์ได้
+            {hasPhoto && (
+              <>
+                <br />
+                <button type="button" className="lnk" onClick={() => setCrop(true)}>
+                  เปลี่ยน / ครอปใหม่
+                </button>
+              </>
+            )}
+          </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          {photo || existing ? (
-            <button
-              type="button"
-              className="lnk"
-              onClick={() => (document.querySelector('#menu-photo-wrap input[type=file]') as HTMLInputElement | null)?.click()}
-            >
-              เปลี่ยนรูป
-            </button>
-          ) : (
-            <span className="meta" style={{ padding: '8px 0' }}>
-              รูปจริงช่วยให้ลูกค้าตัดสินใจง่ายขึ้น
-            </span>
-          )}
-        </div>
+        <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="free" onDone={(blob, url) => setPhoto({ blob, url })} />
         <label htmlFor="amn">
           ชื่อเมนู <span className="reqt">*</span>
         </label>
