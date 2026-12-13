@@ -1,0 +1,260 @@
+import { formatBaht, type OrderDto } from '@sunnymart/shared';
+import QRCode from 'qrcode';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { apiUrl, fetchBlob } from '../lib/api';
+import { useCart } from '../lib/cart';
+import { setToastImpl } from '../lib/hooks';
+import { compressImage } from '../lib/image';
+import { CONDO_NAME } from './Logo';
+import { IconBack, IconBag, IconCart, IconHome, IconMe, IconSearch, IconShop, IconSun, IconX } from './icons';
+
+export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
+
+export function TopBar({ title, back = true, right }: { title?: ReactNode; back?: boolean; right?: ReactNode }) {
+  const nav = useNavigate();
+  return (
+    <div className="bar">
+      {back && (
+        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+          <IconBack />
+        </button>
+      )}
+      <h2 style={back ? undefined : { paddingLeft: 6 }}>{title}</h2>
+      {right && <div style={{ marginLeft: 'auto' }}>{right}</div>}
+    </div>
+  );
+}
+
+/** Yellow header with logo, room chip, condo name and the search box (prototype `top()`). */
+export function HomeTop({ room, onSearch }: { room: string; onSearch: () => void }) {
+  return (
+    <header className="top">
+      <div className="row">
+        <div className="logo">
+          <IconSun />
+          SunnyMart
+        </div>
+        <span className="who">ห้อง {room}</span>
+      </div>
+      <div className="condo">{CONDO_NAME}</div>
+      <small>ตลาดลูกบ้าน · ซื้อขายกับเพื่อนบ้านในคอนโดเดียวกัน</small>
+      <button className="fakeq" onClick={onSearch}>
+        <IconSearch />
+        สั่งอะไรดี?
+      </button>
+    </header>
+  );
+}
+
+export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
+  const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+      <span className="i">{icon}</span>
+      {label + (badge ? ` (${badge})` : '')}
+    </NavLink>
+  );
+  return (
+    <nav className="nav" aria-label="เมนูหลัก">
+      {item('/', <IconHome />, 'หน้าแรก')}
+      {item('/orders', <IconBag />, 'ออเดอร์', buyerBadge)}
+      {item('/seller', <IconShop />, 'ร้านของฉัน', sellerBadge)}
+      {item('/me', <IconMe />, 'ฉัน')}
+    </nav>
+  );
+}
+
+/** Floating cart button, shown whenever something is in any basket (prototype `.cfab`). */
+export function CartFab({ low }: { low?: boolean }) {
+  const { shops, count, totalSatang } = useCart();
+  const nav = useNavigate();
+  if (!count) return null;
+  return (
+    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`รถเข็นของฉัน ${count} รายการ จาก ${shops.length} ร้าน`}>
+      <IconCart />
+      <i>{count}</i>
+      <span>{shops.length > 1 ? `${shops.length} ร้าน` : formatBaht(totalSatang)}</span>
+    </button>
+  );
+}
+
+/** Bottom sheet (prototype `.shade` + `.sheet`). */
+export function Sheet({ open, onClose, title, hero, children, foot }: { open: boolean; onClose: () => void; title?: string; hero?: ReactNode; children: ReactNode; foot?: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-label={title}>
+        {hero}
+        {hero ? (
+          <button className="ib x" aria-label="ปิด" onClick={onClose}>
+            <IconX />
+          </button>
+        ) : null}
+        <div className="pad">
+          {!hero && (
+            <div className="kv" style={{ alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: 20 }}>{title}</h2>
+              <button className="ib" aria-label="ปิด" onClick={onClose}>
+                <IconX />
+              </button>
+            </div>
+          )}
+          {children}
+        </div>
+        {foot}
+      </div>
+    </div>
+  );
+}
+
+export function Toaster() {
+  const [t, setT] = useState<{ msg: string; kind: 'ok' | 'error'; id: number } | null>(null);
+  useEffect(() => {
+    setToastImpl((msg, kind = 'ok') => setT({ msg, kind, id: Date.now() }));
+  }, []);
+  useEffect(() => {
+    if (!t) return;
+    const h = setTimeout(() => setT(null), t.kind === 'error' ? 4000 : 2200);
+    return () => clearTimeout(h);
+  }, [t]);
+  return t ? (
+    <div className={`toast ${t.kind === 'error' ? 'error' : ''}`} role="status" key={t.id}>
+      {t.msg}
+    </div>
+  ) : null;
+}
+
+export const ORDER_STATUS_TH: Record<OrderDto['status'], string> = {
+  pending: 'รอร้านรับ',
+  accepted: 'กำลังทำ',
+  dropped: 'วางของแล้ว',
+  completed: 'สำเร็จ',
+  rejected: 'ร้านปฏิเสธ',
+  cancelled: 'ยกเลิก',
+};
+export const PAY_STATUS_TH = { awaiting_slip: 'รอโอนเงิน', slip_uploaded: 'รอร้านตรวจสลิป', confirmed: 'ร้านได้รับเงินแล้ว', not_received: 'ร้านแจ้งยอดยังไม่เข้า' } as const;
+
+export function orderHeadline(o: OrderDto): { text: string; tone: 'wait' | 'act' | 'ok' | 'bad' } {
+  if (o.status === 'completed') return { text: 'สำเร็จ', tone: 'ok' };
+  if (o.status === 'cancelled' || o.status === 'rejected') return { text: ORDER_STATUS_TH[o.status], tone: 'bad' };
+  if (o.payment && o.payRequestedAt) {
+    if (o.payment.status === 'confirmed') return { text: o.status === 'dropped' ? 'สำเร็จ' : 'จ่ายแล้ว รอส่ง', tone: 'ok' };
+    if (o.payment.status === 'slip_uploaded') return { text: 'รอร้านตรวจสลิป', tone: 'wait' };
+    if (o.payment.status === 'not_received') return { text: 'ยอดยังไม่เข้า', tone: 'act' };
+    return { text: 'รอจ่ายเงิน', tone: 'act' };
+  }
+  if (o.status === 'dropped') return { text: 'วางของแล้ว', tone: 'wait' };
+  return { text: ORDER_STATUS_TH[o.status], tone: o.status === 'pending' ? 'wait' : 'wait' };
+}
+
+export function StatusPill({ order }: { order: OrderDto }) {
+  const h = orderHeadline(order);
+  return <span className={`pill ${{ ok: 'done', bad: 'cancel', act: 'act', wait: 'wait' }[h.tone]}`}>{h.text}</span>;
+}
+
+/** Camera-first photo picker; compresses before handing the blob over (prototype `.ph`). */
+export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className="ph" style={style} onClick={() => ref.current?.click()}>
+        {value ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {label}</span>}
+      </button>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        {...(capture ? { capture: 'environment' } : {})}
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const blob = await compressImage(f);
+          onChange(blob, URL.createObjectURL(blob));
+          e.target.value = '';
+        }}
+      />
+    </>
+  )
+}
+
+/** Image that needs the auth header (delivery photos, slips). */
+export function AuthImage({ path, alt, className }: { path: string; alt: string; className?: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    fetchBlob(path)
+      .then((b) => setSrc((url = URL.createObjectURL(b))))
+      .catch(() => setSrc(null));
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  return src ? <img src={src} alt={alt} className={className} /> : <div className={`ph-img ${className ?? ''}`} style={{ fontSize: 14 }}>กำลังโหลดรูป…</div>;
+}
+
+export const Img = ({ src, alt, className }: { src: string | null; alt: string; className?: string }) =>
+  src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`ph-img ${className ?? ''}`} aria-hidden>🍱</div>;
+
+export function QrCode({ payload, size = 240 }: { payload: string; size?: number }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    void QRCode.toDataURL(payload, { width: size * 2, margin: 1 }).then(setSrc);
+  }, [payload, size]);
+  return src ? <img src={src} width={size} height={size} alt="QR PromptPay" className="qr" style={{ width: size, height: size }} /> : null;
+}
+
+export function Empty({ title, children }: { icon?: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      {title}
+      {children && <div className="note" style={{ marginTop: 6 }}>{children}</div>}
+    </div>
+  );
+}
+
+/** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
+export function Segmented<T extends string>({ value, options, onChange, label, four }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean }) {
+  return (
+    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
+      {options.map((o) => (
+        <button key={o.value} role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+          {!!o.badge && <> <i>{o.badge}</i></>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Loading() {
+  return <div className="loading">กำลังโหลด…</div>;
+}
+
+export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="err" role="alert">
+      {message}
+      {onRetry && (
+        <button className="lnk" onClick={onRetry}>
+          ลองใหม่
+        </button>
+      )}
+    </div>
+  );
+}
+
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}

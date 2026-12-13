@@ -1,0 +1,338 @@
+import { ZONE_LABELS, formatBaht, formatThaiTime, type MenuItemDto, type ShopDetailDto } from '@sunnymart/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CountdownPill, dayLabel } from '../components/cards';
+import { IconBack, IconPlus, IconX } from '../components/icons';
+import { ErrorBox, Img, Loading } from '../components/ui';
+import { useCart } from '../lib/cart';
+import { toast, useApi } from '../lib/hooks';
+import { useNavigate } from 'react-router-dom';
+
+export function ShopPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { data: shop, error, reload } = useApi<ShopDetailDto>(`/shops/${id}`, { pollMs: 60_000 });
+  const cart = useCart();
+  const [picked, setPicked] = useState<MenuItemDto | null>(null);
+  const [q, setQ] = useState('');
+  const [tab, setTab] = useState('rec');
+
+  const sections = useMemo(() => {
+    const m = new Map<string, MenuItemDto[]>();
+    for (const i of shop?.menu ?? []) {
+      const s = i.section || 'เมนู';
+      m.set(s, [...(m.get(s) ?? []), i]);
+    }
+    return [...m];
+  }, [shop]);
+
+  // Deep link from search: /shop/:id?item=…
+  useEffect(() => {
+    const want = params.get('item');
+    if (!want || !shop) return;
+    const it = shop.menu.find((m) => m.id === want);
+    if (it && shop.orderable) setPicked(it);
+    setParams({}, { replace: true });
+  }, [params, shop, setParams]);
+
+  if (error) return <ErrorBox message={error} onRetry={reload} />;
+  if (!shop) return <Loading />;
+  const mine = cart.cart[shop.id];
+  const inCart = (itemId: string) => mine?.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0) ?? 0;
+  const mineCount = mine?.lines.reduce((n, l) => n + l.qty, 0) ?? 0;
+  const mineTotal = mine?.lines.reduce((n, l) => n + l.qty * l.unitSatang, 0) ?? 0;
+  const out = (it: MenuItemDto) => it.soldOut !== 'no' || it.remaining === 0;
+  const recs = shop.menu.filter((i) => i.recommended && !out(i));
+  const qq = q.trim();
+  const shown: [string, MenuItemDto[]][] = qq ? [[`ผลการค้นหา “${qq}”`, shop.menu.filter((i) => i.name.includes(qq))]] : sections;
+  const open = (it: MenuItemDto) => (shop.orderable && !out(it) ? setPicked(it) : toast(shop.orderable ? 'เมนูนี้หมดแล้ว' : 'ร้านยังไม่เปิดรับออเดอร์'));
+  const jump = (k: string) => {
+    setTab(k);
+    document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const addBtn = (it: MenuItemDto) => {
+    const n = inCart(it.id);
+    return (
+      <span className={`add ${n ? 'n' : ''}`} aria-hidden="true">
+        {n || <IconPlus />}
+      </span>
+    );
+  };
+  const r = shop.openRound;
+
+  return (
+    <>
+      <div className="bar">
+        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+          <IconBack />
+        </button>
+        <h2>{shop.name}</h2>
+      </div>
+      <div className="shead">
+        <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
+      </div>
+      <div className="sinfo">
+        {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
+        <h1 className="big">{shop.name}</h1>
+        <div className="meta">
+          {shop.rating && (
+            <>
+              <span className="stars">★</span> {shop.rating.avg} ({shop.rating.count} รีวิว) ·{' '}
+            </>
+          )}
+          {shop.ownerNickname} ห้อง {shop.ownerRoom}
+        </div>
+        <div className="meta">
+          <span className={shop.orderable ? 'open' : 'closed'}>{shop.orderable ? 'เปิดอยู่' : 'ปิดแล้ว'}</span>
+          {shop.hours ? ` · รับออเดอร์ ${shop.hours.open}–${shop.hours.close}` : ''}
+          {shop.status === 'busy' ? ' · ร้านยุ่ง (+15 นาที)' : ''}
+        </div>
+        {!shop.orderable && <div className="closed">{shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง ดูเมนูไว้ก่อนได้' : 'ร้านพักอยู่ ยังสั่งไม่ได้'}</div>}
+        <div className="meta">
+          {shop.zones.map((z) => ZONE_LABELS[z]).join(' / ')} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span>
+        </div>
+      </div>
+      {r && (
+        <div className="rb">
+          <div className="rhead" style={{ marginBottom: 0 }}>
+            <div>
+              <div className="rb1">🛵 {r.name}</div>
+              <div className="rb2">
+                ส่ง{dayLabel(r.deliverAt)} <b>{formatThaiTime(r.deliverAt)}</b> · ปิดรับ {formatThaiTime(r.cutAt)}
+              </div>
+            </div>
+            <CountdownPill to={r.cutAt} />
+          </div>
+          <div className="rb3">{shop.payFirst ? 'ร้านนี้เก็บเงินก่อน จ่ายได้ทันทีหลังสั่ง' : 'สั่งก่อนปิดรับ ร้านทำและส่งพร้อมกันตามรอบ จ่ายเงินหลังได้ของ'}</div>
+        </div>
+      )}
+
+      <div className="sbar g">
+        <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />
+        {!qq && (
+          <div className="ctabs" role="tablist">
+            {recs.length > 0 && (
+              <button className={tab === 'rec' ? 'on' : ''} onClick={() => jump('rec')}>
+                แนะนำ
+              </button>
+            )}
+            <button className={tab === 'rv' ? 'on' : ''} onClick={() => jump('rv')}>
+              รีวิว
+            </button>
+            {sections.map(([n], i) => (
+              <button key={n} className={tab === String(i) ? 'on' : ''} onClick={() => jump(String(i))}>
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="sec">
+        {recs.length > 0 && !qq && (
+          <>
+            <h2 id="sec-rec">แนะนำ</h2>
+            <div className="mg">
+              {recs.map((it) => (
+                <button key={it.id} className="mi" onClick={() => open(it)}>
+                  <div className="im">
+                    <Img src={it.photoUrl} alt={it.name} className="d" />
+                    {addBtn(it)}
+                  </div>
+                  <div className="nm">{it.name}</div>
+                  <b>{formatBaht(it.priceSatang)}</b>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {!qq && <ReviewStrip shop={shop} onJump={() => jump('rv')} />}
+        {shown.map(([name, items], i) => (
+          <div key={name}>
+            <h2 id={`sec-${i}`}>{name}</h2>
+            {items.length ? (
+              items.map((it) => (
+                <button key={it.id} className={`mr ${out(it) ? 'off' : ''}`} onClick={() => open(it)}>
+                  <Img src={it.photoUrl} alt={it.name} className="d" />
+                  <div className="tx">
+                    <div>
+                      {it.name} {it.recommended && <span className="rec">แนะนำ</span>}
+                    </div>
+                    <b>{formatBaht(it.priceSatang)}</b>
+                    {it.soldOut !== 'no' && <span className="pill cancel"> {it.soldOut === 'today' ? 'หมดวันนี้' : 'หมด'}</span>}
+                    {it.soldOut === 'no' && it.remaining != null && (it.remaining ? <span className="left">เหลือ {it.remaining}</span> : <span className="pill cancel"> เต็มแล้ว</span>)}
+                    {it.description && <div className="meta">{it.description}</div>}
+                  </div>
+                  {!out(it) && addBtn(it)}
+                </button>
+              ))
+            ) : (
+              <p className="meta">ไม่พบเมนู</p>
+            )}
+          </div>
+        ))}
+        <h2 id="sec-rv">รีวิวทั้งหมดจากผู้ซื้อจริง</h2>
+        {shop.reviews.length ? (
+          shop.reviews.map((rv, i) => (
+            <div key={i} className="rev">
+              <span className="stars">{'★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating)}</span> <b>{rv.reviewer}</b> <span className="meta">· ซื้อแล้ว</span>
+              {rv.text && <div>{rv.text}</div>}
+              {rv.reply && (
+                <div className="reply">
+                  <b>ร้านตอบกลับ:</b> {rv.reply}
+                </div>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="meta">ยังไม่มีรีวิว รีวิวเขียนได้เฉพาะคนที่ซื้อและได้รับของแล้วเท่านั้น</p>
+        )}
+      </div>
+      <div style={{ height: 70 }} />
+
+      {mineCount > 0 && (
+        <div className="cartbar">
+          <Link className="btn y" to={`/cart/${shop.id}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>
+              ตะกร้า · {mineCount} รายการ · {shop.name}
+            </span>
+            <span>{formatBaht(mineTotal)}</span>
+          </Link>
+        </div>
+      )}
+
+      {picked && (
+        <ItemSheet
+          item={picked}
+          onClose={() => setPicked(null)}
+          onAdd={(line) => {
+            cart.add({ shopId: shop.id, shopName: shop.name, roundId: shop.openRound?.id ?? null, roundName: shop.openRound?.name ?? null }, line);
+            setPicked(null);
+            toast(`เพิ่ม ${picked.name} ลงตะกร้าแล้ว`);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Rating summary and review cards in a swipe row (prototype `revStrip`). */
+function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void }) {
+  if (!shop.reviews.length || !shop.rating) return null;
+  return (
+    <div className="rvsec">
+      <button className="rvhead" onClick={onJump}>
+        <span>
+          <span className="stars">★</span> <b>{shop.rating.avg}</b> <span className="meta">({shop.rating.count} รีวิว)</span>
+        </span>
+        <span className="rvgo">›</span>
+      </button>
+      <div className="rvrow">
+        {shop.reviews.slice(0, 8).map((rv, i) => (
+          <div key={i} className="rvcard">
+            <div>
+              <span className="stars">{'★'.repeat(rv.rating)}</span>
+              <span className="rvst">{'★'.repeat(5 - rv.rating)}</span>
+            </div>
+            <div className="rvt">{rv.text || 'ให้คะแนนโดยไม่เขียนรีวิว'}</div>
+            <div className="meta" style={{ fontSize: 12 }}>
+              {rv.reviewer} · ซื้อแล้ว
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Line = { itemId: string; name: string; photoUrl: string; qty: number; optionIds: string[]; optionLabels: string[]; unitSatang: number; note: string };
+
+/** Dish sheet with option groups (prototype `sheet`). */
+function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
+  const [sel, setSel] = useState<Record<string, string[]>>({});
+  const [qty, setQty] = useState(1);
+  const [note, setNote] = useState('');
+  const chosen = item.optionGroups.flatMap((g) => g.options.filter((o) => sel[g.id]?.includes(o.id)));
+  const unit = item.priceSatang + chosen.reduce((s, o) => s + o.extraSatang, 0);
+  const missing = item.optionGroups.filter((g) => g.required && !sel[g.id]?.length);
+  const max = item.remaining ?? 50;
+
+  return (
+    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-label={item.name}>
+        <Img src={item.photoUrl} alt={item.name} className="hero" />
+        <button className="ib x" aria-label="ปิด" onClick={onClose}>
+          <IconX />
+        </button>
+        <div className="pad">
+          <div className="kv">
+            <h2 style={{ margin: 0, fontSize: 21 }}>{item.name}</h2>
+            <b style={{ fontSize: 21 }}>{item.priceSatang / 100}</b>
+          </div>
+          {item.description && <p className="meta" style={{ margin: '6px 0 0' }}>{item.description}</p>}
+          {item.optionGroups.map((g) => {
+            const done = !!sel[g.id]?.length;
+            return (
+              <div key={g.id}>
+                <div className="kv" style={{ marginTop: 14, alignItems: 'center' }}>
+                  <b>{g.name}</b>
+                  {g.required ? (
+                    <span className={done ? 'meta' : 'reqp'}>{done ? '✓ เลือกแล้ว' : g.multi ? 'ต้องเลือก' : 'ต้องเลือก 1'}</span>
+                  ) : (
+                    <span className="meta">{g.multi ? 'เลือกได้หลายอย่าง · ' : ''}ไม่บังคับ</span>
+                  )}
+                </div>
+                {g.options.map((o) => {
+                  const on = sel[g.id]?.includes(o.id) ?? false;
+                  return (
+                    <label key={o.id} className="opt">
+                      <input
+                        type={g.multi ? 'checkbox' : 'radio'}
+                        name={g.id}
+                        checked={on}
+                        onChange={() =>
+                          setSel((s) => ({
+                            ...s,
+                            [g.id]: g.multi ? (on ? (s[g.id] ?? []).filter((x) => x !== o.id) : [...(s[g.id] ?? []), o.id]) : [o.id],
+                          }))
+                        }
+                      />
+                      <span>{o.name}</span>
+                      <span className="meta" style={{ flex: 'none' }}>
+                        {o.extraSatang ? `+${o.extraSatang / 100}` : 'ฟรี'}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            );
+          })}
+          <label htmlFor="inote">โน้ตถึงร้าน</label>
+          <input id="inote" maxLength={120} placeholder="เช่น ไม่ใส่ผักชี" value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="sfoot">
+          <div className="qty">
+            <button type="button" onClick={() => setQty((v) => Math.max(1, v - 1))} aria-label="ลด">
+              −
+            </button>
+            <b aria-live="polite">{qty}</b>
+            <button type="button" onClick={() => setQty((v) => Math.min(max, v + 1))} aria-label="เพิ่ม">
+              +
+            </button>
+          </div>
+          <button
+            className="btn y"
+            style={{ flex: 1 }}
+            disabled={missing.length > 0}
+            onClick={() =>
+              onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() })
+            }
+          >
+            {missing.length ? `เลือก${missing[0]!.name}ก่อน` : `เพิ่มลงตะกร้า · ${formatBaht(unit * qty)}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

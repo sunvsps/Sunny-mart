@@ -1,0 +1,249 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { runJobs } from '../src/jobs.js';
+import { resident, setupApp } from './helpers.js';
+
+let ctx: Awaited<ReturnType<typeof setupApp>>;
+beforeEach(async () => {
+  if (ctx) await ctx.app.close();
+  ctx = await setupApp();
+});
+afterAll(async () => {
+  await ctx.app.close();
+  await ctx.db.$disconnect();
+});
+
+const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', promptpayId: '0812345678', zones: ['A', 'B'], hours: null };
+const kaprao = {
+  name: 'กะเพราหมูสับ',
+  priceSatang: 6500,
+  photoUrl: '/files/public/x.jpg',
+  section: 'จานเดียว',
+  optionGroups: [
+    { name: 'ระดับความเผ็ด', required: true, multi: false, options: [{ name: 'ไม่เผ็ด', extraSatang: 0 }, { name: 'เผ็ดมาก', extraSatang: 0 }] },
+    { name: 'เพิ่มเติม', required: false, multi: true, options: [{ name: 'ไข่ดาว', extraSatang: 1000 }, { name: 'พิเศษ', extraSatang: 1500 }] },
+  ],
+};
+
+async function sellerWithMenu(phone = '0811111111') {
+  const seller = await resident(ctx.app, phone, 'ป้าแดง', 'B-1201');
+  expect((await seller.call('POST', '/my/shop', shopBody)).statusCode).toBe(201);
+  const item = (await seller.call('POST', '/my/shop/menu', kaprao)).json();
+  return { seller, item };
+}
+const opt = (item: { optionGroups: { options: { id: string; name: string }[] }[] }, name: string) =>
+  item.optionGroups.flatMap((g) => g.options).find((o) => o.name === name)!.id;
+
+describe('seller setup', () => {
+  it('opens a shop instantly and adds a menu with option groups', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const shop = (await seller.call('GET', '/my/shop')).json();
+    expect(shop).toMatchObject({ name: 'ครัวป้าแดง', status: 'open', mode: 'now', gpBps: 0 });
+    expect(item.optionGroups).toHaveLength(2);
+    expect(shop.menu[0].name).toBe('กะเพราหมูสับ');
+  });
+
+  it('warns about banned items until the seller confirms', async () => {
+    const { seller } = await sellerWithMenu();
+    const beer = { ...kaprao, name: 'เบียร์เย็น ๆ', optionGroups: [] };
+    const warn = await seller.call('POST', '/my/shop/menu', beer);
+    expect(warn.statusCode).toBe(409);
+    expect(warn.json().error.code).toBe('banned_warning');
+    expect((await seller.call('POST', '/my/shop/menu', { ...beer, confirmNotBanned: true })).statusCode).toBe(201);
+  });
+
+  it('requires a menu photo', async () => {
+    const { seller } = await sellerWithMenu();
+    const res = await seller.call('POST', '/my/shop/menu', { ...kaprao, photoUrl: '' });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('order flow: order → accept → drop with photo → slip → confirm', () => {
+  it('runs end to end and keeps the money out of the app', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+
+    const checkout = await buyer.call('POST', '/checkout', {
+      zone: 'A',
+      shops: [{ shopId: (await seller.call('GET', '/my/shop')).json().id, lines: [{ itemId: item.id, qty: 2, optionIds: [opt(item, 'เผ็ดมาก'), opt(item, 'ไข่ดาว')] }] }],
+    });
+    expect(checkout.statusCode).toBe(201);
+    const order = checkout.json().orders[0];
+    expect(order).toMatchObject({ status: 'pending', totalSatang: 15000, payment: null });
+
+    // Shop accepts with a prep time.
+    const accepted = (await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 15 })).json();
+    expect(accepted.status).toBe('accepted');
+    expect(accepted.readyBy).toBeTruthy();
+
+    // Buyer can't pay before the drop.
+    expect((await buyer.upload(`/orders/${order.id}/slip`)).statusCode).toBe(409);
+
+    // Drop needs a slot number.
+    expect((await seller.upload(`/orders/${order.id}/drop`)).statusCode).toBe(400);
+    const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: '12' })).json();
+    expect(dropped).toMatchObject({ status: 'dropped', slot: '12' });
+    expect(dropped.payment.qrPayload).toContain('5406150.00');
+    expect(dropped.deliveryPhotoUrl).toBe(`/orders/${order.id}/photo`);
+    expect((await buyer.call('GET', `/orders/${order.id}/photo`)).statusCode).toBe(200);
+
+    // Slip upload: stored encrypted.
+    const slipped = (await buyer.upload(`/orders/${order.id}/slip`)).json();
+    expect(slipped.payment.status).toBe('slip_uploaded');
+    const stored = [...ctx.storage.files].find(([k]) => k.startsWith('secure/'))!;
+    expect(stored[1].includes(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(false);
+    const slip = await seller.call('GET', `/orders/${order.id}/slip`);
+    expect([...slip.rawPayload.subarray(0, 4)]).toEqual([0xff, 0xd8, 0xff, 0xe0]);
+
+    // Seller confirms → completed; chat gets a 12h expiry.
+    await buyer.call('POST', `/orders/${order.id}/messages`, { text: 'วางช่องไหนครับ' });
+    const done = (await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json();
+    expect(done.status).toBe('completed');
+    const msg = await ctx.db.chatMessage.findFirstOrThrow();
+    expect(msg.expiresAt!.getTime() - Date.now()).toBeGreaterThan(11.9 * 3600_000);
+
+    // Review once, shop replies once.
+    expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 5, text: 'อร่อยมาก' })).statusCode).toBe(201);
+    expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 4 })).statusCode).toBe(409);
+    const [review] = (await seller.call('GET', '/my/reviews')).json();
+    expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'ขอบคุณค่า' })).statusCode).toBe(200);
+    expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'อีกที' })).statusCode).toBe(409);
+
+    // POS summary + CSV.
+    const sales = (await seller.call('GET', '/my/sales?range=today')).json();
+    expect(sales.totals).toMatchObject({ orders: 1, paidSatang: 15000, outstandingSatang: 0, gpSatang: 0, netSatang: 15000 });
+    expect(sales.topItems[0]).toMatchObject({ name: 'กะเพราหมูสับ', qty: 2 });
+    const csv = await seller.call('GET', '/my/sales.csv?range=all');
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.body).toContain('กะเพราหมูสับ x2');
+
+    // Audit trail covers the money steps.
+    const actions = (await ctx.db.auditLog.findMany({ where: { targetId: order.id } })).map((a) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['order.create', 'order.accept', 'order.drop', 'payment.slip_upload', 'payment.confirm']));
+  });
+
+  it('splits a multi-shop cart into one order per shop', async () => {
+    const a = await sellerWithMenu('0811111111');
+    const b = await resident(ctx.app, '0833333333', 'ลุงขนม', 'A-0505');
+    await b.call('POST', '/my/shop', { ...shopBody, name: 'ขนมลุง' });
+    const cake = (await b.call('POST', '/my/shop/menu', { ...kaprao, name: 'บราวนี่', priceSatang: 4000, optionGroups: [] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const res = await buyer.call('POST', '/checkout', {
+      zone: 'B',
+      shops: [
+        { shopId: (await a.seller.call('GET', '/my/shop')).json().id, lines: [{ itemId: a.item.id, qty: 1, optionIds: [opt(a.item, 'ไม่เผ็ด')] }] },
+        { shopId: (await b.call('GET', '/my/shop')).json().id, lines: [{ itemId: cake.id, qty: 3 }] },
+      ],
+    });
+    const { orders, checkoutId } = res.json();
+    expect(orders).toHaveLength(2);
+    expect(orders.every((o: { checkoutId: string }) => o.checkoutId === checkoutId)).toBe(true);
+    expect(orders.map((o: { totalSatang: number }) => o.totalSatang).sort()).toEqual([12000, 6500]);
+  });
+
+  it('enforces required options and sold-out items', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const noSpice = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1 }] }] });
+    expect(noSpice.json().error.message).toContain('กรุณาเลือกระดับความเผ็ด');
+    await seller.call('POST', `/my/shop/menu/${item.id}/sold-out`, { soldOut: 'today' });
+    const sold = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] });
+    expect(sold.json().error.code).toBe('sold_out');
+  });
+
+  it('auto-cancels orders the shop did not accept within 15 minutes', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await runJobs({ db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log }, new Date(Date.now() + 16 * 60_000));
+    expect((await buyer.call('GET', `/orders/${order.id}`)).json()).toMatchObject({ status: 'cancelled' });
+  });
+
+  it('deletes chat 12h after the order ends', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await buyer.call('POST', `/orders/${order.id}/messages`, { text: 'สวัสดีค่ะ' });
+    await seller.call('POST', `/orders/${order.id}/reject`, { reason: 'ของหมด' });
+    const jobs = { db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log };
+    await runJobs(jobs, new Date(Date.now() + 11 * 3600_000));
+    expect(await ctx.db.chatMessage.count()).toBe(1);
+    await runJobs(jobs, new Date(Date.now() + 12.1 * 3600_000));
+    expect(await ctx.db.chatMessage.count()).toBe(0);
+  });
+});
+
+describe('pre-order rounds', () => {
+  it('reserves orders without an accept tap, enforces limits, and locks the mode switch', async () => {
+    const { seller, item } = await sellerWithMenu();
+    await seller.call('POST', '/my/shop/mode', { mode: 'round' });
+    const cutAt = new Date(Date.now() + 3600_000).toISOString();
+    const deliverAt = new Date(Date.now() + 3 * 3600_000).toISOString();
+    const round = (await seller.call('POST', '/my/shop/rounds', { name: 'รอบเที่ยง', cutAt, deliverAt, zones: ['A', 'B'], items: [{ itemId: item.id, limit: 3 }] })).json();
+    expect(round.status).toBe('open');
+
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const line = { itemId: item.id, qty: 2, optionIds: [opt(item, 'ไม่เผ็ด')] };
+    const first = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, roundId: round.id, lines: [line] }] })).json().orders[0];
+    expect(first.status).toBe('accepted');
+    const over = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, roundId: round.id, lines: [line] }] });
+    expect(over.json().error.message).toContain('เหลือ 1 ที่');
+
+    // Switching back to normal mode is locked while the round has orders.
+    expect((await seller.call('POST', '/my/shop/mode', { mode: 'now' })).json().error.code).toBe('mode_locked');
+
+    // Drop does not ask for payment yet; one tap notifies everyone dropped.
+    const dropped = (await seller.upload(`/orders/${first.id}/drop`, { slot: '3' })).json();
+    expect(dropped.payRequestedAt).toBeNull();
+    expect((await seller.call('POST', `/my/shop/rounds/${round.id}/notify-pay`)).json().notified).toBe(1);
+    const summary = (await seller.call('GET', `/my/shop/rounds/${round.id}/summary`)).json();
+    expect(summary.totals[0]).toEqual({ name: 'กะเพราหมูสับ (ไม่เผ็ด)', qty: 2 });
+    expect(summary.counts).toMatchObject({ orders: 1, dropped: 1, payRequested: 1 });
+  });
+});
+
+describe('admin and privacy', () => {
+  it('reveals a full phone only to admins and logs who, when and why', async () => {
+    const admin = await resident(ctx.app, '0899999999', 'Sunny');
+    await ctx.db.user.update({ where: { id: admin.me.id }, data: { role: 'admin' } });
+    const target = await resident(ctx.app, '0822222222', 'ซันนี่');
+    expect((await target.call('POST', `/admin/users/${admin.me.id}/reveal-phone`, { reason: 'ข้อพิพาท' })).statusCode).toBe(403);
+    const res = await admin.call('POST', `/admin/users/${target.me.id}/reveal-phone`, { reason: 'ข้อพิพาทออเดอร์ #1' });
+    expect(res.json().phone).toBe('0822222222');
+    const log = await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'admin.view_phone' } });
+    expect(log).toMatchObject({ actorId: admin.me.id, targetId: target.me.id, reason: 'ข้อพิพาทออเดอร์ #1' });
+  });
+
+  it('suspends a buyer after 2 unpaid orders', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    for (let i = 0; i < 2; i++) {
+      const o = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+      await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+      await seller.upload(`/orders/${o.id}/drop`, { slot: '1' });
+      await ctx.db.order.update({ where: { id: o.id }, data: { payRequestedAt: new Date(Date.now() - 3 * 3600_000) } });
+      expect((await seller.call('POST', `/orders/${o.id}/cancel-unpaid`)).statusCode).toBe(200);
+    }
+    const u = await ctx.db.user.findUniqueOrThrow({ where: { id: buyer.me.id } });
+    expect(u).toMatchObject({ status: 'suspended', unpaidStrikes: 2 });
+  });
+
+  it('second-hand listing: needs PromptPay, ordering decrements stock and marks sold', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    const body = { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] };
+    expect((await seller.call('POST', '/my/listings', body)).json().error.code).toBe('no_promptpay');
+    await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });
+    const listing = (await seller.call('POST', '/my/listings', body)).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const order = (await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' })).json();
+    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    expect((await seller.call('GET', `/listings/${listing.id}`)).json()).toMatchObject({ qty: 0, status: 'sold' });
+    const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: 'ล็อบบี้' })).json();
+    expect(dropped.payment.amountSatang).toBe(30000);
+  });
+});
