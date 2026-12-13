@@ -5,9 +5,10 @@ import { normalizePromptPayId } from './promptpay.js';
 // ───────── inputs (validated on both sides) ─────────
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'เวลาไม่ถูกต้อง');
+/** `door` is kept as the stored code; since the ตลาดลูกบ้าน redesign it means "meet at the lobby". */
 export const ZONES = ['A', 'B', 'door'] as const;
 export type Zone = (typeof ZONES)[number];
-export const ZONE_LABELS: Record<Zone, string> = { A: 'ตึก A', B: 'ตึก B', door: 'หน้าห้อง' };
+export const ZONE_LABELS: Record<Zone, string> = { A: 'ตึก A', B: 'ตึก B', door: 'นัดรับที่ล็อบบี้' };
 
 export const promptpaySchema = z
   .string()
@@ -21,11 +22,14 @@ export const promptpaySchema = z
     return n;
   });
 
-export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม', 'ของใช้', 'อื่น ๆ'] as const;
+/** Food shop kinds; a shop can pick more than one, stored joined with CATEGORY_SEP. */
+export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม'] as const;
+export const CATEGORY_SEP = ' · ';
+export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filter(Boolean);
 
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
-  category: z.string().trim().min(1).max(30),
+  category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
   promptpayId: promptpaySchema,
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),

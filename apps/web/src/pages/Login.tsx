@@ -60,7 +60,7 @@ export function LoginPage() {
       <div className="top">
         <div className="logo">
           <IconSun />
-          SunnyMart
+          ตลาดลูกบ้าน
         </div>
         <div className="condo">{CONDO_NAME}</div>
         <h1>{head.h}</h1>
@@ -249,7 +249,7 @@ function ProfileStep(props: {
         </span>
       </label>
       <button className="btn y" disabled={props.busy || !consent}>
-        {props.busy ? 'กำลังสมัคร…' : 'เริ่มใช้ SunnyMart'}
+        {props.busy ? 'กำลังสมัคร…' : 'เริ่มใช้ ตลาดลูกบ้าน'}
       </button>
     </form>
   );

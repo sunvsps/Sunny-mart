@@ -7,7 +7,7 @@ import type { Db, User } from './db.js';
 import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
-import { ConsoleSms, type SmsSender } from './lib/sms.js';
+import { ConsoleEmail, ConsoleSms, type EmailSender, type SmsSender } from './lib/sms.js';
 import { LocalStorage, MAX_UPLOAD_BYTES, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
@@ -34,12 +34,13 @@ export type AppDeps = {
   env: Env;
   db: Db;
   sms: SmsSender;
+  mail: EmailSender;
   storage: Storage;
   cipher: FieldCipher;
   tokens: TokenService;
 };
 
-export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
+export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?: EmailSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       opts.logger === false
@@ -59,6 +60,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; storag
     env: opts.env,
     db: opts.db,
     sms: opts.sms ?? new ConsoleSms(app.log),
+    mail: opts.mail ?? new ConsoleEmail(app.log),
     storage: opts.storage ?? new LocalStorage(opts.env.UPLOAD_DIR),
     cipher: new FieldCipher(opts.env.DATA_ENCRYPTION_KEY),
     tokens: new TokenService(opts.env.JWT_SECRET),

@@ -60,6 +60,10 @@ model User {
   lineId       String?    @map("line_id")
   /// PromptPay for one-off listings (shops keep their own)
   promptpayId  String?    @map("promptpay_id")
+  /// Optional email, set only after an email OTP check (หน้า "ฉัน").
+  email           String?   @unique
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  avatarUrl       String?   @map("avatar_url")
   status       UserStatus @default(active)
   role         UserRole   @default(member)
   /// Unpaid orders count; 2 strikes suspends the account (decision #14).
@@ -85,6 +89,7 @@ model User {
 
 model OtpChallenge {
   id         String    @id @default(cuid())
+  /// HMAC of what the code was sent to: the E.164 phone, or "email:<address>" for email checks.
   phoneHash  String    @map("phone_hash")
   codeHash   String    @map("code_hash")
   attempts   Int       @default(0)

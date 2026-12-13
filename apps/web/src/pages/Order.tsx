@@ -94,7 +94,7 @@ export function OrderPage() {
           <div style={{ flex: 1 }}>
             <b>{o.shop?.name ?? o.listing?.title}</b>
             <div className="meta">
-              {o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')} · {o.zone === 'door' ? 'ส่งถึงหน้าห้อง' : `รับที่จุดวางของ ตึก ${o.zone}`}
+              {o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')} · {o.zone === 'door' ? 'นัดรับที่ล็อบบี้' : `รับที่จุดวางของ ตึก ${o.zone}`}
               {o.round ? ` · ${o.round.name} ส่ง ${formatThaiTime(o.round.deliverAt)}` : ''}
             </div>
           </div>
@@ -132,7 +132,7 @@ export function OrderPage() {
           {seller && (
             <>
               <div className="kv">
-                <span>ค่า GP SunnyMart</span>
+                <span>ค่า GP ตลาดลูกบ้าน</span>
                 <span>−{formatBaht(o.gpSatang)}</span>
               </div>
               <div className="kv t">

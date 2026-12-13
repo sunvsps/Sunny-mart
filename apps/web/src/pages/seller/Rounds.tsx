@@ -121,7 +121,7 @@ export function RoundPage() {
     .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer} ห้อง ${o.room}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
     .join('\n\n')}`;
   const link = `${location.origin}${location.pathname}#/shop/${shop.data.id}`;
-  const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งผ่าน SunnyMart 👉 ${link}`;
+  const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งในแอป ตลาดลูกบ้าน 👉 ${link}`;
 
   return (
     <>

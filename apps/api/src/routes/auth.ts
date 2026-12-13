@@ -1,5 +1,4 @@
 import {
-  OTP_LENGTH,
   OTP_RESEND_SECONDS,
   OTP_TTL_SECONDS,
   otpRequestBody,
@@ -12,42 +11,22 @@ import {
 } from '@sunnymart/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { audit } from '../lib/audit.js';
-import { hmac, randomOtp, safeEqual } from '../lib/crypto.js';
-import { badRequest, forbidden, tooMany, unauthorized } from '../lib/errors.js';
+import { hmac } from '../lib/crypto.js';
+import { badRequest, forbidden, unauthorized } from '../lib/errors.js';
+import { otpService } from '../lib/otp.js';
 import { issueSession, rotateSession, revokeSession } from '../lib/session.js';
 import { toMe } from './me.js';
-
-const MAX_ATTEMPTS = 5;
-const MAX_OTP_PER_HOUR = 5;
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
   const { db, env, sms, cipher, tokens } = app.deps;
   const phoneHash = (e164: string) => hmac(env.PHONE_HASH_KEY, e164);
-  const codeHash = (ph: string, code: string) => hmac(env.PHONE_HASH_KEY, `${ph}:${code}`);
+  const otp = otpService(db, env.PHONE_HASH_KEY);
 
   // Step 1: send a 6-digit code by SMS.
   app.post('/otp/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     const { phone } = otpRequestBody.parse(req.body);
-    const ph = phoneHash(phone);
-    const now = Date.now();
-
-    const recent = await db.otpChallenge.findMany({
-      where: { phoneHash: ph, createdAt: { gte: new Date(now - 60 * 60 * 1000) } },
-      orderBy: { createdAt: 'desc' },
-    });
-    const last = recent[0];
-    if (last && now - last.createdAt.getTime() < OTP_RESEND_SECONDS * 1000) {
-      const wait = Math.ceil((OTP_RESEND_SECONDS * 1000 - (now - last.createdAt.getTime())) / 1000);
-      throw tooMany(`ขอรหัสใหม่ได้อีกครั้งใน ${wait} วินาที`);
-    }
-    if (recent.length >= MAX_OTP_PER_HOUR) throw tooMany('ขอรหัสบ่อยเกินไป ลองใหม่อีกครั้งในอีก 1 ชั่วโมง');
-
-    const code = randomOtp(OTP_LENGTH);
-    await db.otpChallenge.create({
-      data: { phoneHash: ph, codeHash: codeHash(ph, code), expiresAt: new Date(now + OTP_TTL_SECONDS * 1000) },
-    });
+    const code = await otp.issue(phoneHash(phone));
     await sms.sendOtp(phone, code);
-
     const res: OtpRequestResponse = { expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_SECONDS };
     if (sms.exposesCode) res.devCode = code;
     return res;
@@ -57,24 +36,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post('/otp/verify', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req): Promise<OtpVerifyResponse> => {
     const { phone, code } = otpVerifyBody.parse(req.body);
     const ph = phoneHash(phone);
-
-    const challenge = await db.otpChallenge.findFirst({
-      where: { phoneHash: ph, consumedAt: null },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (!challenge || challenge.expiresAt < new Date()) throw badRequest('otp_expired', 'รหัสหมดอายุแล้ว กดส่งรหัสอีกครั้ง');
-    if (challenge.attempts >= MAX_ATTEMPTS) throw badRequest('otp_locked', 'ใส่รหัสผิดหลายครั้ง กดส่งรหัสอีกครั้ง');
-
-    if (!safeEqual(challenge.codeHash, codeHash(ph, code))) {
-      await db.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
-      throw badRequest('otp_wrong', 'รหัสไม่ถูกต้อง');
-    }
-    // Consume atomically so a code can only be used once.
-    const consumed = await db.otpChallenge.updateMany({
-      where: { id: challenge.id, consumedAt: null },
-      data: { consumedAt: new Date() },
-    });
-    if (consumed.count !== 1) throw badRequest('otp_expired', 'รหัสหมดอายุแล้ว กดส่งรหัสอีกครั้ง');
+    await otp.consume(ph, code);
 
     const user = await db.user.findUnique({ where: { phoneHash: ph }, include: { condo: true } });
     if (!user || user.status === 'deleted') {

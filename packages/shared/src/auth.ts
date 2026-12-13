@@ -35,6 +35,18 @@ export const otpVerifyBody = z.object({
 });
 export type OtpVerifyBody = z.input<typeof otpVerifyBody>;
 
+export const otpCode = z.string().trim().regex(/^\d{6}$/, 'รหัส OTP ต้องเป็นตัวเลข 6 หลัก');
+
+export const emailSchema = z.string().trim().toLowerCase().email('อีเมลไม่ถูกต้อง').max(120);
+export const emailOtpRequestBody = z.object({ email: emailSchema });
+export const emailOtpVerifyBody = z.object({ email: emailSchema, code: otpCode });
+export type EmailOtpVerifyBody = z.input<typeof emailOtpVerifyBody>;
+
+/** Deleting the profile needs the word ลบ (or DELETE) typed in, like the prototype. */
+export const deleteMeBody = z.object({
+  confirm: z.string().trim().refine((v) => v === 'ลบ' || v.toUpperCase() === 'DELETE', 'พิมพ์คำว่า ลบ เพื่อยืนยัน'),
+});
+
 export const registerBody = z.object({
   signupToken: z.string().min(1),
   nickname: z.string().trim().min(1, 'กรุณาใส่ชื่อเล่น').max(30),
@@ -56,6 +68,9 @@ export const meSchema = z.object({
   role: z.enum(USER_ROLES),
   status: z.enum(USER_STATUSES),
   phoneMasked: z.string(),
+  /** Verified email, or null when the resident never added one. */
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
 

@@ -75,7 +75,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           className="btn y"
           disabled={busy || !ready}
           onClick={() =>
-            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'หน้าห้อง' })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
+            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้' })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
           }
         >
           {!ready ? 'ถ่ายรูปและใส่เลขช่องก่อน' : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}

@@ -369,8 +369,8 @@ function InviteText({ shop }: { shop: MyShopDto }) {
     .map((m) => `• ${m.name} ${m.priceSatang / 100}.-`)
     .join('\n');
   const text = r
-    ? `🛵 ${shop.name} เปิด${r.name}\nสั่งได้ถึง ${formatThaiTime(r.cutAt)} · ส่ง ${formatThaiTime(r.deliverAt)}\n\n${menuLines}\n\nสั่งผ่าน SunnyMart วางของที่ตึก A/B จ่าย PromptPay ตอนได้ของ\n👉 ${link}`
-    : `🍳 ${shop.name} (ห้อง ${shop.ownerRoom}) เปิดรับออเดอร์แล้ว${shop.hours ? ` ${shop.hours.open}-${shop.hours.close}` : ''}\n\n${menuLines}\n\nสั่งผ่าน SunnyMart ไม่มีค่าส่ง วางของที่ตึก A/B\n👉 ${link}`;
+    ? `🛵 ${shop.name} เปิด${r.name}\nสั่งได้ถึง ${formatThaiTime(r.cutAt)} · ส่ง ${formatThaiTime(r.deliverAt)}\n\n${menuLines}\n\nสั่งในแอป ตลาดลูกบ้าน วางของที่ตึก A/B จ่าย PromptPay ตอนได้ของ\n👉 ${link}`
+    : `🍳 ${shop.name} (ห้อง ${shop.ownerRoom}) เปิดรับออเดอร์แล้ว${shop.hours ? ` ${shop.hours.open}-${shop.hours.close}` : ''}\n\n${menuLines}\n\nสั่งในแอป ตลาดลูกบ้าน ไม่มีค่าส่ง วางของที่ตึก A/B\n👉 ${link}`;
   return (
     <div>
       <p className="meta" style={{ margin: '6px 0 0' }}>บอทโพสต์ในกลุ่มไม่ได้ เลยเตรียมข้อความให้ คัดลอกแล้วไปวางใน OpenChat ได้เลย ลูกค้ากดลิงก์แล้วเข้าหน้าร้านคุณทันที</p>

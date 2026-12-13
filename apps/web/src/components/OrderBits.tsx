@@ -33,4 +33,4 @@ export function Stepper({ o }: { o: OrderDto }) {
   );
 }
 
-export const dropText = (o: OrderDto) => (o.zone === 'door' ? 'หน้าห้องผู้ซื้อ' : `ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}`);
+export const dropText = (o: OrderDto) => (o.zone === 'door' ? 'นัดรับที่ล็อบบี้' : `ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}`);

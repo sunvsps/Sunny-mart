@@ -166,7 +166,7 @@ export function CartPage() {
         <label>{round ? 'ส่งที่โซนไหน' : 'รับของยังไง'}</label>
         {zoneRadio('A', 'รับที่จุดวางของ ตึก A')}
         {zoneRadio('B', 'รับที่จุดวางของ ตึก B')}
-        {zoneRadio('door', `ส่งถึงหน้าห้อง (ห้อง ${me?.room ?? ''})`)}
+        {zoneRadio('door', 'นัดรับที่ล็อบบี้')}
 
         <label htmlFor="cnote">โน้ตถึงร้าน</label>
         <input id="cnote" placeholder="เช่น ขอช้อนส้อมด้วย" maxLength={200} value={c.note} onChange={(e) => cart.setNote(shopId, e.target.value)} />
