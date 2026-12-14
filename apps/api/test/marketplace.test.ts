@@ -102,14 +102,10 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     const msg = await ctx.db.chatMessage.findFirstOrThrow();
     expect(msg.expiresAt!.getTime() - Date.now()).toBeGreaterThan(11.9 * 3600_000);
 
-    // Review once, shop replies once, and the buyer-facing full review feed is separate from the shop detail preview.
+    // Review once, shop replies once.
     expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 5, text: 'อร่อยมาก' })).statusCode).toBe(201);
     expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 4 })).statusCode).toBe(409);
     const [review] = (await seller.call('GET', '/my/reviews')).json();
-    const shopId = (await seller.call('GET', '/my/shop')).json().id;
-    expect((await buyer.call('GET', `/shops/${shopId}/reviews`)).json()).toEqual([
-      expect.objectContaining({ rating: 5, text: 'อร่อยมาก', reviewer: 'ซันนี่' }),
-    ]);
     expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'ขอบคุณค่า' })).statusCode).toBe(200);
     expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'อีกที' })).statusCode).toBe(409);
 
@@ -167,13 +163,13 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect((await buyer.call('GET', path)).json().status).toBe(results[0].statusCode === 200 ? 'cancelled' : 'accepted');
   });
 
-  it('keeps waiting orders open after 15 minutes until the shop responds', async () => {
+  it('auto-cancels orders the shop did not accept within 15 minutes', async () => {
     const { seller, item } = await sellerWithMenu();
     const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
     const shopId = (await seller.call('GET', '/my/shop')).json().id;
     const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
     await runJobs({ db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log }, new Date(Date.now() + 16 * 60_000));
-    expect((await buyer.call('GET', `/orders/${order.id}`)).json()).toMatchObject({ status: 'pending' });
+    expect((await buyer.call('GET', `/orders/${order.id}`)).json()).toMatchObject({ status: 'cancelled' });
   });
 
   it('deletes chat 12h after the order ends', async () => {

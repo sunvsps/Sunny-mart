@@ -302,23 +302,21 @@ export const postBody = z.object({
   tag: z.enum(POST_TAGS),
   title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
   body: z.string().trim().max(5000).default(''),
-  photoUrls: z.array(z.string().max(300)).max(4).default([]),
 });
-export const commentBody = z.object({ body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
+export const commentBody = z.object({ body: z.string().trim().min(1).max(2000) });
 
 export type PostCardDto = {
   id: string;
   tag: PostTag;
   title: string;
   body: string;
-  photoUrls: string[];
   author: { id: string; nickname: string; room: string };
   createdAt: string;
   likes: number;
   liked: boolean;
   comments: number;
 };
-export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string; room: string }; createdAt: string };
+export type CommentDto = { id: string; n: number; body: string; author: { nickname: string; room: string }; createdAt: string };
 export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
 
 // ───────── marketplace chat ─────────
