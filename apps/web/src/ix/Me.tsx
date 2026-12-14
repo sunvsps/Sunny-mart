@@ -15,7 +15,7 @@ type Trust = { phoneVerified: boolean; completedOrders: number; completedBooking
 /** หน้า "ฉัน": name, photo (cropped), phone with SMS OTP, email with email OTP, language, delete profile. */
 export function MePage() {
   const { me, setMe, signOut } = useAuth();
-  const { L } = useLang();
+  const { L, lang, setLang } = useLang();
   const { busy, run } = useAction();
   const [crop, setCrop] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
@@ -70,6 +70,17 @@ export function MePage() {
           <b>{L('เรื่องร้องเรียนของฉัน', 'My reports')}</b>
           {reports.data?.slice(0, 3).map(r => <small key={r.id} style={{ display: 'block', padding: '5px 0' }}>{r.reason} · {r.status === 'open' ? L('รับเรื่องแล้ว', 'Open') : r.status === 'reviewing' ? L('กำลังตรวจสอบ', 'Reviewing') : r.status === 'resolved' ? L('จัดการแล้ว', 'Resolved') : L('ปิดเรื่อง', 'Dismissed')}</small>)}
           {reports.data?.length === 0 && <small>{L('ยังไม่มีเรื่องร้องเรียน', 'No reports')}</small>}
+        </div>
+        <div className="li" style={{ cursor: 'default' }}>
+          <Ic n="globe" />
+          <div className="b">
+            {L('ภาษา', 'Language')}
+            <small>{L('เลือกภาษาที่ใช้ในแอป', 'Choose the app language')}</small>
+          </div>
+          <div className="lang" role="group" aria-label={L('ภาษา', 'Language')}>
+            <button className={lang === 'th' ? 'on' : ''} aria-pressed={lang === 'th'} onClick={() => setLang('th')}>TH</button>
+            <button className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+          </div>
         </div>
         <button
           className="li"
