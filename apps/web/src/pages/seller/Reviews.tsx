@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loading, TopBar } from '../../components/ui';
-import { api, apiUrl } from '../../lib/api';
+import { apiUrl } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useAction, useApi } from '../../lib/hooks';
 
 type MyReview = { id: string; rating: number; tags: string[]; text: string | null; photoUrls: string[]; reply: string | null; reviewer: string; reviewerRoom: string; orderNumber: number };

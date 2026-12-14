@@ -22,7 +22,7 @@ function buyerHead(o: OrderDto): [string, string] {
     return o.round
       ? ['จองรอบส่งแล้ว', `ส่ง${dayLabel(o.round.deliverAt)} ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]
       : ['ร้านกำลังเตรียมของ', o.readyBy ? `วางของประมาณ ${formatThaiTime(o.readyBy)}` : 'ร้านรับออเดอร์แล้ว'];
-  return ['รอร้านยืนยันออเดอร์', 'ยังไม่ต้องจ่ายเงิน รอร้านตรวจสอบและกดรับออเดอร์'];
+  return ['รอร้านยืนยันออเดอร์', 'ยังไม่ต้องจ่ายเงิน ถ้าร้านไม่รับใน 15 นาที ระบบยกเลิกให้'];
 }
 
 function sellerHead(o: OrderDto) {
