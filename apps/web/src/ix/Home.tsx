@@ -103,7 +103,6 @@ export function HomePage() {
 
   return (
     <Ix>
-      <div className="home-page">
       <header className="top">
         <div className="r">
           <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
@@ -203,7 +202,6 @@ export function HomePage() {
         </div>
       </section>
       <Footer items={MAIN_NAV} />
-      </div>
     </Ix>
   );
 }
