@@ -21,6 +21,7 @@ import { LoginPage } from './pages/Login';
 import { OrderPage } from './pages/Order';
 import { OrdersPage } from './pages/Orders';
 import { ShopPage } from './pages/Shop';
+import { ShopReviewsPage as CustomerShopReviewsPage } from './pages/ShopReviews';
 import { MenuEditPage, MenuManagePage } from './pages/seller/Menu';
 import { MyShopPage } from './pages/seller/MyShop';
 import { RoundNewPage, RoundPage } from './pages/seller/Rounds';
@@ -73,6 +74,7 @@ function Shell() {
           <Route path="/food" element={<FoodHomePage />} />
           <Route path="/food/orders" element={<OrdersPage />} />
           <Route path="/shop/:id" element={<ShopPage />} />
+          <Route path="/shop/:id/reviews" element={<CustomerShopReviewsPage />} />
           <Route path="/cart" element={<CartsPage />} />
           <Route path="/cart/:shopId" element={<CartPage />} />
           <Route path="/search" element={<SearchPage />} />

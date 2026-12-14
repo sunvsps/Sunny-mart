@@ -85,4 +85,25 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
       })),
     };
   });
+
+  app.get('/shops/:id/reviews', async (req) => {
+    const { id } = req.params as { id: string };
+    const shop = await db.shop.findFirst({
+      where: { id, condoId: req.user!.condoId },
+      select: { id: true },
+    });
+    if (!shop) throw notFound('ไม่พบร้านนี้');
+    const reviews = await db.review.findMany({
+      where: { shopId: shop.id },
+      orderBy: { createdAt: 'desc' },
+      include: { reviewer: { select: { nickname: true } } },
+    });
+    return reviews.map((r) => ({
+      rating: r.rating,
+      text: r.text,
+      reply: r.reply,
+      createdAt: r.createdAt.toISOString(),
+      reviewer: r.reviewer.nickname,
+    }));
+  });
 };
