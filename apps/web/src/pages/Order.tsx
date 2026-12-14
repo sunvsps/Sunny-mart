@@ -90,11 +90,11 @@ export function OrderPage() {
           )}
         </div>
 
-        <Link className="oc" to={o.shop ? `/shop/${o.shop.id}` : `/listing/${o.listing?.id}`} style={{ marginTop: 10 }}>
+        <Link className="oc" to={o.shop ? `/shop/${o.shop.id}` : `/market/item/${o.listing?.id}`} style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}>
             <b>{o.shop?.name ?? o.listing?.title}</b>
             <div className="meta">
-              {o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')} · {o.zone === 'door' ? 'ส่งถึงหน้าห้อง' : `รับที่จุดวางของ ตึก ${o.zone}`}
+              {o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')} · {o.zone === 'door' ? 'นัดรับที่ล็อบบี้' : `รับที่จุดวางของ ตึก ${o.zone}`}
               {o.round ? ` · ${o.round.name} ส่ง ${formatThaiTime(o.round.deliverAt)}` : ''}
             </div>
           </div>
@@ -132,7 +132,7 @@ export function OrderPage() {
           {seller && (
             <>
               <div className="kv">
-                <span>ค่า GP SunnyMart</span>
+                <span>ค่า GP ตลาดลูกบ้าน</span>
                 <span>−{formatBaht(o.gpSatang)}</span>
               </div>
               <div className="kv t">
@@ -174,7 +174,10 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
     <>
       {o.status === 'pending' && (
         <>
-          <p className="meta">ส่งออเดอร์แล้ว รอ {o.seller.nickname} ยืนยัน ยังไม่ต้องจ่ายเงิน</p>
+          <div className="box ycan">
+            <b>ยกเลิกได้จนกว่าร้านจะกดรับออเดอร์</b>
+            <div className="meta">ส่งออเดอร์แล้ว รอ {o.seller.nickname} กดรับ ยังไม่ต้องจ่ายเงิน</div>
+          </div>
           <button className="btn g" disabled={busy} onClick={cancel}>
             ยกเลิกออเดอร์
           </button>

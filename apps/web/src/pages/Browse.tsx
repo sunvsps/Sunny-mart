@@ -1,6 +1,7 @@
 import { type ListingDto, type ShopCardDto } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { PostRow, ProviderRow, type PostCardDto, type ProviderCardDto } from '../ix/cards';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ListingCard, ModeList, ShopCard, ShopResults, isSnack } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
 import { Loading, TopBar } from '../components/ui';
@@ -90,7 +91,10 @@ const RECENT_KEY = 'sm.recent';
 /** Full-screen search (prototype `vSearch`). */
 export function SearchPage() {
   const nav = useNavigate();
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  const providers = useApi<ProviderCardDto[]>('/services');
+  const posts = useApi<PostCardDto[]>('/posts');
   const dq = useDebounced(q);
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>(() => JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]);
@@ -124,6 +128,10 @@ export function SearchPage() {
       </div>
       {dq ? (
         <div className="sec">
+          <div className="ix">
+            {providers.data?.filter(p => [p.name, p.description, ...p.packages.map(x => x.name)].join(' ').toLowerCase().includes(dq.toLowerCase())).map(p => <ProviderRow key={p.id} p={p} />)}
+            {posts.data?.filter(p => (p.title + ' ' + p.body).toLowerCase().includes(dq.toLowerCase())).map(p => <PostRow key={p.id} p={p} />)}
+          </div>
           {shops.loading && !shops.data ? <Loading /> : <ShopResults q={dq} shops={ss} />}
           {!!listings.data?.length && (
             <>

@@ -1,3 +1,4 @@
+import { useLang } from '../lib/lang';
 import { ZONE_LABELS, formatBaht, formatThaiTime, type ListingDto, type ShopCardDto } from '@sunnymart/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -109,6 +110,7 @@ export function RoundCard({ shop }: { shop: ShopCardDto }) {
 /** "สั่งได้เลย" vs "พรีออเดอร์ รอบส่ง" switch with the matching list (prototype `modeList`). */
 export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
   const { me } = useAuth();
+  const { L } = useLang();
   const [m, setM] = useState<'now' | 'round'>('now');
   // Your own shop isn't listed to you as a buyer (prototype `modeList`).
   const shops = all.filter((s) => s.ownerId !== me?.id);
@@ -118,19 +120,19 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
     <>
       <div className="mseg" role="tablist">
         <button role="tab" aria-selected={m === 'now'} className={m === 'now' ? 'on' : ''} onClick={() => setM('now')}>
-          <b>⚡ สั่งได้เลย</b>
-          <span>ทำทันที ได้ของใน 20–45 นาที · {now.length} ร้าน</span>
+          <b>⚡ {L('สั่งได้เลย', 'Order now')}</b>
+          <span>{L('ทำทันที ได้ของใน 20–45 นาที', 'Ready in 20–45 min')} · {now.length} {L('ร้าน', 'shops')}</span>
         </button>
         <button role="tab" aria-selected={m === 'round'} className={m === 'round' ? 'on r' : 'r'} onClick={() => setM('round')}>
-          <b>🛵 พรีออเดอร์ รอบส่ง</b>
-          <span>สั่งล่วงหน้า ส่งตามเวลา · {rd.length} ร้าน</span>
+          <b>🛵 {L('พรีออเดอร์ รอบส่ง', 'Pre-order')}</b>
+          <span>{L('สั่งล่วงหน้า ส่งตามเวลา', 'Scheduled delivery')} · {rd.length} {L('ร้าน', 'shops')}</span>
         </button>
       </div>
       {m === 'now' ? (
         now.length ? (
           now.map((s) => <ShopCard key={s.id} shop={s} />)
         ) : (
-          <div className="empty">ตอนนี้ไม่มีร้านที่สั่งได้เลย</div>
+          <div className="empty">{L('ตอนนี้ไม่มีร้านที่สั่งได้เลย', 'No shops available now')}</div>
         )
       ) : rd.length ? (
         <>
@@ -142,7 +144,7 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
           ))}
         </>
       ) : (
-        <div className="empty">ยังไม่มีรอบส่งที่เปิดรับ</div>
+        <div className="empty">{L('ยังไม่มีรอบส่งที่เปิดรับ', 'No open rounds')}</div>
       )}
     </>
   );
@@ -151,7 +153,7 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
 /** Listing card for second-hand and pre-order items (prototype `card`). */
 export function ListingCard({ l }: { l: ListingDto }) {
   return (
-    <Link className="card" to={`/listing/${l.id}`}>
+    <Link className="card" to={`/market/item/${l.id}`}>
       <Img src={l.photoUrls[0] ?? null} alt={l.title} className="art" />
       <div className="b">
         {l.kind === 'preorder' && l.closeAt && <span className="tag">ปิดรับ {shortDate(l.closeAt)}</span>}

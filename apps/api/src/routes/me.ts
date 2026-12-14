@@ -1,8 +1,24 @@
-import { BUILDINGS, maskPhone, type Me } from '@sunnymart/shared';
+import {
+  BUILDINGS,
+  OTP_RESEND_SECONDS,
+  OTP_TTL_SECONDS,
+  deleteMeBody,
+  emailOtpRequestBody,
+  emailOtpVerifyBody,
+  maskPhone,
+  otpRequestBody,
+  otpVerifyBody,
+  type Me,
+  type OtpRequestResponse,
+} from '@sunnymart/shared';
+import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Condo, User } from '../db.js';
 import { audit } from '../lib/audit.js';
+import { hmac } from '../lib/crypto.js';
+import { conflict } from '../lib/errors.js';
+import { otpService } from '../lib/otp.js';
 
 export const toMe = (u: User & { condo: Condo }): Me => ({
   id: u.id,
@@ -14,20 +30,44 @@ export const toMe = (u: User & { condo: Condo }): Me => ({
   role: u.role,
   status: u.status,
   phoneMasked: maskPhone(u.phoneLast4),
+  email: u.emailVerifiedAt ? u.email : null,
+  avatarUrl: u.avatarUrl,
 });
 
 const updateMeBody = z.object({
   nickname: z.string().trim().min(1).max(30).optional(),
   room: z.string().trim().min(1).max(12).optional(),
   building: z.enum(BUILDINGS).optional(),
+  /** Already-cropped photo uploaded through /uploads. */
+  avatarUrl: z.string().max(300).nullable().optional(),
 });
 
+/**
+ * หน้า "ฉัน": profile, phone change (SMS OTP), email (email OTP) and deleting the profile.
+ * Codes for a phone change go to the NEW number; codes for email go to the new address.
+ */
 export const meRoutes: FastifyPluginAsync = async (app) => {
-  const { db } = app.deps;
+  const { db, env, sms, mail, cipher } = app.deps;
+  const otp = otpService(db, env.PHONE_HASH_KEY);
+  const phoneHash = (e164: string) => hmac(env.PHONE_HASH_KEY, e164);
+  const emailKey = (email: string) => hmac(env.PHONE_HASH_KEY, `email:${email}`);
+  const sent = (code: string, exposes: boolean): OtpRequestResponse => ({
+    expiresInSeconds: OTP_TTL_SECONDS,
+    resendInSeconds: OTP_RESEND_SECONDS,
+    ...(exposes ? { devCode: code } : {}),
+  });
+  const reload = (id: string) => db.user.findUniqueOrThrow({ where: { id }, include: { condo: true } });
 
-  app.get('/me', { preHandler: app.authenticate }, async (req) => {
-    const user = await db.user.findUniqueOrThrow({ where: { id: req.user!.id }, include: { condo: true } });
-    return toMe(user);
+  app.get('/me', { preHandler: app.authenticate }, async (req) => toMe(await reload(req.user!.id)));
+  app.get('/me/trust', { preHandler: app.authenticate }, async (req) => {
+    const userId = req.user!.id;
+    const [completedOrders, completedBookings, reviews, reports] = await Promise.all([
+      db.order.count({ where: { buyerId: userId, status: 'completed' } }),
+      db.booking.count({ where: { buyerId: userId, status: 'done' } }),
+      db.review.count({ where: { reviewerId: userId } }),
+      db.report.count({ where: { reporterId: userId, status: { in: ['open', 'reviewing'] } } }),
+    ]);
+    return { phoneVerified: true, completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
   });
 
   app.patch('/me', { preHandler: app.authenticate }, async (req) => {
@@ -40,10 +80,110 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       action: 'user.update_profile',
       targetType: 'user',
       targetId: user.id,
-      before: { nickname: before.nickname, room: before.room, building: before.building },
+      before: { nickname: before.nickname, room: before.room, building: before.building, avatarUrl: before.avatarUrl },
       after: body,
       ip: req.ip,
     });
     return toMe(user);
+  });
+
+  // ───── phone change: SMS OTP to the new number ─────
+
+  app.post('/me/phone/request', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
+    const { phone } = otpRequestBody.parse(req.body);
+    const ph = phoneHash(phone);
+    if (ph === req.user!.phoneHash) throw conflict('same_phone', 'นี่คือเบอร์ปัจจุบันของคุณอยู่แล้ว');
+    const taken = await db.user.findUnique({ where: { phoneHash: ph } });
+    if (taken && taken.status !== 'deleted') throw conflict('phone_taken', 'เบอร์นี้มีบัญชีในแอปแล้ว');
+    const code = await otp.issue(ph);
+    await sms.sendOtp(phone, code);
+    return sent(code, sms.exposesCode);
+  });
+
+  app.post('/me/phone/verify', { preHandler: app.authenticate, config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => {
+    const { phone, code } = otpVerifyBody.parse(req.body);
+    const ph = phoneHash(phone);
+    await otp.consume(ph, code);
+    const me = req.user!;
+    await db.$transaction(async (tx) => {
+      const taken = await tx.user.findUnique({ where: { phoneHash: ph } });
+      if (taken && taken.id !== me.id) {
+        if (taken.status !== 'deleted') throw conflict('phone_taken', 'เบอร์นี้มีบัญชีในแอปแล้ว');
+        // A deleted profile still holds the hash; free it so the number can move here.
+        await tx.user.update({ where: { id: taken.id }, data: { phoneHash: `deleted:${randomUUID()}` } });
+      }
+      await tx.user.update({ where: { id: me.id }, data: { phoneHash: ph, phoneEnc: cipher.encrypt(phone), phoneLast4: phone.slice(-4) } });
+      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.change_phone', targetType: 'user', targetId: me.id, before: { phoneLast4: me.phoneLast4 }, after: { phoneLast4: phone.slice(-4) }, ip: req.ip });
+    });
+    return toMe(await reload(me.id));
+  });
+
+  // ───── email: OTP to the new address ─────
+
+  app.post('/me/email/request', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
+    const { email } = emailOtpRequestBody.parse(req.body);
+    const taken = await db.user.findUnique({ where: { email } });
+    if (taken && taken.id !== req.user!.id && taken.emailVerifiedAt) throw conflict('email_taken', 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว');
+    const code = await otp.issue(emailKey(email));
+    await mail.sendOtp(email, code);
+    return sent(code, mail.exposesCode);
+  });
+
+  app.post('/me/email/verify', { preHandler: app.authenticate, config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => {
+    const { email, code } = emailOtpVerifyBody.parse(req.body);
+    await otp.consume(emailKey(email), code);
+    const me = req.user!;
+    await db.$transaction(async (tx) => {
+      const taken = await tx.user.findUnique({ where: { email } });
+      if (taken && taken.id !== me.id) {
+        if (taken.emailVerifiedAt && taken.status !== 'deleted') throw conflict('email_taken', 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว');
+        await tx.user.update({ where: { id: taken.id }, data: { email: null, emailVerifiedAt: null } });
+      }
+      await tx.user.update({ where: { id: me.id }, data: { email, emailVerifiedAt: new Date() } });
+      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.change_email', targetType: 'user', targetId: me.id, ip: req.ip });
+    });
+    return toMe(await reload(me.id));
+  });
+
+  // ───── delete profile ─────
+
+  /**
+   * Removes the name, photo, email and PromptPay, frees the phone number for a new signup,
+   * closes the user's shop and listings, and signs out every device. Orders stay for the
+   * other party's records but show the anonymous name. The encrypted phone is kept for the
+   * retention period in decision #15.
+   */
+  app.post('/me/delete', { preHandler: app.authenticate }, async (req, reply) => {
+    deleteMeBody.parse(req.body);
+    const me = req.user!;
+    const open = await db.order.count({
+      where: { status: { in: ['pending', 'accepted', 'dropped'] }, OR: [{ buyerId: me.id }, { shop: { ownerId: me.id } }, { listing: { sellerId: me.id } }] },
+    });
+    if (open) throw conflict('open_orders', `ยังมีออเดอร์ค้าง ${open} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
+    const bookings = await db.booking.count({
+      where: { status: { in: ['pending', 'confirmed'] }, OR: [{ buyerId: me.id }, { provider: { ownerId: me.id } }] },
+    });
+    if (bookings) throw conflict('open_bookings', `ยังมีการจองบริการค้าง ${bookings} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: me.id },
+        data: {
+          status: 'deleted',
+          deletedAt: new Date(),
+          nickname: 'ผู้ใช้ที่ลบแล้ว',
+          email: null,
+          emailVerifiedAt: null,
+          avatarUrl: null,
+          lineId: null,
+          promptpayId: null,
+          phoneHash: `deleted:${randomUUID()}`,
+        },
+      });
+      await tx.shop.updateMany({ where: { ownerId: me.id }, data: { status: 'paused' } });
+      await tx.listing.updateMany({ where: { sellerId: me.id, status: 'active' }, data: { status: 'closed' } });
+      await tx.session.updateMany({ where: { userId: me.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.delete_profile', targetType: 'user', targetId: me.id, ip: req.ip });
+    });
+    reply.status(204);
   });
 };

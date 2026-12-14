@@ -11,12 +11,13 @@ export const UNPAID_CANCEL_AFTER_MS = 2 * 3600_000;
 export const STRIKES_TO_SUSPEND = 2;
 
 /** Mark an order as finished: starts the 12h chat countdown and the 1-year slip retention clock. */
-export async function endOrder(tx: Tx, orderId: string, data: Prisma.OrderUpdateInput) {
+export async function endOrder(tx: Tx, orderId: string, data: Prisma.OrderUpdateManyMutationInput, expected?: OrderFull['status']) {
   const endedAt = new Date();
-  const order = await tx.order.update({ where: { id: orderId }, data: { ...data, endedAt } });
+  const order = await tx.order.updateMany({ where: { id: orderId, status: expected }, data: { ...data, endedAt } });
+  if (!order.count) return false;
   await tx.chatMessage.updateMany({ where: { orderId }, data: { expiresAt: new Date(endedAt.getTime() + CHAT_TTL_MS) } });
   await tx.payment.updateMany({ where: { orderId }, data: { retainUntil: new Date(endedAt.getTime() + RETAIN_MS) } });
-  return order;
+  return true;
 }
 
 /** An order is complete once it was dropped AND the seller confirmed the money. */

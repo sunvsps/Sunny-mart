@@ -1,11 +1,11 @@
 import { formatBaht, formatThaiTime, type CheckoutBody, type OrderDto, type ShopDetailDto, type Zone } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Img, TopBar } from '../components/ui';
+import { Img, SendCountdown, TopBar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi } from '../lib/hooks';
 
 /** All baskets, one card per shop (prototype `vCarts`). */
 export function CartsPage() {
@@ -88,6 +88,7 @@ export function CartPage() {
   const { busy, run } = useAction();
   const shop = useApi<ShopDetailDto>(`/shops/${shopId}`).data;
   const c = cart.cart[shopId];
+  const [cd, setCd] = useState(false);
   const [zone, setZone] = useState<Zone>(me?.building ?? 'A');
   useEffect(() => {
     if (shop && !shop.zones.includes(zone)) setZone(shop.zones.includes(me?.building ?? 'A') ? (me?.building ?? 'A') : shop.zones[0]!);
@@ -107,6 +108,7 @@ export function CartPage() {
 
   const place = () =>
     run(async () => {
+      setCd(false);
       const body: CheckoutBody = {
         zone,
         shops: [{ shopId, roundId: c.roundId, note: c.note || null, lines: c.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, optionIds: l.optionIds, note: l.note || null })) }],
@@ -166,7 +168,7 @@ export function CartPage() {
         <label>{round ? 'ส่งที่โซนไหน' : 'รับของยังไง'}</label>
         {zoneRadio('A', 'รับที่จุดวางของ ตึก A')}
         {zoneRadio('B', 'รับที่จุดวางของ ตึก B')}
-        {zoneRadio('door', `ส่งถึงหน้าห้อง (ห้อง ${me?.room ?? ''})`)}
+        {zoneRadio('door', 'นัดรับที่ล็อบบี้')}
 
         <label htmlFor="cnote">โน้ตถึงร้าน</label>
         <input id="cnote" placeholder="เช่น ขอช้อนส้อมด้วย" maxLength={200} value={c.note} onChange={(e) => cart.setNote(shopId, e.target.value)} />
@@ -195,10 +197,19 @@ export function CartPage() {
       </div>
       <div style={{ height: 70 }} />
       <div className="foot">
-        <button className="btn y" disabled={busy || (shop ? !shop.orderable : false)} onClick={place}>
+        <button className="btn y" disabled={busy || cd || (shop ? !shop.orderable : false)} onClick={() => setCd(true)}>
           {busy ? 'กำลังสั่ง…' : shop && !shop.orderable ? 'ร้านยังไม่เปิดรับออเดอร์' : `${round ? `จองรอบส่ง ${formatThaiTime(round.deliverAt)}` : 'สั่งอาหาร'} · ${formatBaht(total)}`}
         </button>
       </div>
+      <SendCountdown
+        key={String(cd)}
+        open={cd}
+        onCancel={() => {
+          setCd(false);
+          toast('ยกเลิกแล้ว ของยังอยู่ในตะกร้า');
+        }}
+        onSend={() => void place()}
+      />
     </>
   );
 }

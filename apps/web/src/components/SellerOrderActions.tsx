@@ -5,13 +5,11 @@ import { useAction, useNow } from '../lib/hooks';
 import { dropText } from './OrderBits';
 import { AuthImage, PhotoPicker, Sheet } from './ui';
 
-const PREP = [10, 20, 30, 45];
 const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
 export function SellerOrderActions({ order, onChange }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean }) {
   const { busy, run } = useAction();
-  const [prep, setPrep] = useState(20);
   const [rejecting, setRejecting] = useState(false);
   const [slot, setSlot] = useState(order.slot ?? '');
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -19,25 +17,15 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
   const act = (path: string, body?: object, ok?: string) => run(async () => onChange(await api<OrderDto>(`/orders/${order.id}/${path}`, { body: body ?? {} })), ok).catch(() => undefined);
 
   if (order.status === 'pending') {
-    const left = Math.max(0, 5 * 60_000 - (now - new Date(order.placedAt).getTime()));
+    // ตลาดลูกบ้าน: no accept countdown and no prep-time step; accepting moves the order to กำลังทำ.
     return (
       <>
-        <div className="box">
-          <div className="kv" style={{ padding: 0 }}>
-            <b>เวลาเตรียมของ</b>
-            <span className={`due ${left ? '' : 'late'}`}>{left ? `กดรับภายใน ${Math.floor(left / 60_000)}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, '0')}` : 'ลูกค้ารออยู่'}</span>
-          </div>
-          <div className="chips2">
-            {PREP.map((m) => (
-              <button key={m} className={`chip ${prep === m ? 'on' : ''}`} onClick={() => setPrep(m)}>
-                {m} นาที
-              </button>
-            ))}
-          </div>
-        </div>
-        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: prep }, 'รับออเดอร์แล้ว')}>
-          รับออเดอร์ · เตรียม {prep} นาที
+        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: 20 }, 'รับแล้ว ย้ายไปช่อง “กำลังทำ”')}>
+          รับออเดอร์
         </button>
+        <p className="meta" style={{ textAlign: 'center' }}>
+          กดรับแล้วออเดอร์ย้ายไปช่อง “กำลังทำ” ทันที
+        </p>
         <div style={{ height: 8 }} />
         <button className="btn g" disabled={busy} onClick={() => setRejecting(true)}>
           ปฏิเสธ (ของหมด / ไม่สะดวก)
@@ -75,7 +63,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           className="btn y"
           disabled={busy || !ready}
           onClick={() =>
-            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'หน้าห้อง' })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
+            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้' })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
           }
         >
           {!ready ? 'ถ่ายรูปและใส่เลขช่องก่อน' : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}

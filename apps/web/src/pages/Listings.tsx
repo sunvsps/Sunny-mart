@@ -97,17 +97,17 @@ export function SellNewPage() {
         qty: Number(qty) || 1,
         photoUrls: urls,
         pickup,
-        closeAt: closeAt ? new Date(closeAt).toISOString() : null,
-        deliverAt: deliverAt ? new Date(deliverAt).toISOString() : null,
+        closeAt: kind === 'preorder' && closeAt ? new Date(closeAt).toISOString() : null,
+        deliverAt: kind === 'preorder' && deliverAt ? new Date(deliverAt).toISOString() : null,
         confirmNotBanned: !!bannedMsg,
       };
       try {
         const l = await api<ListingDto>('/my/listings', { body });
-        nav(`/listing/${l.id}`, { replace: true });
+        nav(`/market/item/${l.id}`, { replace: true });
       } catch (e) {
         if (e instanceof ApiFailure && e.code === 'banned_warning') return setBannedMsg(e.message);
         if (e instanceof ApiFailure && e.code === 'no_promptpay') {
-          nav('/me');
+          nav('/market/mine');
         }
         throw e;
       }

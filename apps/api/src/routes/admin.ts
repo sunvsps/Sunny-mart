@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { audit } from '../lib/audit.js';
 import { forbidden, notFound } from '../lib/errors.js';
 import { MIME_BY_EXT } from '../lib/storage.js';
+import { metrics } from '../lib/metrics.js';
+import { notify } from '../lib/notifications.js';
 
 const reasonSchema = z.object({ reason: z.string().trim().min(3, 'กรุณาบอกเหตุผล (จะถูกบันทึกไว้)').max(200) });
 
@@ -30,8 +32,11 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       db.user.count({ where: { condoId, createdAt: { gte: since } } }),
     ]);
     const otpFailRate = otpToday ? Math.round(((otpToday - otpUsed) / otpToday) * 100) : 0;
-    return { ordersToday, openShops, slipsWaiting, openReports, otpToday, otpFailRate, otpAlert: otpToday >= 5 && otpFailRate > 20, newUsers };
+    const started = Date.now();
+    await db.$queryRaw`SELECT 1`;
+    return { ordersToday, openShops, slipsWaiting, openReports, otpToday, otpFailRate, otpAlert: otpToday >= 5 && otpFailRate > 20, newUsers, dbMs: Date.now() - started, uptimeSeconds: Math.round(process.uptime()), requests: metrics.requests, errors: metrics.errors };
   });
+  app.get('/admin/metrics', async () => metrics);
 
   app.get('/admin/reports', async (req) => {
     const { status } = z.object({ status: z.enum(['open', 'reviewing', 'resolved', 'dismissed']).optional() }).parse(req.query);
@@ -58,6 +63,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       data: { status: body.status, result: body.result ?? null, resolvedAt: body.status === 'reviewing' ? null : new Date() },
     });
     await audit(db, { condoId: condo(req), actorId: req.user!.id, action: 'admin.report_update', targetType: 'report', targetId: id, before: { status: before.status }, after: { status: r.status, result: r.result }, ip: req.ip });
+    await notify(db, { userId: r.reporterId, kind: 'report_update', title: 'อัปเดตเรื่องร้องเรียน', body: 'สถานะเรื่องของคุณถูกอัปเดตแล้ว', href: '/me' });
     return r;
   });
 

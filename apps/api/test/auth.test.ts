@@ -1,3 +1,4 @@
+import { defaultCondoId } from '../src/env.js';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { hmac } from '../src/lib/crypto.js';
 import { otpLogin, setupApp } from './helpers.js';
@@ -22,6 +23,10 @@ async function register(phone = '081-234-5678') {
     payload: { signupToken: verify.json().signupToken, nickname: 'ซันนี่', room: 'A-1205', building: 'A', pdpaConsent: true },
   });
 }
+
+it('maps the legacy condo setting to the migrated seed UUID', () => {
+  expect(defaultCondoId.parse('life-sathorn-sierra')).toBe('00000000-0000-4000-8000-000000000001');
+});
 
 describe('phone OTP signup and login', () => {
   it('rejects a non-Thai-mobile number in Thai', async () => {
@@ -95,10 +100,15 @@ describe('phone OTP signup and login', () => {
   });
 
   it('rotates refresh tokens and rejects reuse', async () => {
-    const { refreshToken } = (await register()).json();
-    const r1 = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken } });
+    const registered = await register();
+    const cookie = registered.headers['set-cookie'];
+    expect(cookie).toContain('HttpOnly');
+    expect(registered.json()).not.toHaveProperty('refreshToken');
+    expect(registered.json().me.id).toMatch(/^[a-f0-9-]{36}$/);
+    const r1 = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: Array.isArray(cookie) ? cookie[0] : cookie } });
     expect(r1.statusCode).toBe(200);
-    const reuse = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken } });
+    expect(r1.json()).not.toHaveProperty('refreshToken');
+    const reuse = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: Array.isArray(cookie) ? cookie[0] : cookie } });
     expect(reuse.statusCode).toBe(401);
   });
 

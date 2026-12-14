@@ -1,7 +1,7 @@
 import type { ApiError, TokenPair } from '@sunnymart/shared';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
-const STORE_KEY = 'sm.tokens';
+let currentTokens: TokenPair | null = null;
 
 export class ApiFailure extends Error {
   constructor(
@@ -15,25 +15,20 @@ export class ApiFailure extends Error {
 
 export const tokenStore = {
   get(): TokenPair | null {
-    const raw = localStorage.getItem(STORE_KEY);
-    return raw ? (JSON.parse(raw) as TokenPair) : null;
+    return currentTokens;
   },
   set(pair: TokenPair | null) {
-    if (pair) localStorage.setItem(STORE_KEY, JSON.stringify(pair));
-    else localStorage.removeItem(STORE_KEY);
+    currentTokens = pair;
   },
 };
 
 let refreshing: Promise<boolean> | null = null;
 
-async function refresh(): Promise<boolean> {
-  const current = tokenStore.get();
-  if (!current) return false;
+export async function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     const res = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ refreshToken: current.refreshToken }),
+      credentials: 'include',
     });
     if (!res.ok) {
       tokenStore.set(null);
@@ -58,13 +53,14 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     res = await fetch(`${BASE}${path}`, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers,
+      credentials: 'include',
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {
     throw new ApiFailure(0, 'offline', 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
   }
 
-  if (res.status === 401 && retry && tokens && (await refresh())) return api<T>(path, init, false);
+  if (res.status === 401 && retry && (await refreshSession())) return api<T>(path, init, false);
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -85,11 +81,11 @@ export async function upload<T>(path: string, file: Blob, fields: Record<string,
   const tokens = tokenStore.get();
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { method: 'POST', body: form, headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {} });
+    res = await fetch(apiUrl(path), { method: 'POST', body: form, headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {}, credentials: 'include' });
   } catch {
     throw new ApiFailure(0, 'offline', 'อัปโหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
   }
-  if (res.status === 401 && retry && tokens && (await refresh())) return upload<T>(path, file, fields, false);
+  if (res.status === 401 && retry && (await refreshSession())) return upload<T>(path, file, fields, false);
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = (data as ApiError | null)?.error;
@@ -101,8 +97,8 @@ export async function upload<T>(path: string, file: Blob, fields: Record<string,
 /** Authenticated binary GET (private photos, slips, CSV). */
 export async function fetchBlob(path: string, retry = true): Promise<Blob> {
   const tokens = tokenStore.get();
-  const res = await fetch(apiUrl(path), { headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {} });
-  if (res.status === 401 && retry && tokens && (await refresh())) return fetchBlob(path, false);
+  const res = await fetch(apiUrl(path), { headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {}, credentials: 'include' });
+  if (res.status === 401 && retry && (await refreshSession())) return fetchBlob(path, false);
   if (!res.ok) throw new ApiFailure(res.status, 'download_failed', 'โหลดไฟล์ไม่สำเร็จ');
   return res.blob();
 }

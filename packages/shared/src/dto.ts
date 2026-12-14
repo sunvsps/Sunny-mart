@@ -5,9 +5,10 @@ import { normalizePromptPayId } from './promptpay.js';
 // ───────── inputs (validated on both sides) ─────────
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'เวลาไม่ถูกต้อง');
+/** `door` is kept as the stored code; since the ตลาดลูกบ้าน redesign it means "meet at the lobby". */
 export const ZONES = ['A', 'B', 'door'] as const;
 export type Zone = (typeof ZONES)[number];
-export const ZONE_LABELS: Record<Zone, string> = { A: 'ตึก A', B: 'ตึก B', door: 'หน้าห้อง' };
+export const ZONE_LABELS: Record<Zone, string> = { A: 'ตึก A', B: 'ตึก B', door: 'นัดรับที่ล็อบบี้' };
 
 export const promptpaySchema = z
   .string()
@@ -21,11 +22,14 @@ export const promptpaySchema = z
     return n;
   });
 
-export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม', 'ของใช้', 'อื่น ๆ'] as const;
+/** Food shop kinds; a shop can pick more than one, stored joined with CATEGORY_SEP. */
+export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม'] as const;
+export const CATEGORY_SEP = ' · ';
+export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filter(Boolean);
 
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
-  category: z.string().trim().min(1).max(30),
+  category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
   promptpayId: promptpaySchema,
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
@@ -62,14 +66,14 @@ export const roundBody = z.object({
   cutAt: z.coerce.date(),
   deliverAt: z.coerce.date(),
   zones: z.array(z.enum(ZONES)).min(1),
-  items: z.array(z.object({ itemId: z.string(), limit: z.number().int().positive().nullable() })).min(1, 'เลือกเมนูของรอบอย่างน้อย 1 เมนู'),
+  items: z.array(z.object({ itemId: z.uuid(), limit: z.number().int().positive().nullable() })).min(1, 'เลือกเมนูของรอบอย่างน้อย 1 เมนู'),
 });
 export type RoundBody = z.input<typeof roundBody>;
 
 export const cartLine = z.object({
-  itemId: z.string(),
+  itemId: z.uuid(),
   qty: z.number().int().min(1).max(50),
-  optionIds: z.array(z.string()).default([]),
+  optionIds: z.array(z.uuid()).default([]),
   note: z.string().trim().max(120).nullish(),
 });
 export type CartLine = z.input<typeof cartLine>;
@@ -77,7 +81,7 @@ export type CartLine = z.input<typeof cartLine>;
 export const checkoutBody = z.object({
   zone: z.enum(ZONES),
   shops: z
-    .array(z.object({ shopId: z.string(), roundId: z.string().nullish(), note: z.string().trim().max(200).nullish(), lines: z.array(cartLine).min(1) }))
+    .array(z.object({ shopId: z.uuid(), roundId: z.uuid().nullish(), note: z.string().trim().max(200).nullish(), lines: z.array(cartLine).min(1) }))
     .min(1)
     .max(10),
 });
@@ -235,3 +239,93 @@ export type SalesSummaryDto = {
 };
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };
+
+// ───────── services (Gowabi-style) and community board (Pantip-style) ─────────
+
+export const SERVICE_CATEGORIES = ['ac', 'maid', 'swim', 'ot', 'trainer'] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+export const servicePackageInput = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อแพ็กเกจ').max(60),
+  minutes: z.number().int().min(15).max(600),
+  priceSatang: z.number().int().min(0).max(10_000_000),
+});
+
+export const serviceShopBody = z.object({
+  name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้านบริการ').max(40),
+  category: z.enum(SERVICE_CATEGORIES),
+  photoUrl: z.string().min(1, 'ใส่รูปก่อน').max(300),
+  description: z.string().trim().max(300).nullish(),
+  packages: z.array(servicePackageInput).min(1, 'เพิ่มแพ็กเกจอย่างน้อย 1 แพ็กเกจ').max(12),
+});
+export type ServiceShopBody = z.input<typeof serviceShopBody>;
+
+export type ServicePackageDto = { id: string; name: string; minutes: number; priceSatang: number };
+export type ProviderCardDto = {
+  id: string;
+  name: string;
+  category: ServiceCategory;
+  photoUrl: string | null;
+  description: string | null;
+  owner: { id: string; nickname: string; room: string };
+  rating: { avg: number; count: number } | null;
+  packages: ServicePackageDto[];
+};
+
+export const bookingBody = z.object({
+  packageId: z.uuid(),
+  /** Start of the slot, ISO time. */
+  startAt: z.coerce.date(),
+  note: z.string().trim().max(200).nullish(),
+});
+export type BookingBody = z.input<typeof bookingBody>;
+
+export type BookingStatus = 'pending' | 'confirmed' | 'done' | 'cancelled' | 'declined';
+export type BookingDto = {
+  id: string;
+  number: number;
+  status: BookingStatus;
+  startAt: string;
+  minutes: number;
+  priceSatang: number;
+  packageName: string;
+  note: string | null;
+  provider: { id: string; name: string; ownerId: string };
+  buyer: { id: string; nickname: string; room: string };
+  createdAt: string;
+};
+
+export const POST_TAGS = ['q', 'news', 'lost', 'rev', 'act'] as const;
+export type PostTag = (typeof POST_TAGS)[number];
+
+export const postBody = z.object({
+  tag: z.enum(POST_TAGS),
+  title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
+  body: z.string().trim().max(5000).default(''),
+});
+export const commentBody = z.object({ body: z.string().trim().min(1).max(2000) });
+
+export type PostCardDto = {
+  id: string;
+  tag: PostTag;
+  title: string;
+  body: string;
+  author: { id: string; nickname: string; room: string };
+  createdAt: string;
+  likes: number;
+  liked: boolean;
+  comments: number;
+};
+export type CommentDto = { id: string; n: number; body: string; author: { nickname: string; room: string }; createdAt: string };
+export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
+
+// ───────── marketplace chat ─────────
+
+export type ThreadDto = {
+  id: string;
+  kind: 'market' | 'service';
+  about: string;
+  other: { id: string; nickname: string; room: string };
+  last: { body: string; at: string } | null;
+};
+export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };

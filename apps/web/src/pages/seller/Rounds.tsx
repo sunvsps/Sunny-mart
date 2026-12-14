@@ -75,13 +75,17 @@ export function RoundNewPage() {
           const on = m.id in picked;
           return (
             <div key={m.id} className={`round-item ${on ? 'on' : ''}`}>
-              <label className="tx row">
+              <label className="tx row" style={{ alignItems: 'center' }}>
                 <input type="checkbox" checked={on} onChange={() => setPicked((p) => { const n = { ...p }; on ? delete n[m.id] : (n[m.id] = ''); return n; })} />
-                <Img src={m.photoUrl} alt="" className="d" />
+                <span className="rth">
+                  <Img src={m.photoUrl} alt="" />
+                </span>
                 <span>
                   {m.name}
                   <br />
-                  <span className="note"><Money satang={m.priceSatang} /></span>
+                  <b>
+                    <Money satang={m.priceSatang} />
+                  </b>
                 </span>
               </label>
               {on && <input className="limit" inputMode="numeric" placeholder="ไม่จำกัด" aria-label={`จำนวน ${m.name}`} value={picked[m.id]} onChange={(e) => setPicked((p) => ({ ...p, [m.id]: e.target.value.replace(/\D/g, '') }))} />}
@@ -121,7 +125,7 @@ export function RoundPage() {
     .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer} ห้อง ${o.room}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
     .join('\n\n')}`;
   const link = `${location.origin}${location.pathname}#/shop/${shop.data.id}`;
-  const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งผ่าน SunnyMart 👉 ${link}`;
+  const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งในแอป ตลาดลูกบ้าน 👉 ${link}`;
 
   return (
     <>

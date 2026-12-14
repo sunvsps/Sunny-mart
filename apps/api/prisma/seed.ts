@@ -1,8 +1,8 @@
-import 'dotenv/config';
+import { defaultCondoId } from '../src/env.js';
 import { createPrisma } from '../src/db.js';
 
 const db = createPrisma(process.env.DATABASE_URL!);
-const id = process.env.DEFAULT_CONDO_ID ?? 'life-sathorn-sierra';
+const id = defaultCondoId.parse(process.env.DEFAULT_CONDO_ID);
 
 await db.condo.upsert({
   where: { id },

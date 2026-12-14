@@ -4,6 +4,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
+import { notify } from '../lib/notifications.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { orderInclude, sellerIdOf, toOrderDto, viewerRole, type OrderFull } from '../lib/order-dto.js';
 import {
@@ -81,7 +82,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         let limits = new Map<string, number | null>();
         if (group.roundId) {
           // Lock the round row so two buyers can't both take the last portion.
-          await tx.$queryRaw`SELECT id FROM rounds WHERE id = ${group.roundId} FOR UPDATE`;
+          await tx.$queryRaw`SELECT id FROM rounds WHERE id = ${group.roundId}::uuid FOR UPDATE`;
           const r = await tx.round.findFirst({ where: { id: group.roundId, shopId: shop.id }, include: { items: true } });
           if (!r || r.status !== 'open' || r.cutAt <= now) throw badRequest('round_closed', `${shop.name} ปิดรับรอบนี้แล้ว`);
           round = r;
@@ -179,7 +180,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       .object({
         scope: z.enum(['buyer', 'seller']).default('buyer'),
         tab: z.enum(['active', 'past', 'new', 'cooking', 'awaiting_pay', 'done']).optional(),
-        roundId: z.string().optional(),
+        roundId: z.uuid().optional(),
+        /** food = shop orders, market = listing orders */
+        kind: z.enum(['food', 'market']).optional(),
         page: z.coerce.number().int().min(1).default(1),
         pageSize: z.coerce.number().int().min(1).max(100).default(30),
       })
@@ -197,6 +200,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       if (q.tab === 'active') where.status = { in: ['pending', 'accepted', 'dropped'] };
       if (q.tab === 'past') where.status = { in: ['completed', 'cancelled', 'rejected'] };
     }
+    if (q.kind) where = { AND: [where, q.kind === 'food' ? { shopId: { not: null } } : { listingId: { not: null } }] };
     const [rows, total] = await Promise.all([
       db.order.findMany({
         where,
@@ -213,7 +217,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   /** Badge counts for the seller home tabs. */
   app.get('/orders/seller-counts', async (req) => {
     const me = req.user!.id;
-    const base = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
+    const base = { shop: { ownerId: me } };
     const [n, c, p] = await Promise.all([
       db.order.count({ where: { ...base, ...sellerTabs.new } }),
       db.order.count({ where: { ...base, ...sellerTabs.cooking } }),
@@ -232,15 +236,17 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const { prepMinutes } = z.object({ prepMinutes: z.number().int().min(5).max(120) }).parse(req.body);
     if (o.status !== 'pending') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้รอรับแล้ว');
     await db.$transaction(async (tx) => {
+      const accepted = await tx.order.updateMany({ where: { id: o.id, status: 'pending' }, data: { status: 'accepted', acceptedAt: new Date(), prepMinutes } });
+      if (!accepted.count) throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้รอรับแล้ว');
       if (o.listingId) {
         const qty = o.items.reduce((s, i) => s + i.qty, 0);
         const res = await tx.listing.updateMany({ where: { id: o.listingId, qty: { gte: qty } }, data: { qty: { decrement: qty } } });
         if (!res.count) throw conflict('out_of_stock', 'ของเหลือไม่พอ');
         await tx.listing.updateMany({ where: { id: o.listingId, qty: 0, kind: 'used' }, data: { status: 'sold' } });
       }
-      await tx.order.update({ where: { id: o.id }, data: { status: 'accepted', acceptedAt: new Date(), prepMinutes } });
     });
     await logStatus(req, o, 'order.accept', { status: 'accepted', prepMinutes });
+    await notify(db, { userId: o.buyerId, kind: 'order_accepted', title: 'ร้านรับออเดอร์แล้ว', body: 'ร้านเริ่มเตรียมของให้คุณแล้ว', href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -250,6 +256,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (o.status !== 'pending' && o.status !== 'accepted') throw conflict('bad_state', 'ยกเลิกออเดอร์นี้ไม่ได้แล้ว');
     await endOrder(db, o.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() });
     await logStatus(req, o, 'order.reject', { status: 'rejected', reason });
+    await notify(db, { userId: o.buyerId, kind: 'order_rejected', title: 'ร้านปฏิเสธออเดอร์', body: reason, href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -326,8 +333,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       const r = await db.round.findUniqueOrThrow({ where: { id: o.roundId } });
       if (r.cutAt <= new Date()) throw conflict('bad_state', 'ปิดรับรอบนี้แล้ว ยกเลิกเองไม่ได้');
     }
-    await endOrder(db, o.id, { status: 'cancelled', cancelReason: 'ลูกค้ายกเลิก', cancelledAt: new Date() });
+    const cancelled = await db.$transaction(tx => endOrder(tx, o.id, { status: 'cancelled', cancelReason: 'ลูกค้ายกเลิก', cancelledAt: new Date() }, o.status));
+    if (!cancelled) throw conflict('bad_state', 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
     await logStatus(req, o, 'order.cancel_by_buyer', { status: 'cancelled' });
+    const sellerId = o.shop?.ownerId ?? o.listing?.sellerId;
+    if (sellerId) await notify(db, { userId: sellerId, kind: 'order_cancelled', title: 'ลูกค้ายกเลิกออเดอร์', body: 'ออเดอร์ถูกยกเลิกแล้ว', href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -421,31 +431,38 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/my/reviews', async (req) => {
     const rows = await db.review.findMany({
       where: { OR: [{ shop: { ownerId: req.user!.id } }, { order: { listing: { sellerId: req.user!.id } } }] },
-      include: { reviewer: { select: { nickname: true } }, order: { select: { number: true } } },
+      include: { reviewer: { select: { nickname: true, room: true } }, order: { select: { number: true } } },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
+    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, reviewerRoom: r.reviewer.room, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
   });
 
   app.post('/reports', async (req, reply) => {
     const body = z
       .object({
-        orderId: z.string().optional(),
-        listingId: z.string().optional(),
-        shopItemId: z.string().optional(),
+        orderId: z.uuid().optional(),
+        listingId: z.uuid().optional(),
+        postId: z.uuid().optional(),
+        bookingId: z.uuid().optional(),
+        shopItemId: z.uuid().optional(),
         reason: z.enum(Object.keys(REPORT_REASONS) as [keyof typeof REPORT_REASONS]),
         detail: z.string().trim().max(1000).nullish(),
       })
-      .refine((b) => b.orderId || b.listingId, 'ต้องระบุออเดอร์หรือประกาศ')
+      .refine((b) => b.orderId || b.listingId || b.postId || b.bookingId, 'ต้องระบุรายการที่ต้องการแจ้ง')
       .parse(req.body);
     if (body.orderId) await loadOrder(req, body.orderId);
     if (body.listingId && !(await db.listing.findFirst({ where: { id: body.listingId, condoId: req.user!.condoId } }))) throw notFound();
+    if (body.postId && !(await db.post.findFirst({ where: { id: body.postId, author: { condoId: req.user!.condoId } } }))) throw notFound();
+    if (body.bookingId && !(await db.booking.findFirst({ where: { id: body.bookingId, OR: [{ buyerId: req.user!.id }, { provider: { ownerId: req.user!.id } }] } }))) throw notFound();
     const report = await db.report.create({
-      data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, reason: body.reason, detail: body.detail ?? null },
+      data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, postId: body.postId ?? null, bookingId: body.bookingId ?? null, reason: body.reason, detail: body.detail ?? null },
     });
+    const admins = await db.user.findMany({ where: { condoId: req.user!.condoId, role: 'admin', status: 'active' }, select: { id: true } });
+    await Promise.all(admins.map(a => notify(db, { userId: a.id, kind: 'report_new', title: 'มีเรื่องร้องเรียนใหม่', body: 'มีลูกบ้านส่งเรื่องให้ตรวจสอบ', href: '/admin' })));
     await audit(db, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'report.create', targetType: 'report', targetId: report.id, after: { reason: body.reason }, ip: req.ip });
     reply.status(201);
     return { id: report.id };
   });
+  app.get('/my/reports', async (req) => db.report.findMany({ where: { reporterId: req.user!.id }, orderBy: { createdAt: 'desc' }, take: 50 }));
 };

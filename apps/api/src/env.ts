@@ -5,6 +5,12 @@ const key32 = z
   .string()
   .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded');
 
+// Match the legacy seed identifier mapped by the UUID migration.
+export const defaultCondoId = z.preprocess(
+  (value) => value === 'life-sathorn-sierra' ? undefined : value,
+  z.string().uuid().default('00000000-0000-4000-8000-000000000001'),
+);
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
@@ -14,7 +20,7 @@ const schema = z.object({
   DATA_ENCRYPTION_KEY: key32,
   PHONE_HASH_KEY: key32,
   SMS_PROVIDER: z.enum(['console']).default('console'),
-  DEFAULT_CONDO_ID: z.string().default('life-sathorn-sierra'),
+  DEFAULT_CONDO_ID: defaultCondoId,
   UPLOAD_DIR: z.string().default('./uploads-dev'),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
 });
@@ -29,6 +35,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.SMS_PROVIDER === 'console') {
     throw new Error('SMS_PROVIDER=console is not allowed in production');
+  }
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.WEB_ORIGIN.split(',').some((origin) => !origin.trim().startsWith('https://'))) {
+    throw new Error('WEB_ORIGIN must contain only https:// origins in production');
   }
   return parsed.data;
 }

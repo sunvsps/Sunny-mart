@@ -11,12 +11,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'SunnyMart ตลาดลูกบ้าน',
-        short_name: 'SunnyMart',
+        name: 'ตลาดลูกบ้าน',
+        short_name: 'ตลาดลูกบ้าน',
         description: 'ตลาดซื้อขายของลูกบ้าน Life Sathorn Sierra Condo',
         lang: 'th',
-        theme_color: '#ffc61a',
-        background_color: '#fffaf0',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: './',
         icons: [

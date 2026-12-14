@@ -12,7 +12,7 @@ afterAll(async () => {
   await ctx.db.$disconnect();
 });
 
-const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', promptpayId: '0812345678', zones: ['A', 'B'], hours: null };
+const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', promptpayId: '0812345678', zones: ['A', 'B'], hours: null, photoUrl: '/files/public/shop.jpg' };
 const kaprao = {
   name: 'กะเพราหมูสับ',
   priceSatang: 6500,
@@ -150,6 +150,17 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     await seller.call('POST', `/my/shop/menu/${item.id}/sold-out`, { soldOut: 'today' });
     const sold = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] });
     expect(sold.json().error.code).toBe('sold_out');
+  });
+
+  it('allows exactly one winner when a buyer cancels as the shop accepts', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    const path = '/orders/' + order.id;
+    const results = await Promise.all([buyer.call('POST', path + '/cancel', {}), seller.call('POST', path + '/accept', { prepMinutes: 20 })]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await buyer.call('GET', path)).json().status).toBe(results[0].statusCode === 200 ? 'cancelled' : 'accepted');
   });
 
   it('auto-cancels orders the shop did not accept within 15 minutes', async () => {

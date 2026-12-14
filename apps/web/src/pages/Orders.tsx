@@ -7,8 +7,8 @@ import { useApi } from '../lib/hooks';
 /** My orders, bought and sold (prototype `vOrders`). */
 export function OrdersPage() {
   const [seg, setSeg] = useState<'buyer' | 'seller'>('buyer');
-  const active = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&tab=active&pageSize=50`, { pollMs: 15_000 });
-  const past = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&tab=past&pageSize=30`);
+  const active = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&kind=food&tab=active&pageSize=50`, { pollMs: 15_000 });
+  const past = useApi<Paged<OrderDto>>(`/orders?scope=${seg}&kind=food&tab=past&pageSize=30`);
   const row = (o: OrderDto) => {
     const w = seg === 'buyer' ? o.seller : o.buyer;
     return (

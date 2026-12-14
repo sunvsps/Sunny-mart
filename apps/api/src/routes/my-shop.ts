@@ -99,6 +99,8 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
   /** UC-03: open a shop instantly, no admin approval. */
   app.post('/my/shop', async (req, reply) => {
     const body = shopUpsertBody.parse(req.body);
+    // ตลาดลูกบ้าน rule: a shop needs both a (small, cropped) photo and a name.
+    if (!body.photoUrl) throw badRequest('photo_required', 'ใส่รูปร้านก่อนเปิดร้าน');
     const existing = await db.shop.findFirst({ where: { ownerId: req.user!.id } });
     if (existing) throw conflict('shop_exists', 'คุณมีร้านอยู่แล้ว');
     const shop = await db.shop.create({
