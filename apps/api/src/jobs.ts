@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import type { FieldCipher } from './lib/crypto.js';
 import type { Storage } from './lib/storage.js';
+import { CHAT_TTL_MS } from './lib/order-flow.js';
 
 /**
  * Housekeeping, run every minute by the API process (single instance during the pilot).
@@ -33,4 +34,21 @@ export async function runJobs(deps: { db: Db; storage: Storage; cipher: FieldCip
   const summary = { roundsClosed: closed.count, chatsDeleted: chats.count, slipsDeleted: expiredSlips.length, auditPurged: audits.count };
   if (Object.values(summary).some((v) => v > 0)) log.info(summary, 'jobs ran');
   return summary;
+}
+
+/** Remove up to 100 delivery photos per sweep, 12h after their orders completed. */
+export async function purgeExpiredDeliveryPhotos(deps: { db: Db; storage: Storage; log: FastifyBaseLogger }, now = new Date()) {
+  const { db, storage, log } = deps;
+  const expired = await db.deliveryPhoto.findMany({
+    where: { order: { status: 'completed', endedAt: { lte: new Date(now.getTime() - CHAT_TTL_MS) } } },
+    select: { id: true, photoUrl: true },
+    orderBy: { takenAt: 'asc' },
+    take: 100,
+  });
+  for (const photo of expired) {
+    await storage.remove(photo.photoUrl);
+    await db.deliveryPhoto.delete({ where: { id: photo.id } });
+  }
+  if (expired.length) log.info({ deliveryPhotosDeleted: expired.length }, 'expired delivery evidence purged');
+  return expired.length;
 }

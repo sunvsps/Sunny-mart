@@ -74,7 +74,7 @@ describe('หน้า "ฉัน"', () => {
 describe('เปิดร้านอาหาร', () => {
   it('needs a shop photo as well as a name, and keeps several kinds', async () => {
     const u = await resident(ctx.app, '0811111111', 'ซันนี่');
-    const body = { name: 'ครัวซันนี่', category: 'อาหาร · เครื่องดื่ม', promptpayId: '0811111111', zones: ['A', 'door'], hours: null };
+    const body = { name: 'ครัวซันนี่', category: 'อาหาร · เครื่องดื่ม', paymentMethod: 'promptpay', promptpayId: '0811111111', promptpayName: 'ซันนี่', zones: ['A', 'door'], hours: null };
     const noPhoto = await u.call('POST', '/my/shop', body);
     expect(noPhoto.statusCode).toBe(400);
     expect(noPhoto.json().error.message).toBe('ใส่รูปร้านก่อนเปิดร้าน');

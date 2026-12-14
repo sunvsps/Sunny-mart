@@ -53,11 +53,17 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const { o, role } = await loadOrder(req, id);
     return toOrderDto(o, role);
   };
-  const promptpayOf = async (o: OrderFull) => {
-    if (o.shopId) return (await db.shop.findUniqueOrThrow({ where: { id: o.shopId } })).promptpayId;
+  const paymentInfoOf = async (o: OrderFull) => {
+    if (o.shopId) {
+      const shop = await db.shop.findUniqueOrThrow({
+        where: { id: o.shopId },
+        select: { paymentMethod: true, promptpayId: true, promptpayName: true, bankName: true, bankAccountName: true, bankAccountNo: true },
+      });
+      return { method: shop.paymentMethod, ...shop };
+    }
     const seller = await db.user.findUniqueOrThrow({ where: { id: sellerIdOf(o) } });
     if (!seller.promptpayId) throw badRequest('no_promptpay', 'ผู้ขายยังไม่ได้ตั้ง PromptPay');
-    return seller.promptpayId;
+    return { method: 'promptpay' as const, promptpayId: seller.promptpayId, promptpayName: seller.nickname, bankName: null, bankAccountName: null, bankAccountNo: null };
   };
   const logStatus = (req: FastifyRequest, o: OrderFull, action: string, after?: Prisma.InputJsonValue) =>
     audit(db, { condoId: o.condoId, actorId: req.user!.id, action, targetType: 'order', targetId: o.id, before: { status: o.status }, after, ip: req.ip });
@@ -153,7 +159,14 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             items: { create: lines },
           },
         });
-        if (payNow) await ensurePayment(tx, order, shop.promptpayId);
+        if (payNow) await ensurePayment(tx, order, {
+          method: shop.paymentMethod,
+          promptpayId: shop.promptpayId,
+          promptpayName: shop.promptpayName,
+          bankName: shop.bankName,
+          bankAccountName: shop.bankAccountName,
+          bankAccountNo: shop.bankAccountNo,
+        });
         await audit(tx, {
           condoId: buyer.condoId,
           actorId: buyer.id,
@@ -313,14 +326,14 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const key = await storage.put('private', file!.ext, file!.data);
     const now = new Date();
     const requestPay = !o.roundId; // rounds notify everyone in one tap later
-    const promptpayId = await promptpayOf(o);
+    const paymentInfo = await paymentInfoOf(o);
     await db.$transaction(async (tx) => {
       await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot } });
       await tx.order.update({
         where: { id: o.id },
         data: { status: 'dropped', slot, droppedAt: now, ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}) },
       });
-      await ensurePayment(tx, o, promptpayId);
+      await ensurePayment(tx, o, paymentInfo);
       await maybeComplete(tx, o.id);
     });
     await logStatus(req, o, 'order.drop', { status: 'dropped', slot });
@@ -409,6 +422,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/orders/:id/photo', async (req, reply) => {
     const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
     if (role === 'admin') throw forbidden('use_admin', 'แอดมินดูผ่านหน้าแอดมิน');
+    if (o.status === 'completed' && o.endedAt && o.endedAt.getTime() + CHAT_TTL_MS <= Date.now()) throw notFound('รูปหลักฐานหมดอายุแล้ว');
     if (!o.deliveryPhoto) throw notFound('ยังไม่มีรูป');
     const data = await storage.get(o.deliveryPhoto.photoUrl);
     if (!data) throw notFound('ไม่พบรูป');
