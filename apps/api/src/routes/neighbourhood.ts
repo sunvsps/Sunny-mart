@@ -174,9 +174,10 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const { id, condoId } = req.user!;
     const t = await db.conversation.findFirst({ where: { id: idOf(req.params), ...participant(id, condoId) } });
     if (!t) throw notFound();
+    const { body } = commentBody.parse(req.body);
     await db.conversation.update({
       where: { id: t.id },
-      data: { updatedAt: new Date(), messages: { create: { fromBuyer: t.buyerId === id, ...commentBody.parse(req.body) } } },
+      data: { updatedAt: new Date(), messages: { create: { fromBuyer: t.buyerId === id, body } } },
     });
     return { ok: true };
   });

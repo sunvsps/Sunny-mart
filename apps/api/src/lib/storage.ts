@@ -46,24 +46,17 @@ export class LocalStorage implements Storage {
   }
 }
 
-/** Private Cloudflare R2 storage through its S3-compatible API. */
+/** Cloudflare R2 storage through its S3-compatible API. */
 export class R2Storage implements Storage {
   private readonly client: S3Client;
-
   constructor(private readonly bucket: string, endpoint: string, accessKeyId: string, secretAccessKey: string) {
-    this.client = new S3Client({
-      region: 'auto',
-      endpoint,
-      credentials: { accessKeyId, secretAccessKey },
-    });
+    this.client = new S3Client({ region: 'auto', endpoint, credentials: { accessKeyId, secretAccessKey } });
   }
-
   async put(area: 'public' | 'private' | 'secure', ext: string, data: Buffer) {
     const key = `${area}/${randomUUID()}.${ext}`;
     await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: data, ContentType: MIME_BY_EXT[ext] ?? 'application/octet-stream' }));
     return key;
   }
-
   async get(key: string) {
     try {
       const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
@@ -72,7 +65,6 @@ export class R2Storage implements Storage {
       return null;
     }
   }
-
   async remove(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
