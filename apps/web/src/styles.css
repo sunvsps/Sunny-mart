@@ -120,6 +120,28 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .shop-skeleton-line.short{width:56%;height:11px;margin-top:8px}
 @keyframes shop-skeleton-shimmer{to{background-position:-150% 0}}
 @media(prefers-reduced-motion:reduce){.fx .shop-skeleton-image,.fx .shop-skeleton-line{animation:none;background:#f0f1f3}}
+.fx .shop-detail-skeleton{overflow:hidden;padding-bottom:28px}
+.fx .shop-detail-skeleton-hero,.fx .shop-detail-skeleton-info,.fx .shop-detail-skeleton-pill,.fx .shop-detail-skeleton-line,.fx .shop-detail-skeleton-round,.fx .shop-detail-skeleton-search,.fx .shop-detail-skeleton-tabs i,.fx .shop-detail-skeleton-dish,.fx .shop-detail-skeleton-list i,.fx .shop-detail-skeleton-list b{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
+.fx .shop-detail-skeleton-hero{height:180px;width:100%}
+.fx .shop-detail-skeleton-info{height:148px;margin:-100px 14px 0;position:relative;border:1px solid #eceef2;border-radius:18px;padding:14px;background-color:#fff}
+.fx .shop-detail-skeleton-pill{width:132px;height:20px;border-radius:999px}
+.fx .shop-detail-skeleton-line{height:13px;border-radius:999px;margin-top:11px;width:76%}
+.fx .shop-detail-skeleton-line.title{height:22px;width:58%;margin-top:12px}
+.fx .shop-detail-skeleton-line.medium{width:67%}
+.fx .shop-detail-skeleton-line.short{width:38%;height:11px}
+.fx .shop-detail-skeleton-round{height:78px;margin:12px 16px;border-radius:14px}
+.fx .shop-detail-skeleton-search{height:48px;margin:12px 16px;border-radius:999px}
+.fx .shop-detail-skeleton-tabs{display:flex;gap:22px;margin:12px 16px 18px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.fx .shop-detail-skeleton-tabs i{height:14px;width:58px;border-radius:999px}
+.fx .shop-detail-skeleton-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:0 16px}
+.fx .shop-detail-skeleton-dish{width:78%;aspect-ratio:1;border-radius:14px}
+.fx .shop-detail-skeleton-list{padding:10px 16px}
+.fx .shop-detail-skeleton-list>div{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.fx .shop-detail-skeleton-list i{width:64px;height:64px;border-radius:14px;flex:none}
+.fx .shop-detail-skeleton-list span{flex:1}
+.fx .shop-detail-skeleton-list b{display:block;height:13px;width:70%;border-radius:999px;margin:6px 0}
+.fx .shop-detail-skeleton-list b+ b{width:42%;height:11px}
+@media(prefers-reduced-motion:reduce){.fx .shop-detail-skeleton-hero,.fx .shop-detail-skeleton-info,.fx .shop-detail-skeleton-pill,.fx .shop-detail-skeleton-line,.fx .shop-detail-skeleton-round,.fx .shop-detail-skeleton-search,.fx .shop-detail-skeleton-tabs i,.fx .shop-detail-skeleton-dish,.fx .shop-detail-skeleton-list i,.fx .shop-detail-skeleton-list b{animation:none;background-color:#f0f1f3;background-image:none}}
 .fx .oc .art{width:64px;height:64px;border-radius:12px;flex:none}
 .fx .radio{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;background:var(--card);font-weight:400;margin-top:0}
 .fx .radio input{width:20px;height:20px;flex:none}
@@ -247,6 +269,8 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .seg4 button.on{border-color:#1f4fd1;color:var(--ink);font-weight:600}
 .fx .seg4 i{font-style:normal;background:var(--acc);color:#fff;border-radius:999px;padding:0 6px;font-size:12px}
 .fx .hc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer}
+.fx .round-order-card{display:block;cursor:default}
+.fx .round-order-card .lines{margin:8px 0 12px;padding-left:22px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .fx .qa{background:#1f4fd1;color:#fff;border-radius:10px;padding:8px 12px;font-family:Prompt;font-size:14px}
 .fx .sw{position:relative;width:52px;height:30px;flex:none;margin:0}
 .fx .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
@@ -375,7 +399,8 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .btn[disabled]{opacity:.45;cursor:default}
 .fx .zcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;background:var(--card)}
 .fx .zh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fx .zh b{font:700 17px Prompt;color:#1f4fd1}
-.fx .zph img{width:100%;min-height:260px;max-height:520px;object-fit:cover;border-radius:12px;display:block}
+.fx .zph{width:100%;max-width:420px;margin-inline:auto;border-radius:12px;overflow:hidden;background:#f3f4f6}
+.fx .zph img{width:100%;height:220px;max-height:56vw;object-fit:contain;border-radius:12px;display:block;background:#f3f4f6}
 .fx .chatphoto{display:block;width:220px;max-width:100%;border-radius:12px;margin:-2px -2px 6px;max-height:280px;object-fit:cover}
 .fx .ticks{font-style:normal;color:#aaa;margin-left:4px;font-size:12px;letter-spacing:-3px}.fx .ticks.read{color:#2684ff}
 .fx .attach{border:0;background:none;font-size:24px;width:38px;height:40px;cursor:pointer}
@@ -452,3 +477,10 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .ycan{background:var(--soft);border-color:transparent}
 .fx .crop{position:relative;width:100%;overflow:hidden;border-radius:14px;background:#000;touch-action:none;cursor:grab;margin:10px 0}.fx .crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;pointer-events:none;user-select:none}.fx .crop .g{position:absolute;inset:0;pointer-events:none;border:2px solid #fff;border-radius:14px;background:linear-gradient(90deg,transparent 33%,#fff6 33%,#fff6 calc(33% + 1px),transparent 0,transparent 66%,#fff6 66%,#fff6 calc(66% + 1px),transparent 0),linear-gradient(transparent 33%,#fff6 33%,#fff6 calc(33% + 1px),transparent 0,transparent 66%,#fff6 66%,#fff6 calc(66% + 1px),transparent 0)}
 .fx input[type=range]{padding:0;border:0;accent-color:var(--ink)}
+
+.fx .round-hub-controls{padding-bottom:0}
+.fx .round-hub-picker{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.fx .round-hub-picker select{flex:1;min-width:0}
+.fx .round-hub-picker>b{flex:1}
+.fx .round-hub-picker .qa{flex:none;white-space:nowrap}
+.fx .round-hub-controls .btn{margin-top:8px}

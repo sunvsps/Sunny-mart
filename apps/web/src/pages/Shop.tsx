@@ -3,21 +3,42 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CountdownPill, dayLabel } from '../components/cards';
 import { IconBack, IconPlus, IconX } from '../components/icons';
-import { ErrorBox, Img, Loading } from '../components/ui';
+import { ErrorBox, Img } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { toast, useApi } from '../lib/hooks';
 import { useNavigate } from 'react-router-dom';
+import { apiUrl } from '../lib/api';
 
 export function ShopPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { data: shop, error, reload } = useApi<ShopDetailDto>(`/shops/${id}`, { pollMs: 60_000 });
+  const imagePaths = shop ? [shop.photoUrl, ...shop.menu.map((item) => item.photoUrl)].filter((src): src is string => !!src) : [];
+  const imageKey = shop ? `${shop.id}\u001f${imagePaths.join('\u001f')}` : '';
+  const [readyImageKey, setReadyImageKey] = useState('');
   const cart = useCart();
   const [picked, setPicked] = useState<MenuItemDto | null>(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('rec');
   const [showStickyBack, setShowStickyBack] = useState(false);
+
+  useEffect(() => {
+    if (!shop || !imageKey) return;
+    let cancelled = false;
+    const sources = [...new Set(imagePaths.map(apiUrl))];
+    void Promise.all(sources.map((src) => new Promise<void>((resolve) => {
+      const image = new Image();
+      const finish = () => resolve();
+      image.onload = finish;
+      image.onerror = finish;
+      image.src = src;
+      if (image.complete) finish();
+    }))).then(() => {
+      if (!cancelled) setReadyImageKey(imageKey);
+    });
+    return () => { cancelled = true; };
+  }, [imageKey]);
 
   useEffect(() => {
     const onScroll = () => setShowStickyBack(window.scrollY > 120);
@@ -45,7 +66,7 @@ export function ShopPage() {
   }, [params, shop, setParams]);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
-  if (!shop) return <Loading />;
+  if (!shop || readyImageKey !== imageKey) return <ShopDetailSkeleton />;
   const mine = cart.cart[shop.id];
   const inCart = (itemId: string) => mine?.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0) ?? 0;
   const mineCount = mine?.lines.reduce((n, l) => n + l.qty, 0) ?? 0;
@@ -216,6 +237,29 @@ export function ShopPage() {
         />
       )}
     </>
+  );
+}
+
+function ShopDetailSkeleton() {
+  return (
+    <div className="shop-detail-skeleton" role="status" aria-label="กำลังโหลดข้อมูลร้านและรูปเมนู">
+      <div className="shop-detail-skeleton-hero" />
+      <div className="shop-detail-skeleton-info">
+        <div className="shop-detail-skeleton-pill" />
+        <div className="shop-detail-skeleton-line title" />
+        <div className="shop-detail-skeleton-line medium" />
+        <div className="shop-detail-skeleton-line short" />
+      </div>
+      <div className="shop-detail-skeleton-round" />
+      <div className="shop-detail-skeleton-search" />
+      <div className="shop-detail-skeleton-tabs"><i /><i /><i /></div>
+      <div className="shop-detail-skeleton-grid">
+        {[0, 1, 2, 3].map((i) => <div key={i}><div className="shop-detail-skeleton-dish" /><div className="shop-detail-skeleton-line medium" /><div className="shop-detail-skeleton-line short" /></div>)}
+      </div>
+      <div className="shop-detail-skeleton-list">
+        {[0, 1, 2].map((i) => <div key={i}><i /><span><b /><b /></span></div>)}
+      </div>
+    </div>
   );
 }
 

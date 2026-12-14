@@ -1,7 +1,6 @@
-import { ZONE_LABELS, formatThaiTime, type MyShopDto, type OrderDto, type RoundBody, type RoundDto, type Zone } from '@sunnymart/shared';
+import { ZONE_LABELS, formatThaiTime, type MyShopDto, type RoundBody, type RoundDto, type Zone } from '@sunnymart/shared';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SellerOrderActions } from '../../components/SellerOrderActions';
 import { ErrorBox, Img, Loading, Money, TopBar, copyText } from '../../components/ui';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi } from '../../lib/hooks';
@@ -113,14 +112,13 @@ export function RoundPage() {
   const { id } = useParams();
   const s = useApi<Summary>(`/my/shop/rounds/${id}/summary`, { pollMs: 15_000 });
   const shop = useApi<MyShopDto>('/my/shop');
-  const orders = useApi<{ items: OrderDto[] }>(`/orders?scope=seller&roundId=${id}&pageSize=100`, { pollMs: 15_000 });
   const { busy, run } = useAction();
   const nav = useNavigate();
   if (s.error) return <ErrorBox message={s.error} onRetry={s.reload} />;
   if (!s.data || !shop.data) return <Loading />;
-  const { round, totals, counts } = s.data;
-  const refresh = () => { void s.reload(); void orders.reload(); };
-  const toNotify = counts.dropped - counts.payRequested;
+  const { round, totals, counts, byZone } = s.data;
+  const refresh = s.reload;
+  const toNotify = Object.values(s.data.byZone).flat().filter(o => o.status === 'dropped' && !o.payRequested).length;
   const sheet = `${shop.data.name} · ${round.name}\nรวม ${counts.orders} ออเดอร์\n\n${totals.map((t) => `${t.name} ${t.qty}`).join('\n')}\n\n${Object.entries(s.data.byZone)
     .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
     .join('\n\n')}`;
@@ -176,34 +174,38 @@ export function RoundPage() {
         </div>
       )}
 
-      {(['A', 'B', 'door'] as const)
-        .filter((z) => orders.data?.items.some((o) => o.zone === z && o.status !== 'cancelled' && o.status !== 'rejected'))
-        .map((z) => (
-          <section key={z}>
-            <h2 className="pad-x">📍 {ZONE_LABELS[z]}</h2>
-            <div className="sec">
-              {orders.data!.items
-                .filter((o) => o.zone === z && o.status !== 'cancelled' && o.status !== 'rejected')
-                .sort((a, b) => a.number - b.number)
-                .map((o) => (
-                  <article key={o.id} className="hc seller">
-                    <Link to={`/order/${o.id}`} className="kv">
-                      <b>#{o.number} · {o.buyer.nickname}</b>
-                      <span className={`pill ${o.payment?.status === 'confirmed' ? 'pill-ok' : o.payment?.status === 'slip_uploaded' ? 'pill-act' : 'pill-wait'}`}>
-                        {o.payment?.status === 'confirmed' ? 'จ่ายแล้ว' : o.payment?.status === 'slip_uploaded' ? 'รอตรวจสลิป' : o.payRequestedAt ? 'ยังไม่จ่าย' : o.droppedAt ? `วางแล้ว ช่อง ${o.slot}` : 'ยังไม่วาง'}
-                      </span>
-                    </Link>
-                    <ul className="lines">
-                      {o.items.map((i, k) => (
-                        <li key={k}><b>{i.qty}×</b> {i.name}{i.options.length > 0 && <span className="note"> · {i.options.map((x) => x.name).join(', ')}</span>}</li>
-                      ))}
-                    </ul>
-                    <SellerOrderActions order={o} onChange={refresh} compact />
-                  </article>
-                ))}
-            </div>
+      <h2 className="pad-x">จัดส่งแล้ว {counts.dropped} จาก {counts.orders} ออเดอร์</h2>
+      {(['A', 'B', 'door'] as const).map(zone => {
+        const group = byZone[zone] ?? [];
+        if (!group.length) return null;
+        const waiting = group.filter(o => !o.hasPhoto).length;
+        return (
+          <section key={zone} className="sec">
+            <h3>{ZONE_LABELS[zone]} · รอวาง {waiting}</h3>
+            {[...group].sort((a, b) => Number(a.hasPhoto) - Number(b.hasPhoto)).map(o => (
+              <article key={o.orderId} className="hc round-order-card">
+                <div className="kv">
+                  <b>#{o.number} · {o.buyer}</b>
+                  <span className={o.hasPhoto ? 'pill pill-ok' : 'pill pill-wait'}>
+                    {o.hasPhoto ? `วางแล้ว · ${o.slot ?? ZONE_LABELS[zone]}` : 'รอวางของ'}
+                  </span>
+                </div>
+                <ul className="lines">
+                  {o.items.map((item, i) => (
+                    <li key={i}>{item.qty} × {item.name} {item.options.join(', ')}{item.note && ` · ${item.note}`}</li>
+                  ))}
+                </ul>
+                <div className="kv">
+                  <span className="meta">{o.paymentStatus === 'confirmed' ? 'รับเงินแล้ว' : o.paymentStatus === 'slip_uploaded' ? 'รอตรวจสลิป' : o.payRequested ? 'แจ้งจ่ายแล้ว' : 'ยังไม่แจ้งจ่าย'}</span>
+                  <Link className="lnk" to={`/order/${o.orderId}`}>
+                    {o.status === 'pending' ? 'รับออเดอร์' : !o.hasPhoto ? 'บันทึกการวางของ' : o.paymentStatus === 'slip_uploaded' ? 'ตรวจสลิป' : 'ดูออเดอร์'} ›
+                  </Link>
+                </div>
+              </article>
+            ))}
           </section>
-        ))}
+        );
+      })}
 
       <section className="pad">
         <button
