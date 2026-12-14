@@ -1,22 +1,30 @@
-import type { OrderDto, Paged } from '@sunnymart/shared';
+import type { FoodOrderChatDto } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
-import { Loading, TopBar } from '../components/ui';
+import { ErrorBox, Loading, TopBar } from '../components/ui';
 import { useApi } from '../lib/hooks';
+import { formatThaiTime } from '@sunnymart/shared';
 
 export function FoodChatPage() {
-  const orders = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=food&tab=active&pageSize=50');
+  const chats = useApi<FoodOrderChatDto[]>('/orders/chats', { pollMs: 10_000 });
   return (
     <>
       <TopBar title="แชท" back={false} />
       <div className="pad">
-        {!orders.data && <Loading />}
-        {orders.data?.items.map((o) => (
-          <Link className="box" style={{ display: 'block' }} key={o.id} to={`/order/${o.id}/chat`}>
-            <b>{o.shop?.name ?? o.seller.nickname}</b>
-            <div className="meta">ออเดอร์ #{o.number} · เปิดแชท</div>
+        {chats.error && <ErrorBox message={chats.error} onRetry={chats.reload} />}
+        {!chats.data && !chats.error && <Loading />}
+        {chats.data?.map((chat) => (
+          <Link className="box" style={{ display: 'block', marginBottom: 10 }} key={chat.id} to={`/order/${chat.id}/chat`}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <b>{chat.otherName}</b>
+              <span className="meta">{formatThaiTime(chat.lastMessage.sentAt)}</span>
+            </div>
+            <div className="meta">{chat.shopName} · ออเดอร์ #{chat.number}</div>
+            <div className="meta" style={{ marginTop: 6 }}>
+              {chat.lastMessage.mine ? 'คุณ: ' : ''}{chat.lastMessage.text || (chat.lastMessage.photo ? '📷 ส่งรูปภาพ' : 'มีข้อความใหม่')}
+            </div>
           </Link>
         ))}
-        {orders.data?.items.length === 0 && <div className="empty">ยังไม่มีแชทออเดอร์</div>}
+        {chats.data?.length === 0 && <div className="empty">ยังไม่มีบทสนทนาในออเดอร์</div>}
       </div>
     </>
   );

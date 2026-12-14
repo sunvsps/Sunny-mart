@@ -212,6 +212,16 @@ export type OrderDto = {
 };
 
 export type ChatMessageDto = { id: string; senderId: string; text: string; photoUrl: string | null; sentAt: string; readAt: string | null; mine: boolean };
+export type FoodOrderChatDto = {
+  id: string;
+  number: number;
+  shopName: string;
+  otherName: string;
+  viewerRole: 'buyer' | 'seller';
+  status: OrderStatus;
+  itemSummary: string;
+  lastMessage: { text: string; photo: boolean; sentAt: string; mine: boolean };
+};
 
 export type ListingDto = {
   id: string;

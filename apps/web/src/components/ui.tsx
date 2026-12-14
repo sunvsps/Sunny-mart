@@ -220,6 +220,21 @@ export function Loading() {
   return <div className="loading">กำลังโหลด…</div>;
 }
 
+/** Image-first placeholders for the restaurant grid while its data is loading. */
+export function ShopGridSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div className="shop-skeleton-grid" role="status" aria-label="กำลังโหลดร้านอาหาร">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="shop-skeleton-card" key={i} aria-hidden="true">
+          <div className="shop-skeleton-image" />
+          <div className="shop-skeleton-line" />
+          <div className="shop-skeleton-line short" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="err" role="alert">
