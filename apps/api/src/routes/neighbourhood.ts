@@ -109,16 +109,20 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
       where: { id: idOf(req.params), ...visible(req.user!.condoId) },
-      include: { ...postInclude(req.user!.id), comments: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { ...postInclude(req.user!.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
-    return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1 })) };
+    return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1, replies: c.replies.map((reply, index) => ({ ...reply, n: index + 1 })) })) };
   });
   app.post('/posts/:id/comments', async (req) => {
     const postId = idOf(req.params);
     if (!(await db.post.findFirst({ where: { id: postId, ...visible(req.user!.condoId) } }))) throw notFound();
     const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
-    const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...commentBody.parse(req.body) } });
+    const fields = commentBody.parse(req.body);
+    if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null }, select: { id: true } })) {
+      throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
+    }
+    const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...fields } });
     if (post.authorId !== req.user!.id) await notify(db, { userId: post.authorId, kind: 'post_comment', title: 'มีความคิดเห็นใหม่', body: 'มีคนตอบกระทู้ของคุณ', href: `/board/${postId}` });
     return comment;
   });
