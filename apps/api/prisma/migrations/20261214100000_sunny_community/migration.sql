@@ -1,0 +1,6 @@
+ALTER TABLE "users" ADD COLUMN "residentVerified" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "juristicVerified" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Post" ADD COLUMN "photoUrl" TEXT, ADD COLUMN "resolved" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "official" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "listings" ADD COLUMN "condition" TEXT;
+ALTER TABLE "Booking" ADD COLUMN "rating" INTEGER, ADD COLUMN "review" TEXT;
+ALTER TABLE "Provider" ADD COLUMN "portfolio" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN "availableFrom" TIMESTAMP(3);
+ALTER TABLE "reports" ADD COLUMN "target_user_id" TEXT REFERENCES "users"("id") ON DELETE SET NULL;
