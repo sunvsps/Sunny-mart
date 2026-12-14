@@ -231,7 +231,7 @@ function ProfileStep(props: {
       <label htmlFor="nickname" style={{ marginTop: 0 }}>ชื่อเล่น</label>
       <input id="nickname" maxLength={30} placeholder="เช่น ซันนี่" value={nickname} onChange={(e) => setNickname(e.target.value)} required />
       <label htmlFor="room">เลขห้อง</label>
-      <input id="room" maxLength={12} placeholder="เช่น A-1205" value={room} onChange={(e) => setRoom(e.target.value)} required />
+      <input id="room" maxLength={12} placeholder="เช่น 706" value={room} onChange={(e) => setRoom(e.target.value)} required />
       <label>รับของที่ตึกไหนเป็นประจำ</label>
       <div className="chips2">
         {(['A', 'B'] as const).map((b) => (
