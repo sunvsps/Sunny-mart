@@ -30,7 +30,12 @@ export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filt
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
   category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
+  paymentMethod: z.enum(['promptpay', 'bank']),
   promptpayId: promptpaySchema,
+  promptpayName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankName: z.string().trim().max(40).nullish().transform((v) => v || null),
+  bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
@@ -174,7 +179,12 @@ export type ShopDetailDto = ShopCardDto & {
 };
 
 export type MyShopDto = ShopDetailDto & {
+  paymentMethod: 'promptpay' | 'bank';
   promptpayId: string | null;
+  promptpayName: string | null;
+  bankName: string | null;
+  bankAccountName: string | null;
+  bankAccountNo: string | null;
   gpBps: number;
   rounds: RoundDto[];
   /** Pending orders in an unfinished round lock the switch back to normal mode */
