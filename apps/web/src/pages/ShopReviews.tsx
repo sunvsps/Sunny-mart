@@ -51,7 +51,7 @@ export function ShopReviewsPage() {
 
         <div className="review-filters" role="tablist" aria-label="กรองรีวิวตามคะแนน">
           <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>ทั้งหมด {total}</button>
-          {[5, 4, 3, 2, 1].map((rating, index) => <button key={rating} type="button" role="tab" aria-selected={filter === rating} className={filter === rating ? 'active' : ''} onClick={() => setFilter(rating)}>{rating}<span aria-hidden="true">☆</span><small>{counts[index]}</small></button>)}
+          {([5, 4, 3, 2, 1] as const).map((rating, index) => <button key={rating} type="button" role="tab" aria-selected={filter === rating} className={filter === rating ? 'active' : ''} onClick={() => setFilter(rating)}>{rating}<span aria-hidden="true">☆</span><small>{counts[index]}</small></button>)}
           <button type="button" role="tab" aria-selected={filter === 'images'} className={filter === 'images' ? 'active' : ''} onClick={() => setFilter('images')}>มีรูป ▧</button>
         </div>
 
