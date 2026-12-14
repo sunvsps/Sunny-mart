@@ -2,6 +2,7 @@
    Ported 1:1 from the approved prototype index.html; every rule is scoped under .ix so it
    does not clash with the Grab-style food screens in styles.css. */
 .ix{--blue:#dfeaff;--mint:#d9f3e4;--peach:#ffe2d6;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){.route-transition{animation:route-enter .22s ease-out both}@keyframes route-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
 .ix .section-body,.ix .stack{display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
 .ix .section-body{padding:16px 16px 100px}
 .ix .section-body .chips{padding:0 0 4px}
