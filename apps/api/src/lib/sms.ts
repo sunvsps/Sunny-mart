@@ -1,12 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 export interface SmsSender {
-  /** Whether the code may be echoed back to the client (local dev only). */
+  /** Whether the code may be echoed back to the client (local dev or explicit QA only). */
   readonly exposesCode: boolean;
   sendOtp(phoneE164: string, code: string): Promise<void>;
 }
 
-/** Dev-only sender: never sends a real SMS. The code is returned to the client as devCode. */
+/** Test sender: never sends a real SMS. The code is returned as devCode. */
 export class ConsoleSms implements SmsSender {
   readonly exposesCode = true;
   constructor(private readonly log: FastifyBaseLogger) {}
@@ -22,7 +22,7 @@ export interface EmailSender {
   sendOtp(email: string, code: string): Promise<void>;
 }
 
-/** Dev-only email sender: logs instead of sending, and lets the client show the code. */
+/** Test email sender: logs instead of sending, and lets the client show the code. */
 export class ConsoleEmail implements EmailSender {
   readonly exposesCode = true;
   constructor(private readonly log: FastifyBaseLogger) {}
