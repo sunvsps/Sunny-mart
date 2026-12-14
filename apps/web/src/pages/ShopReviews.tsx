@@ -5,7 +5,16 @@ import { ErrorBox, Loading, TopBar } from '../components/ui';
 import { apiUrl } from '../lib/api';
 import { useApi } from '../lib/hooks';
 
-type RatingFilter = 'all' | 5 | 4;
+type RatingFilter = 'all' | 'images' | 5 | 4 | 3 | 2 | 1;
+
+function relativeDate(value: string) {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000));
+  if (days === 0) return 'วันนี้';
+  if (days === 1) return '1 วันที่แล้ว';
+  if (days < 30) return `${days} วันที่แล้ว`;
+  const months = Math.floor(days / 30);
+  return months < 12 ? `${months} เดือนที่แล้ว` : `${Math.floor(months / 12)} ปีที่แล้ว`;
+}
 
 export function ShopReviewsPage() {
   const { id } = useParams();
@@ -14,18 +23,12 @@ export function ShopReviewsPage() {
   const reviews = useApi<ShopDetailDto['reviews']>(`/shops/${id}/reviews`);
   const counts = useMemo(() => [5, 4, 3, 2, 1].map((rating) => reviews.data?.filter((r) => r.rating === rating).length ?? 0), [reviews.data]);
   const average = shop.data?.rating?.avg ?? (reviews.data?.length ? reviews.data.reduce((sum, review) => sum + review.rating, 0) / reviews.data.length : 0);
-  const shownReviews = reviews.data?.filter((review) => filter === 'all' || review.rating === filter) ?? [];
+  const shownReviews = reviews.data?.filter((review) => filter === 'all' || (filter === 'images' ? review.photoUrls.length > 0 : review.rating === filter)) ?? [];
 
   if (shop.error) return <ErrorBox message={shop.error} onRetry={shop.reload} />;
   if (!shop.data || !reviews.data) return <Loading />;
 
   const total = shop.data.rating?.count ?? reviews.data.length;
-  const filters: { value: RatingFilter; label: string }[] = [
-    { value: 'all', label: `ทั้งหมด (${total})` },
-    { value: 5, label: `5 ดาว (${counts[0]})` },
-    { value: 4, label: `4 ดาว (${counts[1]})` },
-  ];
-
   return (
     <div className="shop-reviews">
       <TopBar title="รีวิวจากผู้ใช้บริการ" />
@@ -47,22 +50,24 @@ export function ShopReviewsPage() {
         </section>
 
         <div className="review-filters" role="tablist" aria-label="กรองรีวิวตามคะแนน">
-          {filters.map((item) => <button key={item.value} type="button" role="tab" aria-selected={filter === item.value} className={filter === item.value ? 'active' : ''} onClick={() => setFilter(item.value)}>{item.label}</button>)}
+          <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>ทั้งหมด {total}</button>
+          {[5, 4, 3, 2, 1].map((rating, index) => <button key={rating} type="button" role="tab" aria-selected={filter === rating} className={filter === rating ? 'active' : ''} onClick={() => setFilter(rating)}>{rating}<span aria-hidden="true">☆</span><small>{counts[index]}</small></button>)}
+          <button type="button" role="tab" aria-selected={filter === 'images'} className={filter === 'images' ? 'active' : ''} onClick={() => setFilter('images')}>มีรูป ▧</button>
         </div>
 
         <section className="review-list" aria-label="รายการรีวิว">
           {shownReviews.map((review, index) => (
             <article className="review-card" key={`${review.createdAt}-${index}`}>
               <div className="review-card-heading">
-                <div><h3>{review.reviewer}</h3><time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</time></div>
-                <span className="review-rating">★ {review.rating.toFixed(1)}</span>
+                <div><h3>{review.reviewer}</h3></div>
               </div>
+              <div className="review-stars-row" aria-label={`${review.rating} จาก 5 ดาว`}><span>{'★'.repeat(review.rating)}</span><i>{'★'.repeat(5 - review.rating)}</i><b>·</b><time dateTime={review.createdAt}>{relativeDate(review.createdAt)}</time></div>
               {review.text && <p>{review.text}</p>}
               {!!review.photoUrls?.length && <div className="review-photos">{review.photoUrls.map((photo) => <img key={photo} src={apiUrl(photo)} alt="รูปจากรีวิว" />)}</div>}
               {review.reply && <div className="review-reply"><b>ร้านตอบกลับ:</b> {review.reply}</div>}
             </article>
           ))}
-          {!shownReviews.length && <div className="empty">ยังไม่มีรีวิวในคะแนนนี้</div>}
+          {!shownReviews.length && <div className="empty">ยังไม่มีรีวิวในตัวกรองนี้</div>}
         </section>
       </main>
     </div>

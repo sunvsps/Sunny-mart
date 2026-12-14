@@ -7,7 +7,7 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { IconBack, IconBag, IconCart, IconChat, IconHome, IconShop, IconX } from './icons';
+import { IconBack, IconBag, IconCart, IconChat, IconShop, IconUtensils, IconX } from './icons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -31,14 +31,14 @@ export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: nu
   const { L } = useLang();
   const { count } = useCart();
   const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
-    <NavLink to={to} end className={({ isActive }) => (isActive ? 'on' : '')}>
+    <NavLink to={to} end aria-label={label} className={({ isActive }) => (isActive ? 'on' : '')}>
       <span className="i">{icon}</span>
       {label + (badge ? ` (${badge})` : '')}
     </NavLink>
   );
   return (
     <nav className="nav" aria-label="เมนูอาหาร">
-      {item('/food', <IconHome />, L('หน้าแรก', 'Home'))}
+      {item('/food', <IconUtensils />, L('อาหาร', 'Food'))}
       {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
       {item('/food/orders', <IconBag />, L('รายการ', 'Orders'), buyerBadge)}
       {item('/food/chat', <IconChat />, L('แชท', 'Chat'))}
