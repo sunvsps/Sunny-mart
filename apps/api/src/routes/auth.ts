@@ -20,7 +20,7 @@ import { toMe } from './me.js';
 
 const REFRESH_COOKIE = 'sm_refresh';
 const cookieOptions = (production: boolean) =>
-  `${REFRESH_COOKIE}=TOKEN; HttpOnly; SameSite=${production ? 'None; Secure' : 'Lax'}; Max-Age=${60 * 24 * 60 * 60}`;
+  `${REFRESH_COOKIE}=TOKEN; Path=/; HttpOnly; SameSite=${production ? 'None; Secure' : 'Lax'}; Max-Age=${60 * 24 * 60 * 60}`;
 const cookieValue = (header?: string) => header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${REFRESH_COOKIE}=`))?.slice(REFRESH_COOKIE.length + 1);
 // Default cookie path follows both /auth and the web proxy's /api/auth.
 const publicSession = ({ accessToken, accessExpiresInSeconds }: TokenPair) => ({ accessToken, accessExpiresInSeconds });
@@ -129,7 +129,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const bodyToken = env.NODE_ENV === 'production' ? undefined : refreshBody.safeParse(req.body).data?.refreshToken;
     const refreshToken = cookieValue(req.headers.cookie) ?? bodyToken;
     if (refreshToken) await revokeSession(app.deps, refreshToken);
-    reply.header('set-cookie', `${REFRESH_COOKIE}=; HttpOnly; SameSite=${env.NODE_ENV === 'production' ? 'None; Secure' : 'Lax'}; Max-Age=0`);
+    reply.header('set-cookie', `${REFRESH_COOKIE}=; Path=/; HttpOnly; SameSite=${env.NODE_ENV === 'production' ? 'None; Secure' : 'Lax'}; Max-Age=0`);
     return reply.status(204).send();
   });
 };
