@@ -5,7 +5,11 @@ import { apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
-import { Ic, TileArt, art } from './icons';
+import foodIcon from './categories/food.webp';
+import marketIcon from './categories/market.webp';
+import servicesIcon from './categories/services.webp';
+import communityIcon from './categories/community.webp';
+import { Ic, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
 import { PostRow, ProviderRow, type PostCardDto, type ProviderCardDto } from './cards';
 
@@ -93,10 +97,10 @@ export function HomePage() {
   const sh = all.filter((s) => (hm === 'now' ? s.mode === 'now' && s.status !== 'paused' : s.mode === 'round' && s.openRound));
   const items = [...(listings.data ?? []).filter((l) => l.kind === 'preorder'), ...(listings.data ?? []).filter((l) => l.kind === 'used')];
   const qt = [
-    ['/food', 'food', 't1', L('อาหารในคอนโด', 'Food')],
-    ['/market', 'market', 't2', L('ซื้อขาย', 'Buy & sell')],
-    ['/svc', 'svc', 't3', L('บริการ', 'Services')],
-    ['/board', 'com', 't4', L('กระทู้', 'Board')],
+    ['/food', foodIcon, 't1', L('อาหารในคอนโด', 'Food')],
+    ['/market', marketIcon, 't2', L('ซื้อขาย', 'Buy & sell')],
+    ['/svc', servicesIcon, 't3', L('บริการ', 'Services')],
+    ['/board', communityIcon, 't4', L('กระทู้', 'Board')],
   ] as const;
   const more = (to: string) => <button onClick={() => nav(to)}>{L('ดูทั้งหมด', 'See all')}</button>;
 
@@ -131,9 +135,9 @@ export function HomePage() {
         </form>
       </header>
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
-        {qt.map(([to, k, c, t]) => (
+        {qt.map(([to, icon, c, t]) => (
           <button key={to} className={c} onClick={() => nav(to)}>
-            <TileArt k={k} />
+            <img src={icon} alt="" width="52" height="52" />
             <span>{t}</span>
           </button>
         ))}
