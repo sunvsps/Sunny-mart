@@ -164,7 +164,7 @@ export type ShopDetailDto = ShopCardDto & {
   busyUntil: string | null;
   payFirst: boolean;
   menu: MenuItemDto[];
-  reviews: { rating: number; text: string | null; reply: string | null; createdAt: string; reviewer: string }[];
+  reviews: { rating: number; text: string | null; reply: string | null; photoUrls: string[]; createdAt: string; reviewer: string }[];
 };
 
 export type MyShopDto = ShopDetailDto & {
@@ -205,13 +205,13 @@ export type OrderDto = {
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
   payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
-  review: { rating: number; text: string | null; reply: string | null } | null;
+  review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */
   viewerRole: 'buyer' | 'seller' | 'admin';
 };
 
-export type ChatMessageDto = { id: string; senderId: string; text: string; sentAt: string; mine: boolean };
+export type ChatMessageDto = { id: string; senderId: string; text: string; photoUrl: string | null; sentAt: string; readAt: string | null; mine: boolean };
 
 export type ListingDto = {
   id: string;
@@ -302,21 +302,23 @@ export const postBody = z.object({
   tag: z.enum(POST_TAGS),
   title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
   body: z.string().trim().max(5000).default(''),
+  photoUrls: z.array(z.string().max(300)).max(4).default([]),
 });
-export const commentBody = z.object({ body: z.string().trim().min(1).max(2000) });
+export const commentBody = z.object({ body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
 
 export type PostCardDto = {
   id: string;
   tag: PostTag;
   title: string;
   body: string;
+  photoUrls: string[];
   author: { id: string; nickname: string; room: string };
   createdAt: string;
   likes: number;
   liked: boolean;
   comments: number;
 };
-export type CommentDto = { id: string; n: number; body: string; author: { nickname: string; room: string }; createdAt: string };
+export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string; room: string }; createdAt: string };
 export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
 
 // ───────── marketplace chat ─────────

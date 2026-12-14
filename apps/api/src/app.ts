@@ -8,7 +8,7 @@ import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
 import { ConsoleEmail, ConsoleSms, type EmailSender, type SmsSender } from './lib/sms.js';
-import { LocalStorage, MAX_UPLOAD_BYTES, type Storage } from './lib/storage.js';
+import { LocalStorage, MAX_UPLOAD_BYTES, R2Storage, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
 import { metrics, recordRequest } from './lib/metrics.js';
@@ -63,7 +63,9 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     db: opts.db,
     sms: opts.sms ?? new ConsoleSms(app.log),
     mail: opts.mail ?? new ConsoleEmail(app.log),
-    storage: opts.storage ?? new LocalStorage(opts.env.UPLOAD_DIR),
+    storage: opts.storage ?? (opts.env.R2_BUCKET_NAME && opts.env.R2_ENDPOINT && opts.env.R2_ACCESS_KEY_ID && opts.env.R2_SECRET_ACCESS_KEY
+      ? new R2Storage(opts.env.R2_BUCKET_NAME, opts.env.R2_ENDPOINT, opts.env.R2_ACCESS_KEY_ID, opts.env.R2_SECRET_ACCESS_KEY)
+      : new LocalStorage(opts.env.UPLOAD_DIR)),
     cipher: new FieldCipher(opts.env.DATA_ENCRYPTION_KEY),
     tokens: new TokenService(opts.env.JWT_SECRET),
   };

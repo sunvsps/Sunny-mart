@@ -31,6 +31,7 @@ export function SectionPage({
         items={[
           [root, 'home', 'หน้าแรก', 'Home'],
           [root + '/cart', 'cart', 'รถเข็น', 'Cart'],
+          ['/orders', 'list', 'รายการ', 'Orders'],
           [root + '/chat', 'chat', 'แชท', 'Chat'],
           [root + '/mine', 'store', market ? 'ร้านค้าของฉัน' : 'ร้านบริการของฉัน', market ? 'My shop' : 'My services'],
         ]}

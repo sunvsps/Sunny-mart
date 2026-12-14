@@ -252,6 +252,7 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
   const [rating, setRating] = useState(5);
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   const { busy, run } = useAction();
   return (
     <div className="box">
@@ -268,14 +269,26 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
       </div>
       <div className="tags">
         {REVIEW_TAGS.map((t) => (
-          <button key={t} className={`tg ${tags.includes(t) ? 'on' : ''}`} aria-pressed={tags.includes(t)} onClick={() => setTags((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]))}>
+          <button key={t} className={`tg ${tags.includes(t) ? 'on' : ''}`} aria-pressed={tags.includes(t)} disabled={!tags.includes(t) && tags.length >= 5} onClick={() => setTags((x) => (x.includes(t) ? x.filter((y) => y !== t) : x.length >= 5 ? x : [...x, t]))}>
             {t}
           </button>
         ))}
       </div>
       <input placeholder="เล่าเพิ่มได้ (ไม่บังคับ)" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+      <label className="review-upload">📷 เพิ่มรูปรีวิว (ไม่เกิน 4 รูป)
+        <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+          const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+          const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+          setPhotos((x) => [...x, ...next]); e.target.value = '';
+        }} />
+      </label>
+      {!!photos.length && <div className="review-photos">{photos.map((p, i) => <img key={p.url} src={p.url} alt={`รูปรีวิว ${i + 1}`} />)}</div>}
       <div style={{ height: 10 }} />
-      <button className="btn y" disabled={busy} onClick={() => run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/review`, { body: { rating, tags, text: text || null } })), 'ขอบคุณสำหรับรีวิว').catch(() => undefined)}>
+      <button className="btn y" disabled={busy} onClick={() => run(async () => {
+        const photoUrls = [];
+        for (const p of photos) photoUrls.push((await upload<{ url: string }>('/uploads', p.blob)).url);
+        onChange(await api<OrderDto>(`/orders/${o.id}/review`, { body: { rating, tags, text: text || null, photoUrls } }));
+      }, 'ขอบคุณสำหรับรีวิว').catch(() => undefined)}>
         ส่งรีวิว
       </button>
       <p className="note">รีวิวจะขึ้นป้าย “ซื้อแล้ว” เพราะมาจากออเดอร์จริง</p>

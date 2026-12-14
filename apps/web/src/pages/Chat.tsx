@@ -2,8 +2,9 @@ import { formatThaiTime, type ChatMessageDto, type OrderDto } from '@sunnymart/s
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { IconSend } from '../components/icons';
-import { Loading, TopBar } from '../components/ui';
-import { api } from '../lib/api';
+import { AuthImage, Loading, TopBar } from '../components/ui';
+import { api, upload } from '../lib/api';
+import { compressImage } from '../lib/image';
 import { toast, useApi } from '../lib/hooks';
 
 const QUICK_BUYER = ['ขอบคุณค่ะ/ครับ', 'ได้ของแล้ว', 'โอนแล้วนะ', 'ใกล้เสร็จหรือยัง'];
@@ -15,6 +16,7 @@ export function ChatPage() {
   const o = useApi<OrderDto>(`/orders/${id}`).data;
   const { data, reload, setData } = useApi<ChatMessageDto[]>(`/orders/${id}/messages`, { pollMs: 5000 });
   const [text, setText] = useState('');
+  const file = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -36,6 +38,14 @@ export function ChatPage() {
       void reload();
     }
   };
+  const sendPhoto = async (f: File) => {
+    try {
+      const m = await upload<ChatMessageDto>(`/orders/${id}/messages/photo`, await compressImage(f));
+      setData([...(data ?? []), m]);
+    } catch {
+      toast('ส่งรูปไม่สำเร็จ', 'error');
+    }
+  };
 
   return (
     <>
@@ -44,8 +54,9 @@ export function ChatPage() {
         <div className="chnote">แชทในออเดอร์ #{o.number} · ถูกลบ 12 ชม. หลังออเดอร์จบ</div>
         {data?.map((m) => (
           <div key={m.id} className={`bub ${m.mine ? 'mine' : ''}`}>
-            {m.text}
-            <span>{formatThaiTime(m.sentAt)}</span>
+            {m.photoUrl && <AuthImage path={m.photoUrl} alt="รูปภาพในแชท" className="chatphoto" />}
+            {m.text && <div>{m.text}</div>}
+            <span>{formatThaiTime(m.sentAt)} {m.mine && <i className={`ticks ${m.readAt ? 'read' : ''}`} aria-label={m.readAt ? 'อ่านแล้ว' : 'ส่งแล้ว'}>{m.readAt ? '✓✓' : '✓'}</i>}</span>
           </div>
         ))}
         {data && !data.length && <div className="sys">ยังไม่มีข้อความ</div>}
@@ -68,11 +79,13 @@ export function ChatPage() {
                 void send(text);
               }}
             >
+              <button type="button" className="attach" aria-label="แนบรูปภาพ" onClick={() => file.current?.click()}>＋</button>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความ" maxLength={1000} aria-label="ข้อความ" />
               <button className="snd" aria-label="ส่ง" disabled={!text.trim()}>
                 <IconSend />
               </button>
             </form>
+            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendPhoto(f); }} />
           </>
         ) : (
           <p className="note" style={{ textAlign: 'center' }}>

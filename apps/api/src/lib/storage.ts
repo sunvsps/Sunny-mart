@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 /**
  * File storage. Local disk for dev and the pilot; swap for an S3-compatible bucket
@@ -42,6 +43,30 @@ export class LocalStorage implements Storage {
 
   async remove(key: string) {
     await rm(this.path(key), { force: true });
+  }
+}
+
+/** Cloudflare R2 storage through its S3-compatible API. */
+export class R2Storage implements Storage {
+  private readonly client: S3Client;
+  constructor(private readonly bucket: string, endpoint: string, accessKeyId: string, secretAccessKey: string) {
+    this.client = new S3Client({ region: 'auto', endpoint, credentials: { accessKeyId, secretAccessKey } });
+  }
+  async put(area: 'public' | 'private' | 'secure', ext: string, data: Buffer) {
+    const key = `${area}/${randomUUID()}.${ext}`;
+    await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: data, ContentType: MIME_BY_EXT[ext] ?? 'application/octet-stream' }));
+    return key;
+  }
+  async get(key: string) {
+    try {
+      const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return result.Body ? Buffer.from(await result.Body.transformToByteArray()) : null;
+    } catch {
+      return null;
+    }
+  }
+  async remove(key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 }
 

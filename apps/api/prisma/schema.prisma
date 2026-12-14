@@ -143,6 +143,7 @@ model Post {
  tag String
  title String
  body String
+ photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
  comments Comment[]
  likes PostLike[]
@@ -156,6 +157,7 @@ model Comment {
  authorId String @db.Uuid
  author User @relation(fields:[authorId],references:[id])
  body String
+ photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
  @@index([postId,createdAt])
 }
@@ -543,6 +545,8 @@ model ChatMessage {
   orderId   String    @db.Uuid @map("order_id")
   senderId  String    @db.Uuid @map("sender_id")
   text      String
+  photoKey  String?   @map("photo_key")
+  readAt    DateTime? @map("read_at")
   sentAt    DateTime  @default(now()) @map("sent_at")
   expiresAt DateTime? @map("expires_at")
 
@@ -561,6 +565,7 @@ model Review {
   shopId     String?   @db.Uuid @map("shop_id")
   rating     Int
   tags       String[]  @default([])
+  photoUrls  String[]  @default([]) @map("photo_urls")
   text       String?
   /// The shop may reply once (UC-17)
   reply      String?
