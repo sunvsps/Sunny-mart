@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { BottomNav, CartFab, Toaster } from './components/ui';
 import type { OrderDto, Paged } from '@sunnymart/shared';
 import { useApi } from './lib/hooks';
-import { toast } from './lib/hooks';
 import { useAuth } from './lib/auth';
 import { CartProvider } from './lib/cart';
 import { AdminPage } from './pages/Admin';
