@@ -6,8 +6,8 @@ import { api } from '../lib/api';
 import { toast, useAction, useApi } from '../lib/hooks';
 
 type Health = { ordersToday: number; openShops: number; slipsWaiting: number; openReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number; dbMs: number; uptimeSeconds: number; requests: number; errors: number };
-type ReportRow = { id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string; room: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null };
-type UserRow = { id: string; nickname: string; room: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[] };
+type ReportRow = { id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null };
+type UserRow = { id: string; nickname: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[] };
 type AuditRow = { id: string; action: string; targetType: string; targetId: string | null; reason: string | null; at: string; actor: string; after: unknown };
 
 const askReason = (what: string) => {
@@ -66,7 +66,7 @@ function ReportsTab() {
             <b>{REPORT_REASONS[r.reason] ?? r.reason}</b>
             <span className="pill">{r.status === 'open' ? 'ใหม่' : 'กำลังดู'}</span>
           </div>
-          <div className="note">โดย {r.reporter.nickname} ห้อง {r.reporter.room} · {formatThaiDateTime(r.createdAt)}</div>
+          <div className="note">โดย {r.reporter.nickname} · {formatThaiDateTime(r.createdAt)}</div>
           {r.order && <Link to={`/order/${r.order.id}`}>ออเดอร์ #{r.order.number} {r.order.shop?.name}</Link>}
           {r.listing && <Link to={`/listing/${r.listing.id}`}>ประกาศ: {r.listing.title}</Link>}
           {r.detail && <p>{r.detail}</p>}
@@ -104,12 +104,12 @@ function UsersTab() {
   const [phones, setPhones] = useState<Record<string, string>>({});
   return (
     <section className="sec">
-      <input type="search" placeholder="ค้นหาชื่อเล่น เลขห้อง หรือเบอร์ 4 ตัวท้าย" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาสมาชิก" />
+      <input type="search" placeholder="ค้นหาชื่อเล่นหรือเบอร์ 4 ตัวท้าย" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาสมาชิก" />
       {!data && <Loading />}
       {data?.map((u) => (
         <article key={u.id} className="hc">
           <div className="kv">
-            <b>{u.nickname} · ห้อง {u.room}</b>
+            <b>{u.nickname}</b>
             <span className={`pill ${u.status === 'active' ? 'pill-ok' : 'pill-bad'}`}>{u.status === 'active' ? 'ใช้งาน' : 'พักบัญชี'}</span>
           </div>
           <div className="note">

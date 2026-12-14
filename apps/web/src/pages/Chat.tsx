@@ -23,7 +23,7 @@ export function ChatPage() {
   }, [data?.length]);
   if (!o) return <Loading />;
   const seller = o.viewerRole === 'seller';
-  const other = seller ? `${o.buyer.nickname} · ห้อง ${o.buyer.room}` : `${o.shop?.name ?? o.seller.nickname} · ห้อง ${o.seller.room}`;
+  const other = seller ? o.buyer.nickname : (o.shop?.name ?? o.seller.nickname);
 
   const send = async (raw: string) => {
     const t = raw.trim();

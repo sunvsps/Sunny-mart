@@ -28,7 +28,7 @@ export function ListingPage() {
       <section className="pad">
         <h2>{l.title}</h2>
         <div className="price big"><Money satang={l.priceSatang} /></div>
-        <div className="note">ห้อง {l.seller.room} · {l.seller.nickname} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span></div>
+        <div className="note">{l.seller.nickname} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span></div>
         {l.description && <p>{l.description}</p>}
         <p className="note">
           รับของ: {l.pickup.map((z) => ZONE_LABELS[z]).join(' / ')} · เหลือ {l.qty}

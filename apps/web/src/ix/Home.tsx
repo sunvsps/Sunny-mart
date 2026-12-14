@@ -107,7 +107,7 @@ export function HomePage() {
 
       <section className="sec">
         <h2>
-          {L('ร้านที่คุณอาจชอบ', 'You may like')}
+          {L('ร้านอาหารในคอนโด', 'Condo restaurants')}
           {more('/food')}
         </h2>
         <div className="hm">

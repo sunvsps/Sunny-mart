@@ -102,7 +102,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         action: 'user.register',
         targetType: 'user',
         targetId: u.id,
-        after: { nickname: u.nickname, room: u.room, building: u.building },
+        after: { nickname: u.nickname, building: u.building },
         ip: req.ip,
       });
       return u;

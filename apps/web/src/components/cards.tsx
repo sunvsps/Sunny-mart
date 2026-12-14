@@ -44,7 +44,7 @@ export function ShopCard({ shop }: { shop: ShopCardDto }) {
                 <span className="stars">★</span> {shop.rating.avg} ({shop.rating.count}) ·{' '}
               </>
             )}
-            {shop.ownerNickname} ห้อง {shop.ownerRoom}
+            {shop.ownerNickname}
           </div>
           <div className="meta">
             <OpenText shop={shop} /> · {shop.category} · {shop.menuCount} เมนู
@@ -94,7 +94,7 @@ export function RoundCard({ shop }: { shop: ShopCardDto }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <b>{shop.name}</b>
         <div className="meta">
-          {shop.ownerNickname} ห้อง {shop.ownerRoom}
+          {shop.ownerNickname}
         </div>
         {r && (
           <div className="meta">
@@ -160,7 +160,7 @@ export function ListingCard({ l }: { l: ListingDto }) {
         <h3>{l.title}</h3>
         <div className="price">{formatBaht(l.priceSatang)}</div>
         <div className="meta">
-          {l.seller.nickname} · ห้อง {l.seller.room}
+          {l.seller.nickname}
         </div>
       </div>
     </Link>
@@ -187,7 +187,7 @@ export function ShopResults({ q, shops }: { q: string; shops: ShopCardDto[] }) {
                     <span className="stars">★</span> {s.rating.avg} ({s.rating.count}) ·{' '}
                   </>
                 )}
-                {s.ownerNickname} ห้อง {s.ownerRoom}
+                {s.ownerNickname}
               </span>
               <span className="meta" style={{ display: 'block' }}>
                 <OpenText shop={s} /> · ส่งฟรีในคอนโด

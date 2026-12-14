@@ -18,7 +18,7 @@ export function OrdersPage() {
           <div className="meta">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</div>
           <div className="meta">
             {seg === 'buyer' ? 'จาก ' : 'ลูกค้า '}
-            {w.nickname} · ห้อง {w.room} · {formatBaht(o.totalSatang)} · {formatThaiTime(o.placedAt)}
+            {w.nickname} · {formatBaht(o.totalSatang)} · {formatThaiTime(o.placedAt)}
           </div>
           <StatusPill order={o} />
           {seg === 'buyer' && o.status === 'completed' && o.shop && <span className="qa" style={{ marginLeft: 6 }}>สั่งอีกครั้ง</span>}
