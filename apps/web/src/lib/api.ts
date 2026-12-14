@@ -90,7 +90,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 }
 
 /** Absolute URL for an API path (images, downloads). */
-export const apiUrl = (path: string) => (path.startsWith('http') ? path : `${BASE}${path}`);
+export const apiUrl = (path: string) => ((path.startsWith('http') || path.startsWith('/demo-images/')) ? path : `${BASE}${path}`);
 
 /** multipart upload with one image under "photo" plus text fields. */
 export async function upload<T>(path: string, file: Blob, fields: Record<string, string> = {}, retry = true): Promise<T> {
