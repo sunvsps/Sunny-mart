@@ -48,10 +48,6 @@ export function ShopPage() {
   const shown: [string, MenuItemDto[]][] = qq ? [[`ผลการค้นหา “${qq}”`, shop.menu.filter((i) => i.name.includes(qq))]] : sections;
   const open = (it: MenuItemDto) => (shop.orderable && !out(it) ? setPicked(it) : toast(shop.orderable ? 'เมนูนี้หมดแล้ว' : 'ร้านยังไม่เปิดรับออเดอร์'));
   const jump = (k: string) => {
-    if (k === 'rv') {
-      nav(`/shop/${shop?.id}/reviews`);
-      return;
-    }
     setTab(k);
     document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -176,6 +172,22 @@ export function ShopPage() {
             )}
           </div>
         ))}
+        <h2 id="sec-rv">รีวิวทั้งหมดจากผู้ซื้อจริง</h2>
+        {shop.reviews.length ? (
+          shop.reviews.map((rv, i) => (
+            <div key={i} className="rev">
+              <span className="stars">{'★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating)}</span> <b>{rv.reviewer}</b> <span className="meta">· ซื้อแล้ว</span>
+              {rv.text && <div>{rv.text}</div>}
+              {rv.reply && (
+                <div className="reply">
+                  <b>ร้านตอบกลับ:</b> {rv.reply}
+                </div>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="meta">ยังไม่มีรีวิว รีวิวเขียนได้เฉพาะคนที่ซื้อและได้รับของแล้วเท่านั้น</p>
+        )}
       </div>
       <div style={{ height: 70 }} />
 
@@ -207,7 +219,7 @@ export function ShopPage() {
 
 /** Rating summary and review cards in a swipe row (prototype `revStrip`). */
 function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void }) {
-  if (!shop.rating) return null;
+  if (!shop.reviews.length || !shop.rating) return null;
   return (
     <div className="rvsec">
       <button className="rvhead" onClick={onJump}>
@@ -216,7 +228,8 @@ function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void
         </span>
         <span className="rvgo">›</span>
       </button>
-      {shop.reviews.length > 0 && <div className="rvrow">
+      <Link className="btn g" style={{ margin: '8px 0' }} to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมดจากผู้ซื้อจริง</Link>
+      <div className="rvrow">
         {shop.reviews.slice(0, 8).map((rv, i) => (
           <div key={i} className="rvcard">
             <div>
@@ -229,8 +242,7 @@ function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void
             </div>
           </div>
         ))}
-      </div>}
-      <Link className="btn g" style={{ margin: '8px 0' }} to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมดจากผู้ซื้อจริง</Link>
+      </div>
     </div>
   );
 }
