@@ -1,3 +1,2 @@
-ALTER TABLE "chat_messages" ADD COLUMN "photo_key" TEXT;
-ALTER TABLE "chat_messages" ADD COLUMN "read_at" TIMESTAMP(3);
-ALTER TABLE "reviews" ADD COLUMN "photo_urls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+-- The preceding 20261214130000_chat_review_media migration already adds
+-- these fields. Keep this migration as a no-op to preserve deployed history.

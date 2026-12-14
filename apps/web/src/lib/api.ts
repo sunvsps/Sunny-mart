@@ -44,7 +44,7 @@ export async function refreshSession(): Promise<boolean> {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'include',
-      body: storedRefreshToken() ? JSON.stringify({ refreshToken: storedRefreshToken() }) : undefined,
+      body: JSON.stringify(storedRefreshToken() ? { refreshToken: storedRefreshToken() } : {}),
     });
     if (!res.ok) {
       tokenStore.set(null);

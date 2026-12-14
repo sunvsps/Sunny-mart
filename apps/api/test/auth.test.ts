@@ -103,11 +103,11 @@ describe('phone OTP signup and login', () => {
     const registered = await register();
     const cookie = registered.headers['set-cookie'];
     expect(cookie).toContain('HttpOnly');
-    expect(registered.json()).not.toHaveProperty('refreshToken');
+    expect(registered.json().refreshToken).toEqual(expect.any(String));
     expect(registered.json().me.id).toMatch(/^[a-f0-9-]{36}$/);
-    const r1 = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: Array.isArray(cookie) ? cookie[0] : cookie } });
+    const r1 = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: registered.json().refreshToken } });
     expect(r1.statusCode).toBe(200);
-    expect(r1.json()).not.toHaveProperty('refreshToken');
+    expect(r1.json().refreshToken).toEqual(expect.any(String));
     const reuse = await ctx.app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: Array.isArray(cookie) ? cookie[0] : cookie } });
     expect(reuse.statusCode).toBe(401);
   });

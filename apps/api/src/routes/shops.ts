@@ -83,7 +83,6 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
         photoUrls: r.photoUrls,
         createdAt: r.createdAt.toISOString(),
         reviewer: r.reviewer.nickname,
-        photoUrls: r.photoUrls,
       })),
     };
   });

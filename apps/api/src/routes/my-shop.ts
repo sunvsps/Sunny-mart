@@ -85,7 +85,6 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
         photoUrls: r.photoUrls,
         createdAt: r.createdAt.toISOString(),
         reviewer: r.reviewer.nickname,
-        photoUrls: r.photoUrls,
       })),
       promptpayId: shop.promptpayId,
       gpBps: shop.gpBps,
