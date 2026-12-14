@@ -98,11 +98,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .ph{display:block;width:100%;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:14px;background:var(--card);display:grid;place-items:center;color:var(--mut);cursor:pointer;overflow:hidden}
 .fx .ph img{width:100%;height:100%;object-fit:cover}
 .fx .onb{min-height:100vh;display:flex;flex-direction:column}
-.fx .onb .top{position:relative;padding:40px 20px 36px}
-.fx .onb .lang{position:absolute;right:20px;top:40px}
-.fx .onb .lang{display:flex;background:#1d1a10;border-radius:999px;padding:3px;z-index:1}
-.fx .onb .lang button{border:0;background:none;color:#fff;font:600 13px Prompt;border-radius:999px;padding:5px 10px;cursor:pointer;min-height:32px}
-.fx .onb .lang button.on{background:var(--sun);color:#1d1a10}
+.fx .onb .top{padding:48px 20px 36px}
 .fx .onb .top h1{font-size:38px;line-height:1.05;margin:16px 0 8px}
 .fx .onb form{padding:8px 20px 30px}
 .fx .hidden{display:none}
@@ -322,12 +318,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .btn[disabled]{opacity:.45;cursor:default}
 .fx .zcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;background:var(--card)}
 .fx .zh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.fx .zh b{font:700 17px Prompt;color:#1f4fd1}
-.fx .zph img{width:100%;min-height:260px;max-height:520px;object-fit:cover;border-radius:12px;display:block}
-.fx .chatphoto{display:block;width:220px;max-width:100%;border-radius:12px;margin:-2px -2px 6px;max-height:280px;object-fit:cover}
-.fx .ticks{font-style:normal;color:#aaa;margin-left:4px;font-size:12px;letter-spacing:-3px}.fx .ticks.read{color:#2684ff}
-.fx .attach{border:0;background:none;font-size:24px;width:38px;height:40px;cursor:pointer}
-.fx .review-upload{display:block;border:1.5px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;cursor:pointer;text-align:center;font-weight:400}
-.fx .review-photos{display:flex;gap:8px;margin-top:8px;overflow:auto}.fx .review-photos img{width:72px;height:72px;border-radius:10px;object-fit:cover}
+.fx .zph{max-width:100%;}.fx .zph img{width:100%;min-height:260px;max-height:520px;object-fit:cover;border-radius:12px;display:block}
 .fx .zr{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
 .fx .slot{width:64px;padding:6px 8px;text-align:center}
 .fx .tick{border:2px solid #1f4fd1;background:var(--card);color:#1f4fd1;border-radius:10px;padding:6px 10px;font:700 13px Prompt;cursor:pointer;white-space:nowrap}.fx .tick.on{background:#1f4fd1;color:#fff}
@@ -349,7 +340,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .oc img.art,.fx .oc .ph-img.art{width:64px;height:64px;border-radius:12px;flex:none}
 .fx .card img.art,.fx .card .ph-img.art{aspect-ratio:1;width:100%;display:block}
 .fx img.hero,.fx .ph-img.hero{display:block;width:100%;aspect-ratio:4/3}
-.fx .shead img.hero,.fx .shead .ph-img.hero{height:180px;aspect-ratio:auto;object-fit:cover}
+.fx .shead img.hero,.fx .shead .ph-img.hero{aspect-ratio:2/1}
 .fx .sheet img.hero,.fx .sheet .ph-img.hero{aspect-ratio:16/10;border-radius:22px 22px 0 0}
 .fx .top .logo img{width:30px;height:30px}
 .fx a{color:inherit;text-decoration:none}
