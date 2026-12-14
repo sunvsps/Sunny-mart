@@ -37,6 +37,7 @@ const PATHS = {
   cmt: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   cal: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
   bag: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
+  bell: 'M6 17h12l-1.5-2v-4a4.5 4.5 0 0 0-9 0v4zM10 20h4',
   wand: 'M4 20L16 8M14 4v2M18 8h2M18 4l-1.5 1.5M12 2v1',
 } as const;
 export type IcName = keyof typeof PATHS | 'star' | 'heartF';

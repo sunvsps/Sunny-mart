@@ -12,11 +12,13 @@ import { CONDO_NAME } from '../components/Logo';
 import { IconSun } from '../components/icons';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useLang } from '../lib/lang';
 
 type Step = { kind: 'phone' } | { kind: 'otp'; phone: string; devCode?: string } | { kind: 'profile'; signupToken: string };
 
 export function LoginPage() {
   const { signIn } = useAuth();
+  const { lang, setLang } = useLang();
   const [step, setStep] = useState<Step>({ kind: 'phone' });
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,10 @@ export function LoginPage() {
         <div className="logo">
           <IconSun />
           ตลาดลูกบ้าน
+        </div>
+        <div className="lang" role="group" aria-label="Language">
+          <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>TH</button>
+          <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
         </div>
         <div className="condo">{CONDO_NAME}</div>
         <h1>{head.h}</h1>
