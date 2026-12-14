@@ -62,6 +62,7 @@ function Shell() {
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
+        <div key={loc.pathname} className="route-transition">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
@@ -111,6 +112,7 @@ function Shell() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </div>
         {!hideFab && <CartFab low={!showNav && LOW_FAB.test(loc.pathname)} />}
         {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
       </div>
