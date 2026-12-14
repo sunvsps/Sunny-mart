@@ -20,6 +20,9 @@ const schema = z.object({
   DATA_ENCRYPTION_KEY: key32,
   PHONE_HASH_KEY: key32,
   SMS_PROVIDER: z.enum(['console']).default('console'),
+  // Explicit opt-in for QA only. Keeps production cookie/CORS behavior while
+  // allowing the console sender to return a test OTP before a real SMS gateway exists.
+  QA_ALLOW_CONSOLE_SMS: z.string().default('false').transform((value) => value === 'true'),
   DEFAULT_CONDO_ID: defaultCondoId,
   UPLOAD_DIR: z.string().default('./uploads-dev'),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
@@ -33,8 +36,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment:\n${issues}`);
   }
-  if (parsed.data.NODE_ENV === 'production' && parsed.data.SMS_PROVIDER === 'console') {
-    throw new Error('SMS_PROVIDER=console is not allowed in production');
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.SMS_PROVIDER === 'console' && !parsed.data.QA_ALLOW_CONSOLE_SMS) {
+    throw new Error('SMS_PROVIDER=console is not allowed in production unless QA_ALLOW_CONSOLE_SMS=true');
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.WEB_ORIGIN.split(',').some((origin) => !origin.trim().startsWith('https://'))) {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');
