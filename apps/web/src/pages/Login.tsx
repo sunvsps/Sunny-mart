@@ -55,7 +55,7 @@ export function LoginPage() {
     step.kind === 'otp'
       ? { h: en ? 'Enter your OTP' : 'ใส่รหัส OTP', p: en ? `A 6-digit code was sent by SMS to ${maskPhone(step.phone)}` : `ส่ง SMS รหัส 6 หลักไปที่ ${maskPhone(step.phone)}` }
       : step.kind === 'profile'
-        ? { h: en ? 'Welcome!' : 'ยินดีต้อนรับ!', p: en ? 'Add your nickname and room so neighbours know who they are trading with.' : 'บอกชื่อเล่นและเลขห้อง เพื่อนบ้านจะได้รู้ว่าซื้อขายกับใคร' }
+        ? { h: en ? 'Welcome!' : 'ยินดีต้อนรับ!', p: en ? 'Your room number is used for membership and private order handling; it is not shown to other members.' : 'เลขห้องใช้ยืนยันลูกบ้านและจัดการออเดอร์ส่วนตัว ระบบจะไม่แสดงให้สมาชิกคนอื่นเห็น' }
         : { h: en ? 'Your neighbourhood marketplace' : 'ตลาดของลูกบ้าน ในคอนโดเรา', p: en ? 'Order food from neighbours, buy and sell household items, and pick up in Building A or B.' : 'สั่งอาหารจากครัวเพื่อนบ้าน ซื้อขายเฟอร์นิเจอร์และของใช้ รับของที่ตึก A หรือ B ไม่มีค่าส่ง' };
 
   return (

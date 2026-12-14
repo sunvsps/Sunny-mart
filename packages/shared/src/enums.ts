@@ -16,6 +16,9 @@ export type ShopMode = (typeof SHOP_MODES)[number];
 export const SHOP_STATUSES = ['open', 'busy', 'paused'] as const;
 export type ShopStatus = (typeof SHOP_STATUSES)[number];
 
+export const SHOP_AVAILABILITY_MODES = ['schedule', 'manual'] as const;
+export type ShopAvailabilityMode = (typeof SHOP_AVAILABILITY_MODES)[number];
+
 export const ORDER_STATUSES = [
   'pending', // waiting for the shop to accept (auto-cancel after 15 min)
   'accepted', // shop is preparing

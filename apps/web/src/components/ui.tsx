@@ -42,21 +42,21 @@ export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: nu
       {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
       {item('/food/orders', <IconBag />, L('รายการ', 'Orders'), buyerBadge)}
       {item('/food/chat', <IconChat />, L('แชท', 'Chat'))}
-      {item('/seller', <IconShop />, L('ร้านอาหารของฉัน', 'My restaurant'), sellerBadge)}
+      {item('/seller', <IconShop />, L('ร้านของฉัน', 'My shop'), sellerBadge)}
     </nav>
   );
 }
 
 /** Floating cart button, shown whenever something is in any basket (prototype `.cfab`). */
 export function CartFab({ low }: { low?: boolean }) {
-  const { shops, count, totalSatang } = useCart();
+  const { count, totalSatang } = useCart();
   const nav = useNavigate();
   if (!count) return null;
   return (
-    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`รถเข็นของฉัน ${count} รายการ จาก ${shops.length} ร้าน`}>
+    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`ตะกร้า ${count} รายการ รวม ${formatBaht(totalSatang)}`}>
       <IconCart />
       <i>{count}</i>
-      <span>{shops.length > 1 ? `${shops.length} ร้าน` : formatBaht(totalSatang)}</span>
+      <span>{formatBaht(totalSatang)}</span>
     </button>
   );
 }

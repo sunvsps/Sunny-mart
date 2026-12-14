@@ -117,7 +117,7 @@ export function MarketItem() {
             <h2>{l.title}</h2>
             <b className="price">{formatBaht(l.priceSatang)}</b>
             <span>
-              {l.seller.nickname} · {l.seller.room} · {L('เหลือ', 'Available')} {l.qty}
+              {l.seller.nickname} · {L('เหลือ', 'Available')} {l.qty}
             </span>
             {l.description}
             {l.closeAt && (

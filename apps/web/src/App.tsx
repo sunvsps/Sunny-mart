@@ -1,6 +1,6 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
-import { BottomNav, CartFab, Toaster } from './components/ui';
+import { BottomNav, Toaster } from './components/ui';
 import type { OrderDto, Paged } from '@sunnymart/shared';
 import { useApi } from './lib/hooks';
 import { toast } from './lib/hooks';
@@ -35,8 +35,6 @@ import { ShopSettingsPage } from './pages/seller/Settings';
 
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
 const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
-/** Pages with their own bottom bar: the cart button sits lower there (prototype `.cfab.low`). */
-const LOW_FAB = /^\/(shop|cart|order|listing|sell|search|browse|seller\/menu)/;
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
 const IX = /^\/($|orders$|me$|notifications$|market|svc|board)/;
 
@@ -58,7 +56,6 @@ function Shell() {
     }
     previousNew.current = next;
   }, [counts.data?.new]);
-  const hideFab = ix || loc.pathname.startsWith('/sell/') || loc.pathname.startsWith('/cart') || /^\/shop\//.test(loc.pathname) || /\/chat$/.test(loc.pathname);
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
@@ -111,7 +108,6 @@ function Shell() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        {!hideFab && <CartFab low={!showNav && LOW_FAB.test(loc.pathname)} />}
         {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
       </div>
     </div>

@@ -2,7 +2,7 @@ import { formatBaht, formatThaiTime, type MyShopDto, type OrderDto, type Paged, 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CountdownPill, dayLabel } from '../../components/cards';
-import { IconBack, IconEye, IconGear } from '../../components/icons';
+import { IconBack, IconEye, IconSun } from '../../components/icons';
 import { ErrorBox, Img, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
@@ -43,14 +43,14 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   const [lockMsg, setLockMsg] = useState(false);
   const sales = useApi<SalesSummaryDto>('/my/sales?range=today&pageSize=1', { pollMs: 30_000 });
 
-  const setStatus = (status: 'open' | 'busy' | 'paused') =>
-    run(async () => setShop(await api<MyShopDto>('/my/shop/status', { body: { status } })), status === 'open' ? 'เปิดรับออเดอร์แล้ว' : status === 'busy' ? 'ตั้งเป็นยุ่ง 15 นาที' : 'พักร้านแล้ว')
+  const setStatus = (status: 'open' | 'busy' | 'paused' | 'schedule') =>
+    run(async () => setShop(await api<MyShopDto>('/my/shop/status', { body: { status } })), status === 'schedule' ? 'ใช้เวลาเปิด–ปิดร้านแล้ว' : status === 'open' ? 'เปิดรับออเดอร์แล้ว' : status === 'busy' ? 'ตั้งเป็นยุ่ง 15 นาที' : 'พักร้านแล้ว')
       .then(() => setStmenu(false))
       .catch(() => undefined);
   const setMode = (mode: 'now' | 'round') =>
     run(async () => setShop(await api<MyShopDto>('/my/shop/mode', { body: { mode } })), mode === 'round' ? 'เปลี่ยนเป็นร้านรอบส่งแล้ว' : 'เปลี่ยนเป็นร้านปกติแล้ว').catch(() => undefined);
   const locked = shop.mode === 'round' && shop.modeLock.locked;
-  const st = STATUS[shop.status];
+  const st = shop.availabilityMode === 'schedule' && shop.status === 'paused' ? ['ปิดตามเวลาเปิดร้าน', 'closed'] as const : STATUS[shop.status];
   const t = sales.data?.totals;
   const offCount = shop.menu.filter((m) => m.soldOut !== 'no').length;
 
@@ -78,7 +78,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
           </div>
         ) : (
           <div className="hmhint">
-            {shop.mode === 'now' ? 'ลูกค้าสั่งเมื่อไหร่ก็ได้ในเวลาเปิด คุณกดรับทีละออเดอร์ ทำแล้ววางของ' : 'ลูกค้าจองล่วงหน้าจนถึงเวลาปิดรับ แล้วคุณทำและส่งพร้อมกันทีเดียว'}
+            {shop.mode === 'now' ? shop.availabilityMode === 'schedule' ? 'เปิด–ปิดรับออเดอร์ตามเวลาในตั้งค่าร้าน คุณกดรับทีละออเดอร์ ทำแล้ววางของ' : 'รับออเดอร์ตามสถานะที่เลือก เปิดรับนอกเวลาได้ คุณกดรับทีละออเดอร์ ทำแล้ววางของ' : 'ลูกค้าจองล่วงหน้าจนถึงเวลาปิดรับ แล้วคุณทำและส่งพร้อมกันทีเดียว'}
             {locked && (
               <>
                 {' · '}
@@ -98,19 +98,20 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
               <div className="stpick">
                 {(
                   [
-                    ['open', 'เปิดรับออเดอร์ตามปกติ'],
+                    ['schedule', 'ตามเวลาเปิด–ปิดร้าน'],
+                    ['open', 'เปิดรับออเดอร์ (เปิดนอกเวลาได้)'],
                     ['busy', 'ยุ่ง: บอกลูกค้าว่าได้ของช้าลง 15 นาที'],
                     ['paused', 'พักร้าน: ซ่อนปุ่มสั่งชั่วคราว'],
                   ] as const
                 ).map(([k, n]) => (
-                  <button key={k} className={shop.status === k ? 'on' : ''} disabled={busy} onClick={() => setStatus(k)}>
+                  <button key={k} className={(k === 'schedule' ? shop.availabilityMode === 'schedule' : shop.availabilityMode === 'manual' && shop.status === k) ? 'on' : ''} disabled={busy} onClick={() => setStatus(k)}>
                     {n}
                   </button>
                 ))}
               </div>
             )}
             {shop.status === 'busy' && shop.busyUntil && <div className="hmhint">ยุ่งถึง {formatThaiTime(shop.busyUntil)} แล้วกลับเป็นเปิดรับเอง</div>}
-            {!shop.orderable && shop.status !== 'paused' && <div className="hmhint">ตอนนี้อยู่นอกเวลาเปิดร้าน ลูกค้ายังสั่งไม่ได้</div>}
+            {shop.availabilityMode === 'schedule' && shop.status === 'paused' && <div className="hmhint">ปิดตามเวลาเปิดร้าน ลูกค้าจะสั่งได้อีกครั้งเมื่อถึงเวลาเปิด</div>}
           </>
         )}
       </div>
@@ -188,7 +189,7 @@ function NewOrderAlert() {
       <span>
         <b>ออเดอร์ใหม่ {nw.length} รายการ</b>
         <div className="meta">
-          #{o.number} · {o.buyer.nickname} ห้อง {o.buyer.room} · {formatBaht(o.totalSatang)}
+          #{o.number} · {o.buyer.nickname} · {formatBaht(o.totalSatang)}
         </div>
         <div className="meta">กด “รับออเดอร์” ในรายการด้านล่างได้เลย</div>
       </span>
@@ -212,7 +213,7 @@ function HubHead({ shop }: { shop: MyShopDto }) {
         มุมมองลูกค้า
       </Link>
       <Link className="hb i" to="/seller/settings" aria-label="ตั้งค่าร้าน">
-        <IconGear />
+        <IconSun />
       </Link>
     </div>
   );
@@ -301,7 +302,7 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
     <Link className="hc" to={`/order/${o.id}`} style={{ display: 'block' }}>
       <div className="kv" style={{ padding: 0 }}>
         <b>
-          #{o.number} · {o.buyer.nickname} ห้อง {o.buyer.room}
+          #{o.number} · {o.buyer.nickname}
         </b>
         <span className="meta">{ago(o.placedAt)}</span>
       </div>
@@ -380,7 +381,7 @@ function InviteText({ shop }: { shop: MyShopDto }) {
     .join('\n');
   const text = r
     ? `🛵 ${shop.name} เปิด${r.name}\nสั่งได้ถึง ${formatThaiTime(r.cutAt)} · ส่ง ${formatThaiTime(r.deliverAt)}\n\n${menuLines}\n\nสั่งในแอป ตลาดลูกบ้าน วางของที่ตึก A/B จ่าย PromptPay ตอนได้ของ\n👉 ${link}`
-    : `🍳 ${shop.name} (ห้อง ${shop.ownerRoom}) เปิดรับออเดอร์แล้ว${shop.hours ? ` ${shop.hours.open}-${shop.hours.close}` : ''}\n\n${menuLines}\n\nสั่งในแอป ตลาดลูกบ้าน ไม่มีค่าส่ง วางของที่ตึก A/B\n👉 ${link}`;
+    : `🍳 ${shop.name} เปิดรับออเดอร์แล้ว${shop.hours ? ` ${shop.hours.open}-${shop.hours.close}` : ''}\n\n${menuLines}\n\nสั่งในแอป ตลาดลูกบ้าน ไม่มีค่าส่ง วางของที่ตึก A/B\n👉 ${link}`;
   return (
     <div>
       <p className="meta" style={{ margin: '6px 0 0' }}>บอทโพสต์ในกลุ่มไม่ได้ เลยเตรียมข้อความให้ คัดลอกแล้วไปวางใน OpenChat ได้เลย ลูกค้ากดลิงก์แล้วเข้าหน้าร้านคุณทันที</p>

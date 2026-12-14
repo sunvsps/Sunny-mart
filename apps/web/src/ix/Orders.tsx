@@ -1,10 +1,10 @@
 import { formatBaht, type BookingDto, type OrderDto, type Paged } from '@sunnymart/shared';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { orderHeadline } from '../components/ui';
 import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
-import { Ic } from './icons';
+import { TileArt } from './icons';
 import { Footer, Ix, MAIN_NAV } from './kit';
 
 type Cat = 'food' | 'market' | 'svc';
@@ -25,6 +25,8 @@ export const BOOKING_ST: Record<BookingDto['status'], [string, string]> = {
 /** "รายการ": everything I bought or booked, every category, buyer side only. */
 export function MainOrdersPage() {
   const { L, lang } = useLang();
+  const [search] = useSearchParams();
+  const historyOnly = search.get('view') === 'history';
   const [f, setF] = useState<'all' | Cat>('all');
   const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=active&pageSize=50', { pollMs: 20_000 });
   const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=past&pageSize=50');
@@ -71,8 +73,8 @@ export function MainOrdersPage() {
   const CATN: Record<Cat, [string, string]> = { food: ['อาหาร', 'Food'], market: ['ซื้อขาย', 'Market'], svc: ['บริการ', 'Service'] };
   const row = (r: Row) => (
     <Link key={r.key} className="row" to={r.to}>
-      <div className="av" style={{ background: r.cat === 'food' ? 'var(--sun)' : r.cat === 'market' ? 'var(--blue)' : 'var(--mint)', borderRadius: 12 }}>
-        <Ic n={r.cat === 'food' ? 'bag' : r.cat === 'market' ? 'store' : 'cal'} />
+      <div className="av" style={{ background: r.cat === 'food' ? 'var(--sun)' : r.cat === 'market' ? 'var(--blue)' : '#eee', borderRadius: 12 }}>
+        <TileArt k={r.cat} />
       </div>
       <div className="b">
         <div className="meta">
@@ -92,9 +94,10 @@ export function MainOrdersPage() {
     <Ix>
       <div className="bar">
         <h2 style={{ paddingLeft: 8 }}>
-          {L('รายการของฉัน', 'My orders')}
+          {historyOnly ? L('ประวัติรายการ', 'Order history') : L('รายการของฉัน', 'My orders')}
           <small>{L('ทุกอย่างที่ซื้อและจองไว้ รวมไว้ที่เดียว', 'Everything you bought or booked')}</small>
         </h2>
+        <Link className="ib t" to={historyOnly ? '/orders' : '/orders?view=history'}>{historyOnly ? L('รายการทั้งหมด', 'All orders') : L('ประวัติรายการ', 'Order history')}</Link>
       </div>
       <div className="chips">
         {(
@@ -111,10 +114,12 @@ export function MainOrdersPage() {
         ))}
       </div>
       <div className="sec">
+        {!historyOnly && <>
         <h2>{L('กำลังดำเนินการ', 'In progress')}</h2>
         {on.map(row)}
         {!on.length && <p className="hint">{L('ไม่มีรายการค้าง', 'Nothing in progress')}</p>}
-        <h2>{L('ประวัติ', 'History')}</h2>
+        </>}
+        {!historyOnly && <h2>{L('ประวัติ', 'History')}</h2>}
         {done.map(row)}
         {!done.length && <p className="hint">{L('ยังไม่มีประวัติ', 'No history yet')}</p>}
         <p className="hint">{L('หน้านี้แสดงเฉพาะฝั่งที่คุณเป็นผู้ซื้อ ยอดขายของร้านดูในร้านของแต่ละหมวด', "Only purchases show here. Your sales live in each category's shop page.")}</p>

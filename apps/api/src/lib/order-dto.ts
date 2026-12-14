@@ -2,10 +2,10 @@ import type { OrderDto, Zone } from '@sunnymart/shared';
 import type { Prisma, User } from '../db.js';
 
 export const orderInclude = {
-  shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true, room: true } } } },
-  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true, room: true } } } },
+  shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true } } } },
+  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true } } } },
   round: { select: { id: true, name: true, deliverAt: true } },
-  buyer: { select: { id: true, nickname: true, room: true, building: true } },
+  buyer: { select: { id: true, nickname: true, building: true } },
   items: true,
   deliveryPhoto: true,
   payment: true,
@@ -23,7 +23,7 @@ export function viewerRole(o: OrderFull, user: Pick<User, 'id' | 'role'>): Order
 }
 
 export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date()): OrderDto {
-  const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '', room: '' };
+  const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '' };
   const chatOpen = !o.endedAt || o.endedAt.getTime() + 12 * 3600_000 > now.getTime();
   return {
     id: o.id,

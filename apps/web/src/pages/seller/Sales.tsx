@@ -84,7 +84,7 @@ export function SalesPage() {
               {data.chase.map((c) => (
                 <div className="tr" key={c.orderId}>
                   <span>
-                    <b>ห้อง {c.room}</b> · {c.buyer} · {formatBaht(c.totalSatang)}
+                    {c.buyer} · {formatBaht(c.totalSatang)}
                     <br />
                     <span className="meta">{c.paymentStatus === 'slip_uploaded' ? 'ส่งสลิปมาแล้ว' : c.droppedAt ? `วางของ ${formatThaiTime(c.droppedAt)}` : 'ยังไม่จ่าย'}</span>
                   </span>
@@ -143,7 +143,7 @@ export function SalesPage() {
               data.orders.items.map((o) => (
                 <Link key={o.id} className="kv posrow" to={`/order/${o.id}`}>
                   <span>
-                    {formatThaiTime(o.placedAt)} · {o.buyer.nickname} {o.buyer.room}
+                    {formatThaiTime(o.placedAt)} · {o.buyer.nickname}
                     {o.round && (
                       <span className="rtag2" style={{ margin: '0 0 0 4px' }}>
                         🛵 {o.round.name}

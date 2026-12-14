@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { notify } from '../lib/notifications.js';
 
-const person = { select: { id: true, nickname: true, room: true } };
+const person = { select: { id: true, nickname: true } };
 const idOf = (params: unknown) => z.object({ id: z.string() }).parse(params).id;
 const bookingInclude = { buyer: person, provider: { select: { id: true, name: true, ownerId: true } } };
 const channel = z.enum(['service', 'market']);
@@ -13,7 +13,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('preHandler', app.authenticate);
   app.get('/services', async (req) => {
     const rows = await db.provider.findMany({ where: { owner: { condoId: req.user!.condoId, status: 'active' } }, include: { owner: person, packages: true } });
-    return rows.map((p) => ({ ...p, rating: null }));
+    return rows.map((p) => ({ ...p, owner: { id: p.owner.id, nickname: p.owner.nickname }, rating: null }));
   });
   app.get('/notifications', async (req) => {
     return db.notification.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: 'desc' }, take: 50 });

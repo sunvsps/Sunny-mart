@@ -94,7 +94,7 @@ export function ShopPage() {
               <span className="stars">★</span> {shop.rating.avg} ({shop.rating.count} รีวิว) ·{' '}
             </>
           )}
-          {shop.ownerNickname} ห้อง {shop.ownerRoom}
+          {shop.ownerNickname}
         </div>
         <div className="meta">
           <span className={shop.orderable ? 'open' : 'closed'}>{shop.orderable ? 'เปิดอยู่' : 'ปิดแล้ว'}</span>
@@ -178,7 +178,7 @@ export function ShopPage() {
                       {it.name} {it.recommended && <span className="rec">แนะนำ</span>}
                     </div>
                     <b>{formatBaht(it.priceSatang)}</b>
-                    {it.soldOut !== 'no' && <span className="pill cancel"> {it.soldOut === 'today' ? 'หมดวันนี้' : 'หมด'}</span>}
+                    {it.soldOut !== 'no' && <span className="pill cancel">หมดแล้ว</span>}
                     {it.soldOut === 'no' && it.remaining != null && (it.remaining ? <span className="left">เหลือ {it.remaining}</span> : <span className="pill cancel"> เต็มแล้ว</span>)}
                     {it.description && <div className="meta">{it.description}</div>}
                   </div>
@@ -197,7 +197,7 @@ export function ShopPage() {
         <div className="cartbar">
           <Link className="btn y" to={`/cart/${shop.id}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>
-              ตะกร้า · {mineCount} รายการ · {shop.name}
+              ตะกร้า · {mineCount} รายการ
             </span>
             <span>{formatBaht(mineTotal)}</span>
           </Link>

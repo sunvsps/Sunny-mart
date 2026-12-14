@@ -9,7 +9,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { orderInclude, toOrderDto } from '../lib/order-dto.js';
 import { notify } from '../lib/notifications.js';
 
-const include = { seller: { select: { id: true, nickname: true, room: true } } } satisfies Prisma.ListingInclude;
+const include = { seller: { select: { id: true, nickname: true } } } satisfies Prisma.ListingInclude;
 type Row = Prisma.ListingGetPayload<{ include: typeof include }>;
 
 const toDto = (l: Row): ListingDto => ({
@@ -111,7 +111,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
       include: orderInclude,
     });
     await audit(db, { condoId: l.condoId, actorId: req.user!.id, action: 'order.create', targetType: 'order', targetId: order.id, after: { listingId: l.id, totalSatang: total }, ip: req.ip });
-    await notify(db, { userId: l.sellerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: `มีออเดอร์ใหม่จากห้อง ${req.user!.room}`, href: `/order/${order.id}` });
+    await notify(db, { userId: l.sellerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: 'มีออเดอร์ใหม่จากลูกบ้าน', href: `/order/${order.id}` });
     reply.status(201);
     return toOrderDto(order, 'buyer');
   });

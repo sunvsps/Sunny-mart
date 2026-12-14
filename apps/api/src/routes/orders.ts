@@ -163,7 +163,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           after: { shopId: shop.id, roundId: round?.id ?? null, totalSatang: subtotal, lines: lines.length },
           ip: req.ip,
         });
-        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: `มีออเดอร์ใหม่จากห้อง ${buyer.room}`, href: `/order/${order.id}` });
+        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: 'มีออเดอร์ใหม่จากลูกบ้าน', href: `/order/${order.id}` });
         ids.push(order.id);
       }
       return ids;
@@ -444,11 +444,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/my/reviews', async (req) => {
     const rows = await db.review.findMany({
       where: { OR: [{ shop: { ownerId: req.user!.id } }, { order: { listing: { sellerId: req.user!.id } } }] },
-      include: { reviewer: { select: { nickname: true, room: true } }, order: { select: { number: true } } },
+      include: { reviewer: { select: { nickname: true } }, order: { select: { number: true } } },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, photoUrls: r.photoUrls, reply: r.reply, reviewer: r.reviewer.nickname, reviewerRoom: r.reviewer.room, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
+    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, photoUrls: r.photoUrls, reply: r.reply, reviewer: r.reviewer.nickname, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
   });
 
   app.post('/reports', async (req, reply) => {

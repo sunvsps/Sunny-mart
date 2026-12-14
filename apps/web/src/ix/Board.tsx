@@ -130,7 +130,7 @@ export function Topic() {
           <article className="topic-post">
             <TagChip k={p.tag} />
             <h1>{p.title}</h1>
-            <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{p.author.room} · {ago(p.createdAt)}</small></div></div>
+            <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{ago(p.createdAt)}</small></div></div>
             {p.body && <p className="topic-post-body">{p.body}</p>}
             {!!p.photoUrls?.length && <div className="post-photos">{p.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบกระทู้" />)}</div>}
             <div className="topic-actions">
@@ -153,7 +153,7 @@ export function Topic() {
             {!p.commentList.length && <p className="topic-empty">{L('ยังไม่มีความคิดเห็น มาเริ่มคุยกันได้เลย', 'No replies yet. Start the conversation.')}</p>}
             {p.commentList.map((c) => (
               <article className="topic-comment" key={c.id}>
-                <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{c.author.room} · {ago(c.createdAt)}</small></div></header>
+                <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{ago(c.createdAt)}</small></div></header>
                 <p>{c.body}</p>
                 {!!c.photoUrls?.length && <div className="post-photos">{c.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบคำตอบ" />)}</div>}
                 <div className="thread-actions">

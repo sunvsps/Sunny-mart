@@ -156,7 +156,7 @@ function Booking({ b, seller = false, reload }: { b: BookingDto; seller?: boolea
         #{b.number} · {L(...BOOKING_ST[b.status])}
       </small>
       <h3>{b.packageName}</h3>
-      {seller ? b.buyer.nickname + ' · ' + b.buyer.room : b.provider.name}
+      {seller ? b.buyer.nickname : b.provider.name}
       <b>
         {new Date(b.startAt).toLocaleString(lang, { timeZone: 'Asia/Bangkok' })} · {b.minutes} {L('นาที', 'min')} · {formatBaht(b.priceSatang)}
       </b>
