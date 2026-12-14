@@ -1,15 +1,16 @@
-import { ZONE_LABELS, formatBaht, type OrderDto } from '@sunnymart/shared';
+import { ZONE_LABELS, formatBaht, formatThaiTime, type OrderDto } from '@sunnymart/shared';
 import { useState } from 'react';
 import { api, upload } from '../lib/api';
 import { useAction, useNow } from '../lib/hooks';
 import { dropText } from './OrderBits';
-import { AuthImage, PhotoPicker, Sheet } from './ui';
+import { AuthImage, DeliveryPhotoButton, PhotoPicker, Sheet } from './ui';
 
 const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
 export function SellerOrderActions({ order, onChange }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean }) {
   const { busy, run } = useAction();
+  const [viewPhoto, setViewPhoto] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [slot, setSlot] = useState(order.slot ?? '');
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -57,7 +58,13 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           </>
         )}
         <label>รูปถ่ายของที่วาง</label>
-        <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture />
+        <div className="delivery-photo-controls">
+          <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture compact label="ถ่ายรูป / เลือกรูป" />
+          {photo && <button type="button" className="btn g" onClick={() => setViewPhoto(true)}>ดูรูป</button>}
+        </div>
+        <Sheet open={viewPhoto} onClose={() => setViewPhoto(false)} title="รูปของที่วาง">
+          {photo && <img className="delivery-photo-preview" src={photo.url} alt="รูปของที่วางก่อนส่ง" />}
+        </Sheet>
         <div style={{ height: 10 }} />
         <button
           className="btn y"
@@ -99,9 +106,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
             <div className="box">
               <b>วางของไว้ที่ {dropText(order)}</b>
               {order.deliveryPhotoUrl && (
-                <div className="zph" style={{ marginTop: 8 }}>
-                  <AuthImage path={order.deliveryPhotoUrl} alt="รูปของที่วาง" />
-                </div>
+                <DeliveryPhotoButton path={order.deliveryPhotoUrl} />
               )}
               <p className="meta">
                 {!order.payRequestedAt
@@ -129,6 +134,18 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
       </>
     );
   }
-  if (order.status === 'completed') return <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว</p>;
+  if (order.status === 'completed')
+    return (
+      <>
+        {order.deliveryPhotoUrl && (
+          <div className="box">
+            <b>ของวางไว้ที่ {dropText(order)}</b>
+            <DeliveryPhotoButton path={order.deliveryPhotoUrl} />
+            {order.droppedAt && <div className="meta">วางเมื่อ {formatThaiTime(order.droppedAt)}</div>}
+          </div>
+        )}
+        <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว</p>
+      </>
+    );
   return null;
 }

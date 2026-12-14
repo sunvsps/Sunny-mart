@@ -142,12 +142,12 @@ export function StatusPill({ order }: { order: OrderDto }) {
 }
 
 /** Camera-first photo picker; compresses before handing the blob over (prototype `.ph`). */
-export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties }) {
+export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style, compact = false }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties; compact?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="ph" style={style} onClick={() => ref.current?.click()}>
-        {value ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {label}</span>}
+      <button type="button" className={compact ? "ph ph-compact" : "ph"} style={style} onClick={() => ref.current?.click()}>
+        {value && !compact ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {value ? "เปลี่ยนรูป" : label}</span>}
       </button>
       <input
         ref={ref}
@@ -182,6 +182,18 @@ export function AuthImage({ path, alt, className }: { path: string; alt: string;
   return src ? <img src={src} alt={alt} className={className} /> : <div className={`ph-img ${className ?? ''}`} style={{ fontSize: 14 }}>กำลังโหลดรูป…</div>;
 }
 
+export function DeliveryPhotoButton({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn g" onClick={() => setOpen(true)}>ดูรูปของที่วาง</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="รูปของที่วาง">
+        <div className="delivery-photo-view"><AuthImage path={path} alt="รูปของที่ร้านวางไว้" /></div>
+      </Sheet>
+    </>
+  );
+}
+
 export const Img = ({ src, alt, className }: { src: string | null; alt: string; className?: string }) =>
   src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`ph-img ${className ?? ''}`} aria-hidden>🍱</div>;
 
@@ -205,7 +217,7 @@ export function Empty({ title, children }: { icon?: string; title: string; child
 /** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
 export function Segmented<T extends string>({ value, options, onChange, label, four, flash, flashKey }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean; flash?: T; flashKey?: number }) {
   return (
-    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
+    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length},1fr)` }}>
       {options.map((o) => (
         <button key={`${o.value}${o.value === flash ? flashKey : ''}`} role="tab" aria-selected={value === o.value} className={`${value === o.value ? 'on' : ''} ${o.value === flash ? 'flash' : ''}`} onClick={() => onChange(o.value)}>
           {o.label}

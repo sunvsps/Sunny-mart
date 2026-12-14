@@ -271,7 +271,12 @@ model Shop {
   busyUntil   DateTime?  @map("busy_until")
   /// { "open": "08:00", "close": "20:00" } in Bangkok time, null = no fixed hours
   hours       Json?
-  promptpayId String     @map("promptpay_id")
+  paymentMethod PaymentMethod @default(promptpay) @map("payment_method")
+  promptpayId String?    @map("promptpay_id")
+  promptpayName String?  @map("promptpay_name")
+  bankName    String?    @map("bank_name")
+  bankAccountName String? @map("bank_account_name")
+  bankAccountNo String?   @map("bank_account_no")
   /// Delivery zones the shop serves: A, B, door (หน้าห้อง)
   zones       String[]   @default(["A", "B"])
   /// Pre-order: collect money before cooking (decision #11)
@@ -438,6 +443,11 @@ enum PaymentStatus {
   not_received
 }
 
+enum PaymentMethod {
+  promptpay
+  bank
+}
+
 model Order {
   id            String      @id @default(uuid()) @db.Uuid
   /// Human-friendly number shown to shop and buyer, e.g. #1042
@@ -527,13 +537,18 @@ model DeliveryPhoto {
   @@map("delivery_photos")
 }
 
-/// The app never holds money: the buyer pays the seller's PromptPay directly.
+/// The app never holds money: the buyer pays the seller directly via PromptPay or bank transfer.
 model Payment {
   id           String        @id @default(uuid()) @db.Uuid
   orderId      String        @db.Uuid @unique @map("order_id")
   amountSatang Int           @map("amount_satang")
   /// EMVCo PromptPay payload rendered as the QR
-  qrPayload    String        @map("qr_payload")
+  qrPayload    String?       @map("qr_payload")
+  method       PaymentMethod @default(promptpay)
+  promptpayName String?      @map("promptpay_name")
+  bankName     String?       @map("bank_name")
+  bankAccountName String?    @map("bank_account_name")
+  bankAccountNo String?     @map("bank_account_no")
   /// Encrypted object-storage key of the slip image. Kept 1 year, admin-only.
   slipKeyEnc   String?       @map("slip_key_enc")
   status       PaymentStatus @default(awaiting_slip)

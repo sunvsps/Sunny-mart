@@ -30,11 +30,24 @@ export async function maybeComplete(tx: Tx, orderId: string) {
   return false;
 }
 
-/** Creates the payment row with the seller's PromptPay QR for the exact amount. */
-export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'totalSatang'>, promptpayId: string) {
+type PaymentInfo = { method: 'promptpay' | 'bank'; promptpayId: string | null; promptpayName?: string | null; bankName?: string | null; bankAccountName?: string | null; bankAccountNo?: string | null };
+
+/** Create the order's payment details from the seller's configured payment methods. */
+export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'totalSatang'>, info: PaymentInfo) {
   const existing = await tx.payment.findUnique({ where: { orderId: order.id } });
   if (existing) return existing;
+  if (info.method === 'promptpay' && (!info.promptpayId || !info.promptpayName)) throw new Error('กรุณาตั้งค่า PromptPay และชื่อผู้รับเงิน');
+  if (info.method === 'bank' && (!info.bankName || !info.bankAccountName || !info.bankAccountNo)) throw new Error('กรุณาตั้งค่าบัญชีธนาคารให้ครบ');
   return tx.payment.create({
-    data: { orderId: order.id, amountSatang: order.totalSatang, qrPayload: promptPayPayload(promptpayId, order.totalSatang) },
+    data: {
+      orderId: order.id,
+      amountSatang: order.totalSatang,
+      method: info.method,
+      qrPayload: info.method === 'promptpay' && info.promptpayId ? promptPayPayload(info.promptpayId, order.totalSatang) : null,
+      promptpayName: info.method === 'promptpay' ? info.promptpayName : null,
+      bankName: info.method === 'bank' ? info.bankName : null,
+      bankAccountName: info.method === 'bank' ? info.bankAccountName : null,
+      bankAccountNo: info.method === 'bank' ? info.bankAccountNo : null,
+    },
   });
 }
