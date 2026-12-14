@@ -158,8 +158,7 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const distance = () => {
     const pts = [...pointers.current.values()];
-    if (pts.length < 2) return 0;
-    return Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+    return pts.length >= 2 ? Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y) : 0;
   };
   const clamp = (x: number, y: number, zoom = z) => {
     const el = box.current;
@@ -195,7 +194,7 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
     <Sheet open onClose={onCancel}>
       <h2>{L('ครอปรูป', 'Crop photo')}</h2>
       <p className="hint" style={{ margin: 0 }}>
-        {L('ลากเพื่อเลื่อน ใช้นิ้วสองนิ้วเพื่อซูม', 'Drag to move, pinch with two fingers to zoom')}
+        {L('ลากเพื่อเลื่อน ใช้นิ้วสองนิ้วบีบเข้า-ออกเพื่อซูม', 'Drag to move, pinch in or out with two fingers to zoom')}
       </p>
       <div
         ref={box}

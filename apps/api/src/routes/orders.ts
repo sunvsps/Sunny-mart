@@ -218,7 +218,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   /** Badge counts for the seller home tabs. */
   app.get('/orders/seller-counts', async (req) => {
     const me = req.user!.id;
-    const base = { shop: { ownerId: me } };
+    const base: Prisma.OrderWhereInput = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
     const [n, c, p] = await Promise.all([
       db.order.count({ where: { ...base, ...sellerTabs.new } }),
       db.order.count({ where: { ...base, ...sellerTabs.cooking } }),
@@ -390,7 +390,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
     const msgs = await db.chatMessage.findMany({ where: { orderId: o.id }, orderBy: { sentAt: 'asc' }, take: 500 });
     await db.chatMessage.updateMany({ where: { orderId: o.id, senderId: { not: req.user!.id }, readAt: null }, data: { readAt: new Date() } });
-    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, photoUrl: m.photoKey ? `/files/chat/${m.photoKey.split('/').pop()}` : null, readAt: m.readAt?.toISOString() ?? null, sentAt: m.sentAt.toISOString(), mine: m.senderId === req.user!.id }));
+    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, photoUrl: m.photoKey ? `/files/chat/${m.photoKey.split('/').pop()}` : null, sentAt: m.sentAt.toISOString(), readAt: m.readAt?.toISOString() ?? null, mine: m.senderId === req.user!.id }));
   });
 
   app.post('/orders/:id/messages', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -402,7 +402,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       data: { orderId: o.id, senderId: req.user!.id, text, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null },
     });
     reply.status(201);
-    return { id: m.id, senderId: m.senderId, text, photoUrl: null, readAt: null, sentAt: m.sentAt.toISOString(), mine: true };
+    return { id: m.id, senderId: m.senderId, text: m.text, photoUrl: null, sentAt: m.sentAt.toISOString(), readAt: null, mine: true };
   });
 
   app.post('/orders/:id/messages/photo', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -413,7 +413,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const key = await storage.put('private', file!.ext, file!.data);
     const m = await db.chatMessage.create({ data: { orderId: o.id, senderId: req.user!.id, text: '', photoKey: key, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null } });
     reply.status(201);
-    return { id: m.id, senderId: m.senderId, text: '', photoUrl: `/files/chat/${key.split('/').pop()}`, readAt: null, sentAt: m.sentAt.toISOString(), mine: true };
+    return { id: m.id, senderId: m.senderId, text: '', photoUrl: `/files/chat/${key.split('/').pop()}`, sentAt: m.sentAt.toISOString(), readAt: null, mine: true };
   });
 
   // ───── reviews (UC-17) and reports ─────
