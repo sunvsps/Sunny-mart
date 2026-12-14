@@ -12,8 +12,8 @@ export function OrdersPage() {
   const row = (o: OrderDto) => {
     const w = seg === 'buyer' ? o.seller : o.buyer;
     return (
-      <Link key={o.id} className="oc" to={`/order/${o.id}`}>
-        <div style={{ flex: 1 }}>
+      <div key={o.id} className="oc">
+        <Link className="ocmain" to={`/order/${o.id}`}>
           <b>{o.shop?.name ?? o.listing?.title}</b>
           <div className="meta">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</div>
           <div className="meta">
@@ -21,9 +21,13 @@ export function OrdersPage() {
             {w.nickname} · {formatBaht(o.totalSatang)} · {formatThaiTime(o.placedAt)}
           </div>
           <StatusPill order={o} />
-          {seg === 'buyer' && o.status === 'completed' && o.shop && <span className="qa" style={{ marginLeft: 6 }}>สั่งอีกครั้ง</span>}
-        </div>
-      </Link>
+        </Link>
+        {seg === 'buyer' && o.status === 'completed' && o.shop && (
+          <Link className="qa" to={`/shop/${o.shop.id}`} aria-label={`สั่งอีกครั้งจาก ${o.shop.name}`}>
+            สั่งอีกครั้ง
+          </Link>
+        )}
+      </div>
     );
   };
   return (

@@ -121,11 +121,11 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
       <div className="mseg" role="tablist">
         <button role="tab" aria-selected={m === 'now'} className={m === 'now' ? 'on' : ''} onClick={() => setM('now')}>
           <b>⚡ {L('สั่งได้เลย', 'Order now')}</b>
-          <span>{L('ทำทันที ได้ของใน 20–45 นาที', 'Ready in 20–45 min')} · {now.length} {L('ร้าน', 'shops')}</span>
+          <span>{L('ทำทันที ได้ของใน 20–45 นาที', 'Ready in 20–45 min')}</span>
         </button>
         <button role="tab" aria-selected={m === 'round'} className={m === 'round' ? 'on r' : 'r'} onClick={() => setM('round')}>
           <b>🛵 {L('พรีออเดอร์ รอบส่ง', 'Pre-order')}</b>
-          <span>{L('สั่งล่วงหน้า ส่งตามเวลา', 'Scheduled delivery')} · {rd.length} {L('ร้าน', 'shops')}</span>
+          <span>{L('สั่งล่วงหน้า ส่งตามเวลา', 'Scheduled delivery')}</span>
         </button>
       </div>
       {m === 'now' ? (

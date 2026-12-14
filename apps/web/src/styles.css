@@ -111,6 +111,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .seg button{border:0;background:none;border-radius:9px;min-height:42px;cursor:pointer;font-family:Prompt}
 .fx .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
 .fx .oc{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:start}
+.fx .ocmain{flex:1;min-width:0;color:inherit;text-decoration:none}
 .fx .oc .art{width:64px;height:64px;border-radius:12px;flex:none}
 .fx .radio{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;background:var(--card);font-weight:400;margin-top:0}
 .fx .radio input{width:20px;height:20px;flex:none}
