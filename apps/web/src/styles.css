@@ -88,21 +88,6 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .review-rating{flex:none;border-radius:999px;padding:5px 13px;background:#fff7c7;color:#754b20;font-size:16px;font-weight:600}
 .fx .review-card p{font-size:18px;line-height:1.55;margin:12px 0 0;white-space:pre-wrap}
 .fx .review-reply{margin-top:12px;padding:10px 12px;background:#fafafa;border-radius:12px;color:#595963}
-.fx .review-skeleton i{display:block;border-radius:999px;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:review-shimmer 1.25s ease-in-out infinite}
-.fx .review-skeleton{justify-content:space-between}
-.fx .review-skeleton i:first-child{width:84px;height:88px;border-radius:14px}
-.fx .review-skeleton i:nth-child(2){flex:1;height:14px;margin:0 12px}
-.fx .review-skeleton i:last-child{width:48px;height:30px}
-.fx .review-skeleton-filters{display:flex;gap:10px;margin:28px 0 32px}
-.fx .review-skeleton-filters i{width:112px;height:38px;border-radius:999px;background:#eeeef0;animation:review-shimmer 1.25s ease-in-out infinite}
-.fx .review-skeleton-filters i:first-child{width:128px}
-.fx .review-skeleton-card{display:flex;flex-direction:column;gap:12px;min-height:150px}
-.fx .review-skeleton-card i{height:14px;width:68%;border-radius:999px;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:review-shimmer 1.25s ease-in-out infinite}
-.fx .review-skeleton-card i:first-child{width:46%;height:20px}
-.fx .review-skeleton-card i:last-child{width:86%;height:42px;border-radius:12px}
-.fx .review-loading-label{position:absolute;left:-9999px}
-@keyframes review-shimmer{to{background-position-x:-220%}}
-@media(prefers-reduced-motion:reduce){.fx .review-skeleton i,.fx .review-skeleton-filters i,.fx .review-skeleton-card i{animation:none}}
 @media(max-width:520px){.fx .shop-reviews-content{padding:20px 16px 36px}.fx .review-summary{gap:14px;padding:16px 12px;min-height:142px}.fx .review-score{min-width:100px}.fx .review-score strong{font-size:36px}.fx .review-stars{font-size:17px}.fx .review-score span{font-size:13px}.fx .review-card{padding:18px}.fx .review-card h3{font-size:19px}.fx .review-card time{font-size:14px}.fx .review-card p{font-size:16px}}
 .fx .pill{display:inline-block;font-size:13px;border-radius:999px;padding:3px 10px;background:var(--soft)}
 .fx .pill.done{background:#d9f3e4;color:var(--ok)}
