@@ -115,17 +115,30 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
   app.patch('/my/shop', async (req) => {
     const shop = await myShop(req);
     const body = shopUpsertBody.partial().parse(req.body);
-    await db.shop.update({ where: { id: shop.id }, data: { ...body, hours: body.hours === null ? Prisma.DbNull : body.hours } });
+    const hoursChanged = body.hours !== undefined && JSON.stringify(body.hours) !== JSON.stringify(shop.hours);
+    await db.shop.update({
+      where: { id: shop.id },
+      data: {
+        ...body,
+        hours: body.hours === null ? Prisma.DbNull : body.hours,
+        ...(hoursChanged ? { availabilityMode: 'schedule', status: 'open', busyUntil: null } : {}),
+      },
+    });
     return loadMyShop(req);
   });
 
-  /** UC-14: open / busy (+15 min) / paused. */
+  /** Switch to a manual state, or return to opening-hour scheduling. */
   app.post('/my/shop/status', async (req) => {
     const shop = await myShop(req);
-    const { status } = z.object({ status: z.enum(['open', 'busy', 'paused']) }).parse(req.body);
+    const { status } = z.object({ status: z.enum(['open', 'busy', 'paused', 'schedule']) }).parse(req.body);
+    const scheduled = status === 'schedule';
     await db.shop.update({
       where: { id: shop.id },
-      data: { status, busyUntil: status === 'busy' ? new Date(Date.now() + 15 * 60_000) : null },
+      data: {
+        availabilityMode: scheduled ? 'schedule' : status === 'busy' ? shop.availabilityMode : 'manual',
+        status: scheduled ? 'open' : status,
+        busyUntil: status === 'busy' ? new Date(Date.now() + 15 * 60_000) : null,
+      },
     });
     return loadMyShop(req);
   });
@@ -293,7 +306,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
     const { round } = await myRound(req);
     const orders = await db.order.findMany({
       where: { roundId: round.id, status: { notIn: ['cancelled', 'rejected'] } },
-      include: { items: true, buyer: { select: { nickname: true, room: true } }, payment: true, deliveryPhoto: true },
+      include: { items: true, buyer: { select: { nickname: true } }, payment: true, deliveryPhoto: true },
       orderBy: { number: 'asc' },
     });
     const totals = new Map<string, number>();
@@ -309,7 +322,6 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
         orderId: o.id,
         number: o.number,
         buyer: o.buyer.nickname,
-        room: o.buyer.room,
         status: o.status,
         slot: o.slot,
         hasPhoto: !!o.deliveryPhoto,

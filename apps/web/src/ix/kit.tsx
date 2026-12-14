@@ -85,8 +85,8 @@ export function Avatar({ size = 44, name, src }: { size?: number; name?: string;
   );
 }
 
-/** Ratios offered by the cropper: menu and item photos can be 1:1, 4:3 or 3:4; shop, service and profile photos are square. */
-export type CropKind = 'square' | 'free' | 'round';
+/** Photos are always cropped to 1:1; round is only a circular avatar mask. */
+export type CropKind = 'square' | 'round';
 
 /**
  * Pick a photo from the device, then drag and zoom to frame it (prototype `pickSheet` + `drawCrop`).
@@ -133,7 +133,7 @@ export function PhotoCrop({ open, onClose, kind, onDone }: { open: boolean; onCl
       {open && src && (
         <Cropper
           src={src}
-          ratios={kind === 'free' ? [[1, '1:1'], [4 / 3, '4:3'], [3 / 4, '3:4']] : [[1, '1:1']]}
+          ratios={[[1, '1:1']]}
           round={kind === 'round'}
           onCancel={close}
           onDone={(b, u) => {

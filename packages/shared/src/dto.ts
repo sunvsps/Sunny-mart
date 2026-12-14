@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Building, OrderStatus, ShopMode, ShopStatus } from './enums.js';
+import type { Building, OrderStatus, ShopAvailabilityMode, ShopMode, ShopStatus } from './enums.js';
 import { normalizePromptPayId } from './promptpay.js';
 
 // ───────── inputs (validated on both sides) ─────────
@@ -123,7 +123,7 @@ export type MenuItemDto = {
   priceSatang: number;
   photoUrl: string;
   recommended: boolean;
-  soldOut: 'no' | 'today' | 'indefinite';
+  soldOut: 'no' | 'indefinite';
   optionGroups: OptionGroupDto[];
   /** Pre-order rounds only: remaining quantity, null = unlimited */
   remaining?: number | null;
@@ -146,11 +146,11 @@ export type ShopCardDto = {
   photoUrl: string | null;
   mode: ShopMode;
   status: ShopStatus;
+  availabilityMode: ShopAvailabilityMode;
   /** Can a buyer order right now (open, within hours, or a round still taking orders) */
   orderable: boolean;
   zones: Zone[];
   ownerId: string;
-  ownerRoom: string;
   ownerNickname: string;
   menuCount: number;
   /** Up to 3 dishes for the card preview, recommended first */
@@ -200,8 +200,8 @@ export type OrderDto = {
   shop: { id: string; name: string; mode: ShopMode } | null;
   listing: { id: string; title: string } | null;
   round: { id: string; name: string; deliverAt: string } | null;
-  buyer: { id: string; nickname: string; room: string; building: Building };
-  seller: { id: string; nickname: string; room: string };
+  buyer: { id: string; nickname: string; building: Building };
+  seller: { id: string; nickname: string };
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
   payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
@@ -226,7 +226,7 @@ export type ListingDto = {
   closeAt: string | null;
   deliverAt: string | null;
   status: 'active' | 'sold' | 'closed' | 'hidden';
-  seller: { id: string; nickname: string; room: string };
+  seller: { id: string; nickname: string };
   createdAt: string;
 };
 
@@ -234,7 +234,7 @@ export type SalesSummaryDto = {
   range: 'today' | '7d' | 'all';
   totals: { orders: number; paidSatang: number; outstandingSatang: number; gpSatang: number; netSatang: number };
   topItems: { name: string; qty: number; salesSatang: number }[];
-  chase: { orderId: string; number: number; buyer: string; room: string; totalSatang: number; paymentStatus: string; droppedAt: string | null }[];
+  chase: { orderId: string; number: number; buyer: string; totalSatang: number; paymentStatus: string; droppedAt: string | null }[];
   orders: { items: OrderDto[]; page: number; pageSize: number; total: number };
 };
 
@@ -267,7 +267,7 @@ export type ProviderCardDto = {
   category: ServiceCategory;
   photoUrl: string | null;
   description: string | null;
-  owner: { id: string; nickname: string; room: string };
+  owner: { id: string; nickname: string };
   rating: { avg: number; count: number } | null;
   packages: ServicePackageDto[];
 };
@@ -291,7 +291,7 @@ export type BookingDto = {
   packageName: string;
   note: string | null;
   provider: { id: string; name: string; ownerId: string };
-  buyer: { id: string; nickname: string; room: string };
+  buyer: { id: string; nickname: string };
   createdAt: string;
 };
 
@@ -312,13 +312,13 @@ export type PostCardDto = {
   title: string;
   body: string;
   photoUrls: string[];
-  author: { id: string; nickname: string; room: string };
+  author: { id: string; nickname: string };
   createdAt: string;
   likes: number;
   liked: boolean;
   comments: number;
 };
-export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string; room: string }; createdAt: string };
+export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string }; createdAt: string };
 export type PostDetailDto = PostCardDto & { commentList: (CommentDto & { replies: CommentDto[] })[] };
 
 // ───────── marketplace chat ─────────
@@ -327,7 +327,7 @@ export type ThreadDto = {
   id: string;
   kind: 'market' | 'service';
   about: string;
-  other: { id: string; nickname: string; room: string };
+  other: { id: string; nickname: string };
   last: { body: string; at: string } | null;
 };
 export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };

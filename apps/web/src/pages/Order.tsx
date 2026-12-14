@@ -40,7 +40,7 @@ export function OrderPage() {
   if (!o) return <Loading />;
   const seller = o.viewerRole === 'seller';
   const ended = o.status === 'cancelled' || o.status === 'rejected';
-  const other = seller ? { name: o.buyer.nickname, room: o.buyer.room } : { name: o.seller.nickname, room: o.seller.room };
+  const other = { name: seller ? o.buyer.nickname : o.seller.nickname };
   const [h1, h2] = buyerHead(o);
 
   return (
@@ -80,7 +80,7 @@ export function OrderPage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>{other.name}</b>
             <div className="meta">
-              {seller ? 'ลูกค้า' : 'ร้าน'} · ห้อง {other.room}
+              {seller ? 'ลูกค้า' : 'ร้าน'}
             </div>
           </div>
           {o.viewerRole !== 'admin' && (

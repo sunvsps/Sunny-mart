@@ -238,6 +238,11 @@ enum ShopStatus {
   paused
 }
 
+enum ShopAvailabilityMode {
+  schedule
+  manual
+}
+
 enum SoldOut {
   no
   today
@@ -262,6 +267,7 @@ model Shop {
   photoUrl    String?    @map("photo_url")
   mode        ShopMode   @default(now)
   status      ShopStatus @default(paused)
+  availabilityMode ShopAvailabilityMode @default(schedule) @map("availability_mode")
   busyUntil   DateTime?  @map("busy_until")
   /// { "open": "08:00", "close": "20:00" } in Bangkok time, null = no fixed hours
   hours       Json?

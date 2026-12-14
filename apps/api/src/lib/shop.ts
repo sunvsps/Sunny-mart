@@ -1,4 +1,4 @@
-import { bangkokStartOfDay, withinHours, type MenuItemDto, type RoundDto, type ShopCardDto, type ShopHours, type Zone } from '@sunnymart/shared';
+import { withinHours, type MenuItemDto, type RoundDto, type ShopCardDto, type ShopHours, type Zone } from '@sunnymart/shared';
 import type { Db, Prisma } from '../db.js';
 
 export const menuInclude = {
@@ -6,10 +6,9 @@ export const menuInclude = {
 } satisfies Prisma.MenuItemInclude;
 export type MenuItemFull = Prisma.MenuItemGetPayload<{ include: typeof menuInclude }>;
 
-/** "Sold out today" switches itself back on after Bangkok midnight. */
-export function effectiveSoldOut(item: { soldOut: 'no' | 'today' | 'indefinite'; soldOutAt: Date | null }, now = new Date()) {
-  if (item.soldOut === 'today' && item.soldOutAt && item.soldOutAt < bangkokStartOfDay(now)) return 'no' as const;
-  return item.soldOut;
+/** Legacy "today" rows remain sold out until the shop owner turns them back on. */
+export function effectiveSoldOut(item: { soldOut: 'no' | 'today' | 'indefinite'; soldOutAt: Date | null }, _now = new Date()) {
+  return item.soldOut === 'no' ? 'no' as const : 'indefinite' as const;
 }
 
 export function toMenuItemDto(item: MenuItemFull, remaining?: number | null): MenuItemDto {
@@ -33,16 +32,21 @@ export function toMenuItemDto(item: MenuItemFull, remaining?: number | null): Me
   };
 }
 
-type ShopForStatus = { mode: 'now' | 'round'; status: 'open' | 'busy' | 'paused'; busyUntil: Date | null; hours: unknown };
+type ShopForStatus = { mode: 'now' | 'round'; status: 'open' | 'busy' | 'paused'; availabilityMode: 'schedule' | 'manual'; busyUntil: Date | null; hours: unknown };
 
 /** Busy ends by itself after its 15 minutes. */
 export function effectiveStatus(shop: ShopForStatus, now = new Date()) {
-  if (shop.status === 'busy' && shop.busyUntil && shop.busyUntil < now) return 'open' as const;
-  return shop.status;
+  const busy = shop.status === 'busy' && !!shop.busyUntil && shop.busyUntil > now;
+  if (shop.availabilityMode === 'schedule') {
+    if (!withinHours(shop.hours as ShopHours, now)) return 'paused' as const;
+    return busy ? 'busy' as const : 'open' as const;
+  }
+  if (busy) return 'busy' as const;
+  return shop.status === 'busy' ? 'open' as const : shop.status;
 }
 
 export function isNowOrderable(shop: ShopForStatus, now = new Date()) {
-  return shop.mode === 'now' && effectiveStatus(shop, now) !== 'paused' && withinHours(shop.hours as ShopHours, now);
+  return shop.mode === 'now' && effectiveStatus(shop, now) !== 'paused';
 }
 
 export function isRoundOrderable(round: { status: string; cutAt: Date } | null | undefined, now = new Date()) {
@@ -75,7 +79,7 @@ export function toRoundDto(r: RoundFull, counts: Map<string, number>): RoundDto 
 }
 
 export const shopCardInclude = {
-  owner: { select: { room: true, nickname: true } },
+  owner: { select: { nickname: true } },
   rounds: { where: { status: 'open' }, orderBy: { cutAt: 'asc' }, take: 1 },
   menuItems: { where: { archivedAt: null }, orderBy: [{ recommended: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }], take: 3 },
   _count: { select: { menuItems: { where: { archivedAt: null } } } },
@@ -91,10 +95,10 @@ export function toShopCard(shop: ShopCardRow, rating: { avg: number; count: numb
     photoUrl: shop.photoUrl,
     mode: shop.mode,
     status: effectiveStatus(shop, now),
+    availabilityMode: shop.availabilityMode,
     orderable: shop.mode === 'now' ? isNowOrderable(shop, now) : !!open,
     zones: shop.zones as Zone[],
     ownerId: shop.ownerId,
-    ownerRoom: shop.owner.room,
     ownerNickname: shop.owner.nickname,
     menuCount: shop._count.menuItems,
     topItems: shop.menuItems.slice(0, 3).map((m) => ({ id: m.id, name: m.name, priceSatang: m.priceSatang, photoUrl: m.photoUrl })),

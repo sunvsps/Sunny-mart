@@ -8,7 +8,7 @@ import { formatBaht } from '@sunnymart/shared';
 import { ApiFailure, api, upload } from '../../lib/api';
 import { toast, useAction, useApi } from '../../lib/hooks';
 
-const SOLD_LABEL = { no: 'มีขาย', today: 'หมดวันนี้', indefinite: 'หมดไม่มีกำหนด' } as const;
+const SOLD_LABEL = { no: 'มีขาย', indefinite: 'หมดแล้ว' } as const;
 
 /** UC-15: menu list with one-tap sold-out. One "เพิ่มเมนูใหม่" button on top; no OpenChat import (ตลาดลูกบ้าน rule). */
 export function MenuManagePage() {
@@ -29,17 +29,6 @@ export function MenuManagePage() {
         <Link className="addm" to="/seller/menu/new">
           <IconPlus /> เพิ่มเมนูใหม่
         </Link>
-        <div className="legend">
-          <span className="sw demo">
-            <input type="checkbox" checked readOnly tabIndex={-1} aria-hidden="true" />
-            <span />
-          </span>
-          <div>
-            <b>สวิตช์ข้างเมนู = มีขาย / หมด</b>
-            <br />
-            ปิดเมื่อของหมด ลูกค้าจะเห็นป้าย “หมด” และสั่งเมนูนั้นไม่ได้ เปิดกลับเมื่อมีของ เมนูไม่ถูกลบ · แตะชื่อเมนูเพื่อแก้รูป ราคา และตัวเลือก
-          </div>
-        </div>
         {shop.data.menu.length === 0 && <div className="empty">ยังไม่มีเมนู</div>}
         {sections.map((sec) => (
           <div key={sec}>
@@ -60,28 +49,17 @@ export function MenuManagePage() {
                           </div>
                         )}
                         {m.photoUrl.includes('/sample/') && <div className="meta" style={{ fontSize: 12.5 }}>ยังใช้ภาพตัวอย่าง</div>}
-                        {m.soldOut !== 'no' && <span className="pill cancel">{m.soldOut === 'today' ? 'หมดวันนี้' : 'หมดไม่มีกำหนด'}</span>}
+                        {m.soldOut !== 'no' && <span className="pill cancel">หมดแล้ว</span>}
                       </div>
                     </Link>
                     <div className="swl">
                       <label className="sw">
-                        <input type="checkbox" checked={m.soldOut === 'no'} onChange={(e) => setSold(m, e.target.checked ? 'no' : 'today')} aria-label={`มีขาย ${m.name}`} />
+                        <input type="checkbox" checked={m.soldOut === 'no'} onChange={(e) => setSold(m, e.target.checked ? 'no' : 'indefinite')} aria-label={`มีขาย ${m.name}`} />
                         <span />
                       </label>
                       <small className={m.soldOut === 'no' ? '' : 'no'}>{m.soldOut === 'no' ? 'มีขาย' : 'หมด'}</small>
                     </div>
                   </div>
-                  {m.soldOut !== 'no' && (
-                    <div className="offc">
-                      <span className="meta">หมดถึง</span>
-                      <button className={m.soldOut === 'today' ? 'on' : ''} onClick={() => m.soldOut !== 'today' && setSold(m, 'today')}>
-                        วันนี้ (พรุ่งนี้เปิดเอง)
-                      </button>
-                      <button className={m.soldOut === 'indefinite' ? 'on' : ''} onClick={() => m.soldOut !== 'indefinite' && setSold(m, 'indefinite')}>
-                        ไม่มีกำหนด
-                      </button>
-                    </div>
-                  )}
                 </div>
               ))}
           </div>
@@ -316,7 +294,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
           </button>
         )}
       </form>
-      <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="free" onDone={(blob, url) => setPhoto({ blob, url })} />
+      <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="square" onDone={(blob, url) => setPhoto({ blob, url })} />
       <div className="foot">
         <button className="btn y" type="submit" form="amf" disabled={busy || !hasPhoto || !name.trim() || !priceOk}>
           {busy ? 'กำลังบันทึก…' : !hasPhoto ? 'ใส่รูปเมนูก่อน' : !name.trim() || !priceOk ? 'ใส่ชื่อและราคาก่อน' : bannedMsg ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และบันทึก' : existing ? 'บันทึกการแก้ไข' : 'บันทึกและเปิดขาย'}

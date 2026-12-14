@@ -80,7 +80,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       action: 'user.update_profile',
       targetType: 'user',
       targetId: user.id,
-      before: { nickname: before.nickname, room: before.room, building: before.building, avatarUrl: before.avatarUrl },
+      before: { nickname: before.nickname, building: before.building, avatarUrl: before.avatarUrl },
       after: body,
       ip: req.ip,
     });

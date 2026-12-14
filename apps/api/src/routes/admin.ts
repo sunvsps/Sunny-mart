@@ -43,7 +43,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const rows = await db.report.findMany({
       where: { reporter: { condoId: condo(req) }, ...(status ? { status } : { status: { in: ['open', 'reviewing'] } }) },
       include: {
-        reporter: { select: { id: true, nickname: true, room: true } },
+        reporter: { select: { id: true, nickname: true } },
         order: { select: { id: true, number: true, buyerId: true, shop: { select: { name: true, ownerId: true } }, listing: { select: { sellerId: true } } } },
         listing: { select: { id: true, title: true, status: true, sellerId: true } },
       },
@@ -70,7 +70,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   app.get('/admin/users', async (req) => {
     const { q } = z.object({ q: z.string().trim().max(30).optional() }).parse(req.query);
     const rows = await db.user.findMany({
-      where: { condoId: condo(req), ...(q ? { OR: [{ nickname: { contains: q, mode: 'insensitive' } }, { room: { contains: q, mode: 'insensitive' } }, { phoneLast4: q }] } : {}) },
+      where: { condoId: condo(req), ...(q ? { OR: [{ nickname: { contains: q, mode: 'insensitive' } }, { phoneLast4: q }] } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 100,
       include: { shops: { select: { id: true, name: true } } },
@@ -78,7 +78,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     return rows.map((u) => ({
       id: u.id,
       nickname: u.nickname,
-      room: u.room,
       building: u.building,
       status: u.status,
       role: u.role,
@@ -162,11 +161,11 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       .parse(req.query);
     const where = { condoId: condo(req), ...(action ? { action: { startsWith: action } } : {}) };
     const [rows, total] = await Promise.all([
-      db.auditLog.findMany({ where, include: { actor: { select: { nickname: true, room: true } } }, orderBy: { at: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      db.auditLog.findMany({ where, include: { actor: { select: { nickname: true } } }, orderBy: { at: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       db.auditLog.count({ where }),
     ]);
     return {
-      items: rows.map((r) => ({ ...r, id: r.id.toString(), at: r.at.toISOString(), actor: r.actor ? `${r.actor.nickname} (${r.actor.room})` : 'ระบบ' })),
+      items: rows.map((r) => ({ ...r, id: r.id.toString(), at: r.at.toISOString(), actor: r.actor?.nickname ?? 'ระบบ' })),
       page,
       pageSize,
       total,

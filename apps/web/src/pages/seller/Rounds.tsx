@@ -104,7 +104,7 @@ export function RoundNewPage() {
 type Summary = {
   round: RoundDto;
   totals: { name: string; qty: number }[];
-  byZone: Record<string, { orderId: string; number: number; buyer: string; room: string; status: string; slot: string | null; hasPhoto: boolean; payRequested: boolean; paymentStatus: string | null; totalSatang: number; items: { name: string; qty: number; options: string[]; note: string | null }[] }[]>;
+  byZone: Record<string, { orderId: string; number: number; buyer: string; status: string; slot: string | null; hasPhoto: boolean; payRequested: boolean; paymentStatus: string | null; totalSatang: number; items: { name: string; qty: number; options: string[]; note: string | null }[] }[]>;
   counts: { orders: number; dropped: number; payRequested: number; paid: number };
 };
 
@@ -122,7 +122,7 @@ export function RoundPage() {
   const refresh = () => { void s.reload(); void orders.reload(); };
   const toNotify = counts.dropped - counts.payRequested;
   const sheet = `${shop.data.name} · ${round.name}\nรวม ${counts.orders} ออเดอร์\n\n${totals.map((t) => `${t.name} ${t.qty}`).join('\n')}\n\n${Object.entries(s.data.byZone)
-    .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer} ห้อง ${o.room}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
+    .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
     .join('\n\n')}`;
   const link = `${location.origin}${location.pathname}#/shop/${shop.data.id}`;
   const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งในแอป ตลาดลูกบ้าน 👉 ${link}`;
@@ -188,7 +188,7 @@ export function RoundPage() {
                 .map((o) => (
                   <article key={o.id} className="hc seller">
                     <Link to={`/order/${o.id}`} className="kv">
-                      <b>#{o.number} · {o.buyer.nickname} ห้อง {o.buyer.room}</b>
+                      <b>#{o.number} · {o.buyer.nickname}</b>
                       <span className={`pill ${o.payment?.status === 'confirmed' ? 'pill-ok' : o.payment?.status === 'slip_uploaded' ? 'pill-act' : 'pill-wait'}`}>
                         {o.payment?.status === 'confirmed' ? 'จ่ายแล้ว' : o.payment?.status === 'slip_uploaded' ? 'รอตรวจสลิป' : o.payRequestedAt ? 'ยังไม่จ่าย' : o.droppedAt ? `วางแล้ว ช่อง ${o.slot}` : 'ยังไม่วาง'}
                       </span>
