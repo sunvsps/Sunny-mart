@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Loading, TopBar } from '../../components/ui';
+import { apiUrl } from '../../lib/api';
 import { api } from '../../lib/api';
 import { useAction, useApi } from '../../lib/hooks';
 
-type MyReview = { id: string; rating: number; tags: string[]; text: string | null; reply: string | null; reviewer: string; reviewerRoom: string; orderNumber: number };
+type MyReview = { id: string; rating: number; tags: string[]; text: string | null; photoUrls: string[]; reply: string | null; reviewer: string; reviewerRoom: string; orderNumber: number };
 
 /** รีวิวร้าน, opened from the shop hub's top row (prototype food.html `vMyRevs`). */
 export function ShopReviewsPage() {
@@ -23,6 +24,7 @@ export function ShopReviewsPage() {
           <div key={x.id} className="box">
             <span className="stars">{'★'.repeat(x.rating) + '☆'.repeat(5 - x.rating)}</span> <b>{x.reviewer}</b> <span className="meta">ห้อง {x.reviewerRoom}</span>
             {x.text && <div>{x.text}</div>}
+            {!!x.photoUrls?.length && <div className="review-photos">{x.photoUrls.map((p) => <img key={p} src={apiUrl(p)} alt="รูปจากรีวิว" />)}</div>}
             {x.tags.map((g) => (
               <span key={g} className="rtag">
                 {g}

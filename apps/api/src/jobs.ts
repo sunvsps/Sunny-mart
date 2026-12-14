@@ -28,7 +28,9 @@ export async function runJobs(deps: { db: Db; storage: Storage; cipher: FieldCip
   const closed = await db.round.updateMany({ where: { status: 'open', cutAt: { lte: now } }, data: { status: 'closed' } });
 
   // 3. Chat is hard-deleted 12h after the order ends (decision #16).
-  const chats = await db.chatMessage.deleteMany({ where: { expiresAt: { lte: now } } });
+  const expiredChats = await db.chatMessage.findMany({ where: { expiresAt: { lte: now } }, select: { id: true, photoKey: true } });
+  for (const chat of expiredChats) if (chat.photoKey) await storage.remove(chat.photoKey);
+  const chats = await db.chatMessage.deleteMany({ where: { id: { in: expiredChats.map((x) => x.id) } } });
 
   // 4. Slips are deleted 1 year after the order ends (decision #15).
   const expiredSlips = await db.payment.findMany({ where: { retainUntil: { lte: now }, slipKeyEnc: { not: null } }, select: { id: true, slipKeyEnc: true } });

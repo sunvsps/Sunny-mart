@@ -543,6 +543,8 @@ model ChatMessage {
   orderId   String    @db.Uuid @map("order_id")
   senderId  String    @db.Uuid @map("sender_id")
   text      String
+  photoKey  String?  @map("photo_key")
+  readAt    DateTime? @map("read_at")
   sentAt    DateTime  @default(now()) @map("sent_at")
   expiresAt DateTime? @map("expires_at")
 
@@ -561,6 +563,7 @@ model Review {
   shopId     String?   @db.Uuid @map("shop_id")
   rating     Int
   tags       String[]  @default([])
+  photoUrls  String[]  @default([]) @map("photo_urls")
   text       String?
   /// The shop may reply once (UC-17)
   reply      String?

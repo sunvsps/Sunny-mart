@@ -67,7 +67,7 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
           confirmedAt: o.payment.confirmedAt?.toISOString() ?? null,
         }
       : null,
-    review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply } : null,
+    review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply, photoUrls: o.review.photoUrls } : null,
     chatOpen,
     viewerRole: role,
   };
