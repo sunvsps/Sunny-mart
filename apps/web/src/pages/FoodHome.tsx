@@ -17,7 +17,7 @@ const KINDS = [
 ] as const;
 const KIND_TH = { food: 'อาหาร', dessert: 'ขนม/เบเกอรี่', drink: 'เครื่องดื่ม' } as const;
 
-/** อาหาร/เครื่องดื่ม home (prototype food.html `vHome`): search, kind chips, order-now / pre-order tabs. */
+/** อาหาร home (prototype food.html `vHome`): search, kind chips, order-now / pre-order tabs. */
 export function FoodHomePage() {
   const { L } = useLang();
   const [q, setQ] = useState('');
@@ -36,7 +36,7 @@ export function FoodHomePage() {
         <Link className="ib" to="/" aria-label="กลับหน้าแรกของแอป">
           <IconBack />
         </Link>
-        <h2>{L('อาหาร/เครื่องดื่ม', 'Food & drinks')}</h2>
+        <h2>{L('อาหาร', 'Food')}</h2>
       </div>
       <ActiveBanner orders={active.data?.items ?? []} />
       <div className="fsearch">
