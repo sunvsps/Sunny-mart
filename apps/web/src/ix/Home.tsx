@@ -7,7 +7,7 @@ import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic, TileArt, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
-import { PostRow, ProviderRow, type PostCardDto, type ProviderCardDto } from './cards';
+import { PostRow, type PostCardDto } from './cards';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -17,12 +17,12 @@ export function ItemCard({ l }: { l: ListingDto }) {
     <Link className="card" to={`/market/item/${l.id}`}>
       <img src={l.photoUrls[0] ? apiUrl(l.photoUrls[0]) : art('box', '#2f6fde')} alt="" />
       <div className="b">
-        {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
         <div className="price">{formatBaht(l.priceSatang)}</div>
         <h3>{l.title}</h3>
-        <div className="meta">
-          {L('ตึก ', 'Bldg ')}
-          {l.seller.room.slice(0, 1)} · {ago(l.createdAt)}
+        <div className="meta market-age">{ago(l.createdAt)}</div>
+        <div className="market-card-footer">
+          <div className="meta market-interest">♡ 0 {L('สนใจ', 'interested')}</div>
+          {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
         </div>
       </div>
     </Link>
@@ -31,47 +31,15 @@ export function ItemCard({ l }: { l: ListingDto }) {
 
 /** Food shop card with three dishes, for the home strip (prototype `.fs`). */
 function FoodShopCard({ s }: { s: ShopCardDto }) {
-  const { L } = useLang();
   const pic = s.photoUrl ?? s.topItems[0]?.photoUrl ?? null;
   return (
-    <div className="box fs">
-      <Link className="seller" to={`/shop/${s.id}`}>
-        <img src={pic ? apiUrl(pic) : art('dish', '#e8792f')} alt="" />
-        <div>
-          <h3>{s.name}</h3>
-          <div className="meta">
-            {s.rating && (
-              <>
-                <span className="stars">
-                  <Ic n="star" />
-                </span>
-                {s.rating.avg} ({s.rating.count}) ·{' '}
-              </>
-            )}
-            {L('ห้อง', 'Rm')} {s.ownerRoom}
-          </div>
-          <div className="meta">
-            {s.orderable ? <b style={{ color: 'var(--ok)' }}>{L('เปิดอยู่', 'Open')}</b> : <b style={{ color: 'var(--acc)' }}>{L('ปิดอยู่', 'Closed')}</b>} · {s.menuCount} {L('เมนู', 'items')}
-          </div>
-          <span className="pill">
-            {s.mode === 'round'
-              ? s.openRound
-                ? `${L('ปิดรับ', 'Closes')} ${formatThaiTime(s.openRound.cutAt)} · ${L('ส่ง', 'Delivery')} ${formatThaiTime(s.openRound.deliverAt)}`
-                : L('ยังไม่เปิดรอบ', 'No open round')
-              : L('สั่งได้เลย', 'Order now')}
-          </span>
-        </div>
-      </Link>
-      <div className="fm">
-        {s.topItems.slice(0, 3).map((m) => (
-          <Link key={m.id} to={`/shop/${s.id}`}>
-            <img src={apiUrl(m.photoUrl)} alt="" />
-            <span>{m.name}</span>
-            <b>{formatBaht(m.priceSatang)}</b>
-          </Link>
-        ))}
+    <Link className="home-food-card" to={`/shop/${s.id}`}>
+      <img className="home-food-photo" src={pic ? apiUrl(pic) : art('dish', '#e8792f')} alt="" />
+      <h3>{s.name}</h3>
+      <div className="meta">
+        <span className="stars">★</span> {s.rating ? s.rating.avg.toFixed(1) : 'ใหม่'} · {s.category}
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -84,7 +52,6 @@ export function HomePage() {
   const [q, setQ] = useState('');
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
-  const provs = useApi<ProviderCardDto[]>('/services');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
   const notifications = useApi<{ id: string; readAt: string | null }[]>('/notifications', { pollMs: 30_000 });
 
@@ -99,23 +66,24 @@ export function HomePage() {
     ['/svc', 'svc', 't3', L('บริการ', 'Services')],
     ['/board', 'com', 't4', L('กระทู้', 'Community')],
   ] as const;
-  const more = (to: string) => <button onClick={() => nav(to)}>{L('ดูทั้งหมด', 'See all')}</button>;
+  const more = (to: string) => <button className="home-more" aria-label={L('ดูทั้งหมด', 'See all')} onClick={() => nav(to)}>→</button>;
 
   return (
     <Ix>
+      <div className="home-page">
       <header className="top">
         <div className="r">
-          <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
-          <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
-            <Ic n="bell" />
-            {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-          </Link>
+          <div className="home-brand">
+            <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
+            <small>Life Sathorn Sierra Condo</small>
+          </div>
+          <div className="home-header-actions">
+            <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
+              <Ic n="bell" />
+              {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
+            </Link>
+          </div>
         </div>
-        <p>{L('ซื้อขายกับเพื่อนบ้านในคอนโดเดียวกัน', 'Buy and sell with neighbours in your condo')}</p>
-        <span className="condo">
-          <Ic n="pin" />
-          Life Sathorn Sierra · {L('ห้อง', 'Room')} {me?.room}
-        </span>
         <form
           className="search"
           onSubmit={(e) => {
@@ -125,20 +93,21 @@ export function HomePage() {
         >
           <Ic n="search" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('ค้นหาอาหาร ของ บริการ กระทู้', 'Search food, items, services, posts')} aria-label="search" />
+          {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
-          <button key={to} className={c} onClick={() => nav(to)}>
+          <button key={to} className={c} disabled={k === 'svc'} onClick={() => nav(to)}>
             <TileArt k={k} />
-            <span>{t}</span>
+            <span>{t}{k === 'svc' && <small>Coming Soon</small>}</span>
           </button>
         ))}
       </nav>
 
       <section className="sec">
         <h2>
-          {L('ร้านอาหารในคอนโด', 'Food in the condo')}
+          {L('ร้านที่คุณอาจชอบ', 'You may like')}
           {more('/food')}
         </h2>
         <div className="hm">
@@ -178,19 +147,6 @@ export function HomePage() {
 
       <section className="sec">
         <h2>
-          {L('บริการ', 'Services')}
-          {more('/svc')}
-        </h2>
-        <div className="strip">
-          {(provs.data ?? []).map((p) => (
-            <ProviderRow key={p.id} p={p} />
-          ))}
-          {provs.data && !provs.data.length && <p className="hint">{L('ยังไม่มีผู้ให้บริการ', 'No providers yet')}</p>}
-        </div>
-      </section>
-
-      <section className="sec">
-        <h2>
           {L('กระทู้มาแรงในคอนโด', 'Trending posts')}
           {more('/board')}
         </h2>
@@ -202,6 +158,7 @@ export function HomePage() {
         </div>
       </section>
       <Footer items={MAIN_NAV} />
+      </div>
     </Ix>
   );
 }

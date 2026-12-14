@@ -32,17 +32,17 @@ export function FoodHomePage() {
   const ss = (shops.data ?? []).filter((s) => k === 'all' || shopKinds(s.category).includes(KIND_TH[k]));
   return (
     <>
-      <div className="bar">
+      <div className="bar foodbar">
         <Link className="ib" to="/" aria-label="กลับหน้าแรกของแอป">
           <IconBack />
         </Link>
         <h2>{L('อาหาร', 'Food')}</h2>
+        <div className="fsearch">
+          <IconSearch />
+          <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
+        </div>
       </div>
       <ActiveBanner orders={active.data?.items ?? []} />
-      <div className="fsearch">
-        <IconSearch />
-        <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
-      </div>
       <div className="chips" style={{ paddingTop: 2 }}>
         {KINDS.map(([v, t]) => (
           <button key={v} className={`chip ${k === v ? 'on' : ''}`} onClick={() => setK(v)}>

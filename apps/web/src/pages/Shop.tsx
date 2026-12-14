@@ -17,6 +17,14 @@ export function ShopPage() {
   const [picked, setPicked] = useState<MenuItemDto | null>(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('rec');
+  const [showStickyBack, setShowStickyBack] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowStickyBack(window.scrollY > 120);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const sections = useMemo(() => {
     const m = new Map<string, MenuItemDto[]>();
@@ -67,14 +75,15 @@ export function ShopPage() {
 
   return (
     <>
-      <div className="bar">
-        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
-          <IconBack />
-        </button>
-        <h2>{shop.name}</h2>
-      </div>
-      <div className="shead">
-        <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
+      <div className="shopcover">
+        <div className="bar shopbar">
+          <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+            <IconBack />
+          </button>
+        </div>
+        <div className="shead">
+          <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
+        </div>
       </div>
       <div className="sinfo">
         {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
@@ -113,7 +122,12 @@ export function ShopPage() {
       )}
 
       <div className="sbar g">
-        <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />
+        <div className="sbar-search-row">
+          {showStickyBack && <button className="ib shop-search-back" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/food'))}>
+            <IconBack />
+          </button>}
+          <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />
+        </div>
         {!qq && (
           <div className="ctabs" role="tablist">
             {recs.length > 0 && (
@@ -151,7 +165,7 @@ export function ShopPage() {
             </div>
           </>
         )}
-        {!qq && <ReviewStrip shop={shop} onJump={() => jump('rv')} />}
+        {!qq && <ReviewStrip shop={shop} />}
         {shown.map(([name, items], i) => (
           <div key={name}>
             <h2 id={`sec-${i}`}>{name}</h2>
@@ -206,16 +220,17 @@ export function ShopPage() {
 }
 
 /** Rating summary and review cards in a swipe row (prototype `revStrip`). */
-function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void }) {
+function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
   if (!shop.rating) return null;
   return (
     <div className="rvsec">
-      <button className="rvhead" onClick={onJump}>
+      <div className="rvhead">
         <span>
           <span className="stars">★</span> <b>{shop.rating.avg}</b> <span className="meta">({shop.rating.count} รีวิว)</span>
         </span>
-        <span className="rvgo">›</span>
-      </button>
+        <Link className="rvall" to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมด</Link>
+        <Link className="rvgo" to={`/shop/${shop.id}/reviews`} aria-label="ดูรีวิวทั้งหมด">›</Link>
+      </div>
       {shop.reviews.length > 0 && <div className="rvrow">
         {shop.reviews.slice(0, 8).map((rv, i) => (
           <div key={i} className="rvcard">
@@ -230,7 +245,6 @@ function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void
           </div>
         ))}
       </div>}
-      <Link className="btn g" style={{ margin: '8px 0' }} to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมดจากผู้ซื้อจริง</Link>
     </div>
   );
 }

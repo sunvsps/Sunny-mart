@@ -13,7 +13,7 @@ export function CartsPage() {
   if (!cart.shops.length)
     return (
       <>
-        <TopBar title="รถเข็นของฉัน" />
+        <TopBar title="รถเข็นของฉัน" back={false} />
         <div className="empty">
           ยังไม่มีของในรถเข็น
           <div style={{ height: 12 }} />
@@ -25,7 +25,7 @@ export function CartsPage() {
     );
   return (
     <>
-      <TopBar title="รถเข็นของฉัน" />
+      <TopBar title="รถเข็นของฉัน" back={false} />
       <div className="pad" style={{ paddingTop: 8 }}>
         <p className="meta" style={{ marginTop: 0 }}>
           แยกตะกร้าตามร้าน แต่ละร้านสั่งและจ่ายแยกกัน {cart.shops.length} ร้าน · {cart.count} รายการ
