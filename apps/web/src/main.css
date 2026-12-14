@@ -209,7 +209,7 @@
 .ix .legend .sw{transform:scale(.75);transform-origin:left center;pointer-events:none;margin-right:-10px}
 .ix .qt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px 16px 4px}
 .ix .qt button{border:0;border-radius:18px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font:600 13px/1.2 Prompt;text-align:center;min-height:96px}
-.ix .qt img{width:min(52px,100%);height:auto;filter:drop-shadow(0 3px 2px rgb(46 28 10 / 15%))}
+.ix .qt svg{width:40px;height:40px}
 .ix .qt .t1 span{color:#1d1a10}
 .ix .sub{font:600 15px Prompt;margin:6px 0 8px;color:var(--mut)}
 .ix .hm{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}

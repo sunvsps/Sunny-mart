@@ -67,3 +67,11 @@ const ART: Record<string, (c: string) => string> = {dish:(c)=>`<circle cx="50" c
 /** Drawn placeholder picture as a data URL (prototype `art(kind, colour)`). */
 export const art = (k: string, c: string) =>
   'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${c}44"/>${(ART[k] ?? ART.box!)(c)}</svg>`);
+
+const TI: Record<'food' | 'market' | 'svc' | 'com', string> = {food:`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 32h52a26 22 0 0 1-52 0z" fill="#fff"/><ellipse cx="32" cy="32" rx="26" ry="6" fill="#d93a22"/><path d="M22 20c-3-5 3-6 0-12M32 20c-3-5 3-6 0-12M42 20c-3-5 3-6 0-12" stroke="#1d1a10" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+market:`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 22h40l-3 36H15z" fill="#2f6fde"/><path d="M23 24v-6a9 9 0 0 1 18 0v6" stroke="#1d1a10" stroke-width="3.5" fill="none"/><rect x="24" y="34" width="16" height="10" rx="3" fill="#ffc61a"/></svg>`,
+svc:`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" fill="#17804a"/><path d="M50 36l2.5 6.5L59 45l-6.5 2.5L50 54l-2.5-6.5L41 45l6.5-2.5z" fill="#ffc61a"/><path d="M14 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#1d1a10"/></svg>`,
+com:`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 10h34v22H20l-8 7v-7H6z" fill="#d93a22"/><path d="M24 28h34v20h-6v7l-8-7H24z" fill="#1d1a10"/><path d="M32 38h18M32 43h11" stroke="#ffc61a" stroke-width="3" stroke-linecap="round"/></svg>`};
+
+/** The four category pictures on the home page (prototype `TI`). Static markup. */
+export const TileArt = ({ k }: { k: keyof typeof TI }) => <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: TI[k] }} />;
