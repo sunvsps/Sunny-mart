@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PostCardDto, PostDetailDto } from '@sunnymart/shared';
-import { api } from '../lib/api';
+import { api, apiUrl, upload } from '../lib/api';
+import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Bar, Ix, useAgo } from './kit';
@@ -51,6 +52,7 @@ export function NewPost() {
   const nav = useNavigate(),
     { L } = useLang(),
     { run, busy } = useAction();
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   return (
     <Ix>
       <Bar back="/" title={L('ตั้งกระทู้', 'New post')} />
@@ -58,9 +60,11 @@ export function NewPost() {
         className="section-body"
         onSubmit={(e) => {
           e.preventDefault();
-          const body = Object.fromEntries(new FormData(e.currentTarget));
           run(async () => {
-            const p = await api<PostCardDto>('/posts', { body });
+            const form = new FormData(e.currentTarget);
+            const photoUrls = [];
+            for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+            const p = await api<PostCardDto>('/posts', { body: { tag: form.get('tag'), title: form.get('title'), body: form.get('body'), photoUrls } });
             nav('/board/' + p.id, { replace: true });
           }).catch(() => {});
         }}
@@ -74,6 +78,14 @@ export function NewPost() {
         </select>
         <input name="title" maxLength={120} required placeholder={L('หัวข้อกระทู้', 'Title')} />
         <textarea rows={8} name="body" maxLength={5000} placeholder={L('รายละเอียด', 'Details')} />
+        <label className="forum-upload">📷 เพิ่มรูปประกอบกระทู้ (ไม่เกิน 4 รูป)
+          <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+            const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+            const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+            setPhotos((x) => [...x, ...next]); e.target.value = '';
+          }} />
+        </label>
+        {!!photos.length && <div className="post-photos">{photos.map((p) => <img key={p.url} src={p.url} alt="รูปที่เลือก" />)}</div>}
         <button disabled={busy} className="btn y">
           {L('โพสต์', 'Post')}
         </button>
@@ -89,6 +101,7 @@ export function Topic() {
   const path = '/posts/' + id;
   const { data: p, error, reload } = useApi<PostDetailDto>(path, { pollMs: 15000 });
   const [body, set] = useState('');
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   return (
     <Ix>
       <Bar
@@ -111,6 +124,7 @@ export function Topic() {
               {p.author.nickname} · {ago(p.createdAt)}
             </small>
             <div style={{ whiteSpace: 'pre-wrap' }}>{p.body}</div>
+            {!!p.photoUrls?.length && <div className="post-photos">{p.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบกระทู้" />)}</div>}
             <button
               disabled={busy}
               className={'btn ' + (p.liked ? 'y' : 'g')}
@@ -133,6 +147,7 @@ export function Topic() {
                 </b>{' '}
                 · {ago(c.createdAt)}
                 <div style={{ whiteSpace: 'pre-wrap' }}>{c.body}</div>
+                {!!c.photoUrls?.length && <div className="post-photos">{c.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบคำตอบ" />)}</div>}
               </article>
             ))}
             <form
@@ -140,8 +155,11 @@ export function Topic() {
               onSubmit={(e) => {
                 e.preventDefault();
                 run(async () => {
-                  await api(path + '/comments', { body: { body } });
+                  const photoUrls = [];
+                  for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+                  await api(path + '/comments', { body: { body, photoUrls } });
                   set('');
+                  setPhotos([]);
                   await reload();
                 }).catch(() => {});
               }}
@@ -153,6 +171,14 @@ export function Topic() {
                 value={body}
                 onChange={(e) => set(e.target.value)}
               />
+              <label className="forum-upload">📷 เพิ่มรูปในคำตอบ (ไม่เกิน 4 รูป)
+                <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+                  const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+                  const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+                  setPhotos((x) => [...x, ...next]); e.target.value = '';
+                }} />
+              </label>
+              {!!photos.length && <div className="post-photos">{photos.map((photo) => <img key={photo.url} src={photo.url} alt="รูปคำตอบ" />)}</div>}
               <button disabled={busy || !body.trim()} className="btn y">
                 {L('ตอบกระทู้', 'Reply')}
               </button>

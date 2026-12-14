@@ -26,7 +26,7 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
   );
 }
 
-/** Footer shared by food: หน้าแรก · รถเข็น · รายการ · แชท · ร้าน...ของฉัน. */
+/** Shared footer for food, buy & sell, and services: หน้าแรก · รถเข็น · รายการ · แชท · ร้าน...ของฉัน. */
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
   const { L } = useLang();
   const { count } = useCart();
