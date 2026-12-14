@@ -18,6 +18,7 @@ import { Market, MarketItem, MarketCart } from './ix/Market';
 import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
 import { MePage } from './ix/Me';
+import { NotificationsPage } from './ix/Notifications';
 import { MainOrdersPage } from './ix/Orders';
 import { ListingPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
@@ -37,7 +38,7 @@ const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Pages with their own bottom bar: the cart button sits lower there (prototype `.cfab.low`). */
 const LOW_FAB = /^\/(shop|cart|order|listing|sell|search|browse|seller\/menu)/;
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
-const IX = /^\/($|orders$|me$|market|svc|board)/;
+const IX = /^\/($|orders$|me$|notifications$|market|svc|board)/;
 
 function Shell() {
   const loc = useLocation();
@@ -65,6 +66,7 @@ function Shell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
 
           <Route path="/market" element={<Market />} />
           <Route path="/market/mine" element={<Market mine />} />
