@@ -1,0 +1,2 @@
+-- The preceding 20261214130000_chat_review_media migration already adds
+-- these fields. Keep this migration as a no-op to preserve deployed history.

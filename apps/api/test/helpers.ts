@@ -4,7 +4,10 @@ import { loadEnv } from '../src/env.js';
 import { MemoryStorage } from '../src/lib/storage.js';
 
 export async function setupApp() {
-  const env = loadEnv();
+  const env = loadEnv({
+    ...process.env,
+    ...(process.env.TEST_DATABASE_URL ? { DATABASE_URL: process.env.TEST_DATABASE_URL } : {}),
+  });
   const db = createPrisma(env.DATABASE_URL);
   await db.$executeRawUnsafe(
     'TRUNCATE users, otp_challenges, sessions, condos, shops, orders, listings, reports RESTART IDENTITY CASCADE',
