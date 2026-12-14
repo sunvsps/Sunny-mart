@@ -215,6 +215,49 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     return { items: rows.map((o) => toOrderDto(o, q.scope)), page: q.page, pageSize: q.pageSize, total };
   });
 
+  /** All food order conversations visible to this buyer or shop owner. */
+  app.get('/orders/chats', async (req) => {
+    const me = req.user!.id;
+    const now = new Date();
+    const chatLive = { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
+    const rows = await db.order.findMany({
+      where: {
+        shopId: { not: null },
+        OR: [{ buyerId: me }, { shop: { ownerId: me } }],
+        chatMessages: { some: chatLive },
+      },
+      include: {
+        ...orderInclude,
+        chatMessages: { where: chatLive, orderBy: { sentAt: 'desc' }, take: 1 },
+      },
+      orderBy: { placedAt: 'desc' },
+      take: 100,
+    });
+    return rows
+      .map((o) => {
+        const role = viewerRole(o, req.user!);
+        const message = o.chatMessages[0];
+        if (!role || !o.shop || !message) return null;
+        return {
+          id: o.id,
+          number: o.number,
+          shopName: o.shop.name,
+          otherName: role === 'buyer' ? o.shop.owner.nickname : o.buyer.nickname,
+          viewerRole: role,
+          status: o.status,
+          itemSummary: o.items.map((item) => `${item.name} × ${item.qty}`).join(', '),
+          lastMessage: {
+            text: message.text,
+            photo: !!message.photoKey,
+            sentAt: message.sentAt.toISOString(),
+            mine: message.senderId === me,
+          },
+        };
+      })
+      .filter((chat): chat is NonNullable<typeof chat> => chat !== null)
+      .sort((a, b) => new Date(b.lastMessage.sentAt).getTime() - new Date(a.lastMessage.sentAt).getTime());
+  });
+
   /** Badge counts for the seller home tabs. */
   app.get('/orders/seller-counts', async (req) => {
     const me = req.user!.id;

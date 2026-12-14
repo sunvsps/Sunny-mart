@@ -112,6 +112,14 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
 .fx .oc{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:start}
 .fx .ocmain{flex:1;min-width:0;color:inherit;text-decoration:none}
+.fx .shop-skeleton-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:4px 0 20px}
+.fx .shop-skeleton-card{min-width:0;overflow:hidden}
+.fx .shop-skeleton-image,.fx .shop-skeleton-line{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
+.fx .shop-skeleton-image{width:100%;aspect-ratio:.78;border-radius:22px}
+.fx .shop-skeleton-line{height:14px;width:86%;margin:10px 2px 0;border-radius:999px}
+.fx .shop-skeleton-line.short{width:56%;height:11px;margin-top:8px}
+@keyframes shop-skeleton-shimmer{to{background-position:-150% 0}}
+@media(prefers-reduced-motion:reduce){.fx .shop-skeleton-image,.fx .shop-skeleton-line{animation:none;background:#f0f1f3}}
 .fx .oc .art{width:64px;height:64px;border-radius:12px;flex:none}
 .fx .radio{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;background:var(--card);font-weight:400;margin-top:0}
 .fx .radio input{width:20px;height:20px;flex:none}
