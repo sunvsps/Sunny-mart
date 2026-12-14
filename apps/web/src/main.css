@@ -246,6 +246,43 @@
 .ix .strip.hi .card .b{padding:8px 10px 10px}
 .ix .strip.hi .card h3{font:400 14px/1.35 Sarabun;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
 .ix .strip.hp .post p{-webkit-line-clamp:2}
+@media(max-width:440px){
+  .ix .home-page>.top{padding:14px 14px 12px}
+  .ix .home-page>.top .logo{font-size:23px}
+  .ix .home-page>.top p{font-size:13px}
+  .ix .home-page>.top .condo{margin-top:7px;padding:4px 9px;font-size:12px}
+  .ix .home-page>.top .search{margin-top:10px;border-radius:12px}
+  .ix .home-page>.top .search input{padding:9px 0}
+  .ix .home-page>.qt{gap:7px;padding:10px 14px 2px}
+  .ix .home-page>.qt button{min-height:76px;border-radius:15px;padding:7px 3px 6px;gap:3px;font-size:12px}
+  .ix .home-page>.qt .tile-art{width:48px;height:48px}
+  .ix .home-page>.qt svg{width:32px;height:32px}
+  .ix .home-page>.sec{padding:4px 14px}
+  .ix .home-page>.sec>h2{font-size:16px;margin:9px 0 7px}
+  .ix .home-page>.sec>h2 button{font-size:13px}
+  .ix .home-page .hm{gap:8px;margin-bottom:2px}
+  .ix .home-page .hm button{padding:7px 9px;border-radius:14px}
+  .ix .home-page .hm b{font-size:13px}
+  .ix .home-page .hm small{font-size:11px}
+  .ix .home-page .box.fs{padding:11px;margin:9px 0;border-radius:15px}
+  .ix .home-page .fs .seller{gap:9px}
+  .ix .home-page .fs .seller img{width:50px;height:50px;border-radius:12px}
+  .ix .home-page .fs h3{font-size:15px}
+  .ix .home-page .fs .meta{font-size:12px;gap:3px 7px}
+  .ix .home-page .fm{gap:6px;margin-top:9px}
+  .ix .home-page .fm img{aspect-ratio:1.15;border-radius:10px;margin-bottom:3px}
+  .ix .home-page .fm button{font-size:12px}
+  .ix .home-page .strip{gap:8px}
+  .ix .home-page .strip.hs>*{flex-basis:84%}
+  .ix .home-page .strip.hi>*{flex-basis:39%}
+  .ix .home-page .strip.hi .card .b{padding:7px 8px 8px}
+  .ix .home-page .strip.hi .card h3{font-size:13px;min-height:34px}
+  .ix .home-page .strip.hp>*{flex-basis:76%}
+  .ix .home-page .row{gap:9px;padding:9px;border-radius:14px}
+  .ix .home-page .row .th{width:52px;height:52px;border-radius:10px}
+  .ix .home-page .row h3{font-size:14px}
+  .ix .home-page .row .meta{font-size:12px;gap:3px 6px}
+}
 .ix .gcov img{width:100%;height:210px;object-fit:cover}
 .ix .ginfo{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:-70px 16px 0;position:relative;padding:14px 16px;box-shadow:0 4px 16px #0001}
 .ix .ginfo h1{font-size:26px;margin:6px 0 4px}
