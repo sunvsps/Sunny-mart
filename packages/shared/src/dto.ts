@@ -164,7 +164,7 @@ export type ShopDetailDto = ShopCardDto & {
   busyUntil: string | null;
   payFirst: boolean;
   menu: MenuItemDto[];
-  reviews: { rating: number; text: string | null; reply: string | null; createdAt: string; reviewer: string }[];
+  reviews: { rating: number; text: string | null; reply: string | null; photoUrls: string[]; createdAt: string; reviewer: string }[];
 };
 
 export type MyShopDto = ShopDetailDto & {
@@ -205,13 +205,13 @@ export type OrderDto = {
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
   payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
-  review: { rating: number; text: string | null; reply: string | null } | null;
+  review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */
   viewerRole: 'buyer' | 'seller' | 'admin';
 };
 
-export type ChatMessageDto = { id: string; senderId: string; text: string; sentAt: string; mine: boolean };
+export type ChatMessageDto = { id: string; senderId: string; text: string; photoUrl: string | null; sentAt: string; readAt: string | null; mine: boolean };
 
 export type ListingDto = {
   id: string;

@@ -163,6 +163,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           after: { shopId: shop.id, roundId: round?.id ?? null, totalSatang: subtotal, lines: lines.length },
           ip: req.ip,
         });
+        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: `มีออเดอร์ใหม่จากห้อง ${buyer.room}`, href: `/order/${order.id}` });
         ids.push(order.id);
       }
       return ids;
@@ -388,7 +389,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
     if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
     const msgs = await db.chatMessage.findMany({ where: { orderId: o.id }, orderBy: { sentAt: 'asc' }, take: 500 });
-    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, sentAt: m.sentAt.toISOString(), mine: m.senderId === req.user!.id }));
+    await db.chatMessage.updateMany({ where: { orderId: o.id, senderId: { not: req.user!.id }, readAt: null }, data: { readAt: new Date() } });
+    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, photoUrl: m.photoKey ? `/files/chat/${m.photoKey.split('/').pop()}` : null, readAt: m.readAt?.toISOString() ?? null, sentAt: m.sentAt.toISOString(), mine: m.senderId === req.user!.id }));
   });
 
   app.post('/orders/:id/messages', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -400,7 +402,18 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       data: { orderId: o.id, senderId: req.user!.id, text, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null },
     });
     reply.status(201);
-    return { id: m.id, senderId: m.senderId, text: m.text, sentAt: m.sentAt.toISOString(), mine: true };
+    return { id: m.id, senderId: m.senderId, text, photoUrl: null, readAt: null, sentAt: m.sentAt.toISOString(), mine: true };
+  });
+
+  app.post('/orders/:id/messages/photo', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
+    if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
+    if (o.endedAt && o.endedAt.getTime() + CHAT_TTL_MS <= Date.now()) throw conflict('chat_closed', 'แชทของออเดอร์นี้ปิดแล้ว');
+    const { file } = await readImageUpload(req);
+    const key = await storage.put('private', file!.ext, file!.data);
+    const m = await db.chatMessage.create({ data: { orderId: o.id, senderId: req.user!.id, text: '', photoKey: key, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null } });
+    reply.status(201);
+    return { id: m.id, senderId: m.senderId, text: '', photoUrl: `/files/chat/${key.split('/').pop()}`, readAt: null, sentAt: m.sentAt.toISOString(), mine: true };
   });
 
   // ───── reviews (UC-17) and reports ─────
@@ -408,11 +421,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.post('/orders/:id/review', async (req, reply) => {
     const o = await asBuyer(req);
     const body = z
-      .object({ rating: z.number().int().min(1).max(5), tags: z.array(z.string().max(20)).max(5).default([]), text: z.string().trim().max(500).nullish() })
+      .object({ rating: z.number().int().min(1).max(5), tags: z.array(z.string().max(20)).max(5).default([]), text: z.string().trim().max(500).nullish(), photoUrls: z.array(z.string().max(300)).max(4).default([]) })
       .parse(req.body);
     if (o.status !== 'completed') throw conflict('bad_state', 'รีวิวได้หลังออเดอร์สำเร็จ');
     if (o.review) throw conflict('already_reviewed', 'รีวิวออเดอร์นี้แล้ว');
-    await db.review.create({ data: { orderId: o.id, reviewerId: req.user!.id, shopId: o.shopId, rating: body.rating, tags: body.tags, text: body.text ?? null } });
+    await db.review.create({ data: { orderId: o.id, reviewerId: req.user!.id, shopId: o.shopId, rating: body.rating, tags: body.tags, text: body.text ?? null, photoUrls: body.photoUrls } });
     reply.status(201);
     return dto(req, o.id);
   });
@@ -435,7 +448,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, reply: r.reply, reviewer: r.reviewer.nickname, reviewerRoom: r.reviewer.room, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
+    return rows.map((r) => ({ id: r.id, rating: r.rating, tags: r.tags, text: r.text, photoUrls: r.photoUrls, reply: r.reply, reviewer: r.reviewer.nickname, reviewerRoom: r.reviewer.room, orderNumber: r.order.number, createdAt: r.createdAt.toISOString() }));
   });
 
   app.post('/reports', async (req, reply) => {

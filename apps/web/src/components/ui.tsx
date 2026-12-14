@@ -7,7 +7,7 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { IconBack, IconBag, IconCart, IconHome, IconShop, IconX } from './icons';
+import { IconBack, IconBag, IconCart, IconChat, IconHome, IconShop, IconX } from './icons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -26,7 +26,7 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
   );
 }
 
-/** Footer of the food section (prototype food.html `nav()`): หน้าแรก · รถเข็น · ออเดอร์ · ร้านอาหารของฉัน. */
+/** Footer shared by food: หน้าแรก · รถเข็น · รายการ · แชท · ร้าน...ของฉัน. */
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
   const { L } = useLang();
   const { count } = useCart();
@@ -40,7 +40,8 @@ export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: nu
     <nav className="nav" aria-label="เมนูอาหาร">
       {item('/food', <IconHome />, L('หน้าแรก', 'Home'))}
       {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
-      {item('/food/orders', <IconBag />, L('ออเดอร์', 'Orders'), buyerBadge)}
+      {item('/food/orders', <IconBag />, L('รายการ', 'Orders'), buyerBadge)}
+      {item('/food/chat', <IconChat />, L('แชท', 'Chat'))}
       {item('/seller', <IconShop />, L('ร้านอาหารของฉัน', 'My restaurant'), sellerBadge)}
     </nav>
   );

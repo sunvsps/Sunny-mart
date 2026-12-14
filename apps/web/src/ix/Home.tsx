@@ -78,7 +78,7 @@ function FoodShopCard({ s }: { s: ShopCardDto }) {
 /** หน้าแรกของแอป: four small category buttons, then one side-swipe row per category. */
 export function HomePage() {
   const { me } = useAuth();
-  const { L, lang, setLang } = useLang();
+  const { L } = useLang();
   const nav = useNavigate();
   const [hm, setHm] = useState<'now' | 'round'>('now');
   const [q, setQ] = useState('');
@@ -86,6 +86,7 @@ export function HomePage() {
   const listings = useApi<ListingDto[]>('/listings');
   const provs = useApi<ProviderCardDto[]>('/services');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
+  const notifications = useApi<{ id: string; readAt: string | null }[]>('/notifications', { pollMs: 30_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -105,14 +106,10 @@ export function HomePage() {
       <header className="top">
         <div className="r">
           <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
-          <div className="lang" role="group" aria-label="Language">
-            <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>
-              TH
-            </button>
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>
-              EN
-            </button>
-          </div>
+          <Link className="ib" to="/me" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
+            <Ic n="bell" />
+            {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
+          </Link>
         </div>
         <p>{L('ซื้อขายกับเพื่อนบ้านในคอนโดเดียวกัน', 'Buy and sell with neighbours in your condo')}</p>
         <span className="condo">

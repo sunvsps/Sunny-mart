@@ -228,6 +228,7 @@ function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void
         </span>
         <span className="rvgo">›</span>
       </button>
+      <Link className="btn g" style={{ margin: '8px 0' }} to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมดจากผู้ซื้อจริง</Link>
       <div className="rvrow">
         {shop.reviews.slice(0, 8).map((rv, i) => (
           <div key={i} className="rvcard">

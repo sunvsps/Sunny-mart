@@ -16,7 +16,7 @@ type Trust = { phoneVerified: boolean; completedOrders: number; completedBooking
 /** หน้า "ฉัน": name, photo (cropped), phone with SMS OTP, email with email OTP, language, delete profile. */
 export function MePage() {
   const { me, setMe, signOut } = useAuth();
-  const { L, lang, setLang } = useLang();
+  const { L } = useLang();
   const { busy, run } = useAction();
   const [crop, setCrop] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
@@ -112,21 +112,6 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
-        <div className="li" style={{ cursor: 'default' }}>
-          <Ic n="globe" />
-          <div className="b">
-            {L('ภาษา', 'Language')}
-            <small>{L('ใช้กับทุกหน้าในแอป', 'Applies to the whole app')}</small>
-          </div>
-          <div className="seg" style={{ width: 150 }}>
-            <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>
-              ไทย
-            </button>
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>
-              EN
-            </button>
-          </div>
-        </div>
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />
