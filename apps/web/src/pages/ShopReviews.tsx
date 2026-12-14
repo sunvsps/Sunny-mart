@@ -1,7 +1,7 @@
 import type { ShopDetailDto } from '@sunnymart/shared';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ErrorBox, Loading, TopBar } from '../components/ui';
+import { ErrorBox, TopBar } from '../components/ui';
 import { apiUrl } from '../lib/api';
 import { useApi } from '../lib/hooks';
 
@@ -17,7 +17,18 @@ export function ShopReviewsPage() {
   const shownReviews = reviews.data?.filter((review) => filter === 'all' || review.rating === filter) ?? [];
 
   if (shop.error) return <ErrorBox message={shop.error} onRetry={shop.reload} />;
-  if (!shop.data || !reviews.data) return <Loading />;
+  if (reviews.error) return <ErrorBox message={reviews.error} onRetry={reviews.reload} />;
+  if (!shop.data || !reviews.data) return (
+    <div className="shop-reviews">
+      <TopBar title="รีวิวจากผู้ใช้บริการ" />
+      <main className="shop-reviews-content review-loading" aria-label="กำลังโหลดรีวิว" aria-busy="true">
+        <div className="review-summary review-skeleton"><i /><i /><i /></div>
+        <div className="review-skeleton-filters"><i /><i /><i /></div>
+        {[0, 1, 2].map((item) => <div className="review-card review-skeleton-card" key={item}><i /><i /><i /></div>)}
+        <span className="review-loading-label">กำลังโหลดรีวิว…</span>
+      </main>
+    </div>
+  );
 
   const total = shop.data.rating?.count ?? reviews.data.length;
   const filters: { value: RatingFilter; label: string }[] = [
