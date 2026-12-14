@@ -225,6 +225,18 @@ function NowOrders({ roundId }: { roundId?: string | null }) {
   const [tab, setTab] = useState<Tab>(isRound ? 'cooking' : 'new');
   const counts = useApi<Record<string, number>>(isRound ? null : '/orders/seller-counts', { pollMs: 10_000 });
   const list = useApi<Paged<OrderDto>>(roundId === null ? null : `/orders?scope=seller&kind=food&tab=${tab}&pageSize=50${roundId ? `&roundId=${roundId}` : ''}`, { pollMs: 10_000 });
+  const tabs = isRound
+    ? [
+        { value: 'cooking' as const, label: 'เตรียมส่ง' },
+        { value: 'awaiting_pay' as const, label: 'รอเงิน' },
+        { value: 'done' as const, label: 'เสร็จแล้ว' },
+      ]
+    : [
+        { value: 'new' as const, label: 'ใหม่', badge: counts.data?.new },
+        { value: 'cooking' as const, label: 'กำลังทำ', badge: counts.data?.cooking },
+        { value: 'awaiting_pay' as const, label: 'รอเงิน', badge: counts.data?.awaiting_pay },
+        { value: 'done' as const, label: 'เสร็จแล้ว' },
+      ];
   return (
     <>
       <Segmented
@@ -232,12 +244,7 @@ function NowOrders({ roundId }: { roundId?: string | null }) {
         label="ออเดอร์"
         value={tab}
         onChange={setTab}
-        options={[
-          { value: 'new', label: 'ใหม่', badge: counts.data?.new },
-          { value: 'cooking', label: isRound ? 'เตรียมส่ง' : 'กำลังทำ', badge: counts.data?.cooking },
-          { value: 'awaiting_pay', label: 'รอเงิน', badge: counts.data?.awaiting_pay },
-          { value: 'done', label: 'เสร็จแล้ว' },
-        ]}
+        options={tabs}
       />
       <div className="sec">
         {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}

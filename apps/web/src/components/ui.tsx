@@ -217,7 +217,7 @@ export function Empty({ title, children }: { icon?: string; title: string; child
 /** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
 export function Segmented<T extends string>({ value, options, onChange, label, four, flash, flashKey }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean; flash?: T; flashKey?: number }) {
   return (
-    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
+    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length},1fr)` }}>
       {options.map((o) => (
         <button key={`${o.value}${o.value === flash ? flashKey : ''}`} role="tab" aria-selected={value === o.value} className={`${value === o.value ? 'on' : ''} ${o.value === flash ? 'flash' : ''}`} onClick={() => onChange(o.value)}>
           {o.label}
