@@ -59,6 +59,16 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   const reload = (id: string) => db.user.findUniqueOrThrow({ where: { id }, include: { condo: true } });
 
   app.get('/me', { preHandler: app.authenticate }, async (req) => toMe(await reload(req.user!.id)));
+  app.get('/me/trust', { preHandler: app.authenticate }, async (req) => {
+    const userId = req.user!.id;
+    const [completedOrders, completedBookings, reviews, reports] = await Promise.all([
+      db.order.count({ where: { buyerId: userId, status: 'completed' } }),
+      db.booking.count({ where: { buyerId: userId, status: 'done' } }),
+      db.review.count({ where: { reviewerId: userId } }),
+      db.report.count({ where: { reporterId: userId, status: { in: ['open', 'reviewing'] } } }),
+    ]);
+    return { phoneVerified: true, completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
+  });
 
   app.patch('/me', { preHandler: app.authenticate }, async (req) => {
     const body = updateMeBody.parse(req.body);
@@ -150,6 +160,10 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       where: { status: { in: ['pending', 'accepted', 'dropped'] }, OR: [{ buyerId: me.id }, { shop: { ownerId: me.id } }, { listing: { sellerId: me.id } }] },
     });
     if (open) throw conflict('open_orders', `ยังมีออเดอร์ค้าง ${open} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
+    const bookings = await db.booking.count({
+      where: { status: { in: ['pending', 'confirmed'] }, OR: [{ buyerId: me.id }, { provider: { ownerId: me.id } }] },
+    });
+    if (bookings) throw conflict('open_bookings', `ยังมีการจองบริการค้าง ${bookings} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
     await db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: me.id },

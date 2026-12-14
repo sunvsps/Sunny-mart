@@ -15,7 +15,7 @@ export default defineConfig({
         short_name: 'ตลาดลูกบ้าน',
         description: 'ตลาดซื้อขายของลูกบ้าน Life Sathorn Sierra Condo',
         lang: 'th',
-        theme_color: '#ffc61a',
+        theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: './',

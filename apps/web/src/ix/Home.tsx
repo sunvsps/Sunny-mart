@@ -93,10 +93,10 @@ export function HomePage() {
   const sh = all.filter((s) => (hm === 'now' ? s.mode === 'now' && s.status !== 'paused' : s.mode === 'round' && s.openRound));
   const items = [...(listings.data ?? []).filter((l) => l.kind === 'preorder'), ...(listings.data ?? []).filter((l) => l.kind === 'used')];
   const qt = [
-    ['/food', 'food', 't1', L('อาหารในคอนโด', 'Food')],
+    ['/food', 'food', 't1', L('อาหาร/เครื่องดื่ม', 'Food & drinks')],
     ['/market', 'market', 't2', L('ซื้อขาย', 'Buy & sell')],
     ['/svc', 'svc', 't3', L('บริการ', 'Services')],
-    ['/board', 'com', 't4', L('กระทู้', 'Board')],
+    ['/board', 'com', 't4', L('กระทู้', 'Community')],
   ] as const;
   const more = (to: string) => <button onClick={() => nav(to)}>{L('ดูทั้งหมด', 'See all')}</button>;
 

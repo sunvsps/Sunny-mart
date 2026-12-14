@@ -178,7 +178,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
 
 /** Yellow alert for new orders; the seller accepts from the list below, no countdown (ตลาดลูกบ้าน rule). */
 function NewOrderAlert() {
-  const list = useApi<Paged<OrderDto>>('/orders?scope=seller&tab=new&pageSize=20', { pollMs: 10_000 });
+  const list = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=food&tab=new&pageSize=20', { pollMs: 10_000 });
   const nw = list.data?.items ?? [];
   if (!nw.length) return null;
   const o = nw[0]!;
@@ -227,7 +227,7 @@ function NowOrders() {
   const [tab, setTab] = useState<Tab>('new');
   const [flash, setFlash] = useState(0);
   const counts = useApi<Record<string, number>>('/orders/seller-counts', { pollMs: 10_000 });
-  const list = useApi<Paged<OrderDto>>(`/orders?scope=seller&tab=${tab}&pageSize=50`, { pollMs: 10_000 });
+  const list = useApi<Paged<OrderDto>>(`/orders?scope=seller&kind=food&tab=${tab}&pageSize=50`, { pollMs: 10_000 });
   return (
     <>
       <Segmented
@@ -254,6 +254,7 @@ function NowOrders() {
             onChange={() => {
               void list.reload();
               void counts.reload();
+              if (tab === 'new') setTab('cooking');
               setFlash(Date.now());
             }}
           />

@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { toast, useAction } from '../lib/hooks';
+import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic } from './icons';
 import { Avatar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
 
 type Otp = { k: 'phone' | 'email'; step: 1 | 2; v: string; dev?: string };
+type NotificationRow = { id: string; title: string; body: string; href: string | null; readAt: string | null; createdAt: string };
+type ReportRow = { id: string; reason: string; detail: string | null; status: string; result: string | null; createdAt: string };
+type Trust = { phoneVerified: boolean; completedOrders: number; completedBookings: number; reviews: number; openReports: number };
 
 /** หน้า "ฉัน": name, photo (cropped), phone with SMS OTP, email with email OTP, language, delete profile. */
 export function MePage() {
@@ -22,6 +25,9 @@ export function MePage() {
   const [code, setCode] = useState('');
   const [del, setDel] = useState(false);
   const [confirm, setConfirm] = useState('');
+  const notifications = useApi<NotificationRow[]>('/notifications', { pollMs: 30_000 });
+  const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
+  const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   if (!me) return null;
 
   const sendOtp = () =>
@@ -58,6 +64,20 @@ export function MePage() {
         </div>
       </div>
       <div className="lst">
+        <div className="li" style={{ display: 'block' }}>
+          <b>{L('ความน่าเชื่อถือของฉัน', 'My trust')}</b>
+          <small>{trust.data?.phoneVerified ? L('เบอร์โทรยืนยันแล้ว ✓', 'Phone verified ✓') : ''} · {L('ทำรายการสำเร็จ', 'Completed')} {(trust.data?.completedOrders ?? 0) + (trust.data?.completedBookings ?? 0)} · {L('รีวิว', 'Reviews')} {trust.data?.reviews ?? 0}</small>
+        </div>
+        <div className="li" style={{ display: 'block' }}>
+          <b>{L('การแจ้งเตือน', 'Notifications')} {notifications.data?.some(n => !n.readAt) && <span className="pill ok">{notifications.data.filter(n => !n.readAt).length}</span>}</b>
+          {notifications.data?.slice(0, 5).map(n => <Link key={n.id} to={n.href ?? '/me'} onClick={() => void api('/notifications/read', { body: { id: n.id } })} style={{ display: 'block', padding: '8px 0', borderBottom: '1px solid var(--line)', opacity: n.readAt ? .65 : 1 }}><b>{n.title}</b><small>{n.body}</small></Link>)}
+          {notifications.data?.length === 0 && <small>{L('ยังไม่มีการแจ้งเตือน', 'No notifications')}</small>}
+        </div>
+        <div className="li" style={{ display: 'block' }}>
+          <b>{L('เรื่องร้องเรียนของฉัน', 'My reports')}</b>
+          {reports.data?.slice(0, 3).map(r => <small key={r.id} style={{ display: 'block', padding: '5px 0' }}>{r.reason} · {r.status === 'open' ? L('รับเรื่องแล้ว', 'Open') : r.status === 'reviewing' ? L('กำลังตรวจสอบ', 'Reviewing') : r.status === 'resolved' ? L('จัดการแล้ว', 'Resolved') : L('ปิดเรื่อง', 'Dismissed')}</small>)}
+          {reports.data?.length === 0 && <small>{L('ยังไม่มีเรื่องร้องเรียน', 'No reports')}</small>}
+        </div>
         <button
           className="li"
           onClick={() => {

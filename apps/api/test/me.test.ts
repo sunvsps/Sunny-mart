@@ -60,6 +60,15 @@ describe('หน้า "ฉัน"', () => {
     const again = await otpLogin(ctx.app, '0811111111');
     expect(again.json().status).toBe('needs_profile');
   });
+
+  it('blocks profile deletion while a service booking is active', async () => {
+    const seller = await resident(ctx.app, '0833333333', 'ผู้ให้บริการ');
+    const buyer = await resident(ctx.app, '0844444444', 'ผู้จอง');
+    const provider = (await seller.call('PUT', '/my/service', { name: 'ช่าง', category: 'ac', photoUrl: '/files/public/a.jpg', packages: [{ name: 'ล้าง', minutes: 60, priceSatang: 50000 }] })).json();
+    const booking = await buyer.call('POST', '/bookings', { packageId: provider.packages[0].id, startAt: new Date(Date.now() + 86400000).toISOString() });
+    expect(booking.statusCode).toBe(200);
+    expect((await seller.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('open_bookings');
+  });
 });
 
 describe('เปิดร้านอาหาร', () => {

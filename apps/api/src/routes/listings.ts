@@ -65,8 +65,10 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
   app.post('/my/listings', async (req, reply) => {
     const body = listingBody.parse(req.body);
     const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
-    if (!me.promptpayId) throw badRequest('no_promptpay', 'ตั้ง PromptPay สำหรับรับเงินในหน้า "ฉัน" ก่อนลงขาย');
+    if (!me.promptpayId) throw badRequest('no_promptpay', 'ตั้ง PromptPay ในร้านค้าของฉันก่อนลงขาย');
     if (body.kind === 'preorder' && !body.closeAt) throw badRequest('close_required', 'พรีออเดอร์ต้องมีวันปิดรับ');
+    if (body.closeAt && body.closeAt <= new Date()) throw badRequest('past', 'เลือกเวลาปิดรับในอนาคต');
+    if (body.closeAt && body.deliverAt && body.deliverAt <= body.closeAt) throw badRequest('invalid_delivery', 'เวลาส่งต้องหลังปิดรับ');
     assertNotBanned(body.confirmNotBanned, body.title, body.description);
     const { confirmNotBanned: _c, ...data } = body;
     const l = await db.listing.create({ data: { ...data, closeAt: data.closeAt ?? null, deliverAt: data.deliverAt ?? null, condoId: me.condoId, sellerId: me.id }, include });

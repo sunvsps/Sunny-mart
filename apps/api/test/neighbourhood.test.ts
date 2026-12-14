@@ -1,0 +1,38 @@
+import { it, expect } from 'vitest';
+import { resident, setupApp } from './helpers.js';
+it('keeps chat private, serializes bookings, and supports condo discussions', async () => {
+  const { app, db } = await setupApp();
+  try {
+    const a = await resident(app, '0811111111', 'Shop'),
+      b = await resident(app, '0822222222', 'Buyer'),
+      c = await resident(app, '0833333333', 'Other');
+    const p = (
+      await a.call('PUT', '/my/service', {
+        name: 'Swim',
+        category: 'swim',
+        photoUrl: '/files/public/a.jpg',
+        packages: [{ name: 'Private', minutes: 60, priceSatang: 50000 }],
+      })
+    ).json();
+    const slot = { packageId: p.packages[0].id, startAt: new Date(Date.now() + 86400000).toISOString() };
+    const results = await Promise.all([b.call('POST', '/bookings', slot), b.call('POST', '/bookings', slot)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const booking = (await b.call('GET', '/my/bookings?scope=buyer')).json()[0];
+    expect((await b.call('POST', '/bookings/' + booking.id, { status: 'confirmed' })).statusCode).toBe(409);
+    expect((await a.call('POST', '/bookings/' + booking.id, { status: 'confirmed' })).statusCode).toBe(200);
+    const t = (await b.call('POST', '/threads', { kind: 'service', subjectId: p.id })).json();
+    const path = '/threads/' + t.id;
+    expect((await b.call('POST', path, { body: 'Hello' })).statusCode).toBe(200);
+    expect((await a.call('GET', path)).json()[0]).toMatchObject({ mine: false, body: 'Hello' });
+    expect((await c.call('GET', path)).statusCode).toBe(404);
+    const post = (await a.call('POST', '/posts', { tag: 'q', title: 'Pool?' })).json();
+    await c.call('POST', '/posts/' + post.id + '/comments', { body: 'Open' });
+    await b.call('PUT', '/posts/' + post.id + '/like', { liked: true });
+    expect((await b.call('GET', '/posts/' + post.id)).json()).toMatchObject({ comments: 1, likes: 1, liked: true });
+    expect((await a.call('GET', '/notifications')).json().some((n: { kind: string }) => n.kind === 'post_comment')).toBe(true);
+    expect((await b.call('POST', '/reports', { postId: post.id, reason: 'other', detail: 'Please review' })).statusCode).toBe(201);
+  } finally {
+    await app.close();
+    await db.$disconnect();
+  }
+});

@@ -1,8 +1,7 @@
 /* Food module look (อาหาร/เครื่องดื่ม): ported 1:1 from the approved prototype food.html
    (the Grab-style design). Every rule is scoped under .fx so it cannot clash with the
    main screens in main.css (.ix). */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17140a);--out:light-dark(#eeeeee,#0c0a05);--card:light-dark(#fff,#241f10);--ink:light-dark(#1d1a10,#f7f0dc);--mut:light-dark(#6b6b6b,#b7ad8d);--sun:#ffc61a;--line:light-dark(#e8e8e8,#3a331c);--acc:#d93a22;--ok:light-dark(#17804a,#52c98a);--soft:light-dark(#fff5d1,#3a3014)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:only light;--bg:#ffffff;--out:#fff;--card:#fff;--ink:#1d1a10;--mut:#6b6b6b;--sun:#ffc61a;--line:#e8e8e8;--acc:#d93a22;--ok:#17804a;--soft:#fff5d1}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
@@ -62,11 +61,11 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .stars{color:#e8a200;letter-spacing:1px}
 .fx .rev{border-top:1px solid var(--line);padding:10px 0}
 .fx .zchat{display:inline-flex;align-items:center;gap:4px;margin-left:8px;vertical-align:middle;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:2px 10px;font-size:13px;min-height:28px;cursor:pointer;position:relative}.fx .zchat svg{width:14px;height:14px}.fx .zchat i{font-style:normal;background:#e5484d;color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:2px}
-.fx .ban{border:1.5px solid #f0b3b3;background:light-dark(#fff3f3,#3a1a1a);border-radius:14px;padding:12px 14px;margin:12px 0}.fx .ban b{display:block;margin-bottom:2px}
+.fx .ban{border:1.5px solid #f0b3b3;background:#fff3f3;border-radius:14px;padding:12px 14px;margin:12px 0}.fx .ban b{display:block;margin-bottom:2px}
 .fx .rev:first-of-type{border:0}
 .fx .pill{display:inline-block;font-size:13px;border-radius:999px;padding:3px 10px;background:var(--soft)}
-.fx .pill.done{background:light-dark(#d9f3e4,#173d28);color:var(--ok)}
-.fx .pill.cancel{background:light-dark(#f2e3e0,#3d1d17);color:var(--acc)}
+.fx .pill.done{background:#d9f3e4;color:var(--ok)}
+.fx .pill.cancel{background:#f2e3e0;color:var(--acc)}
 .fx .steps{display:flex;gap:4px;margin:8px 0 6px}
 .fx .steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}
 .fx .steps i.on{background:var(--sun)}
@@ -161,7 +160,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .ci .tx{flex:1}
 .fx .ci .qty button{width:36px;height:36px;font-size:18px}
 .fx .ci .qty{gap:8px}
-.fx{--blue:light-dark(#1f4fd1,#8fb0ff)}
+.fx{--blue:#1f4fd1}
 .fx .btn{background:#1f4fd1;color:#fff}
 .fx .who{background:#1f4fd1;color:#ffc61a}
 .fx .chip.on{background:#1f4fd1;border-color:#1f4fd1;color:#fff}
@@ -170,7 +169,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .add.n{background:#1f4fd1;color:#fff}
 .fx .av{background:#1f4fd1;color:#ffc61a}
 .fx .price{color:var(--ink)}
-.fx .tile{background:light-dark(#e8eefc,#1c2747)}
+.fx .tile{background:#e8eefc}
 .fx .top .logo svg circle{fill:#1f4fd1}.fx .top .logo svg g{stroke:#1f4fd1}
 .fx .chat{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
 .fx .bub{max-width:80%;background:var(--soft);border-radius:14px 14px 14px 4px;padding:8px 12px;align-self:flex-start;font-size:15px}
@@ -225,7 +224,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .sbar2{display:flex;align-items:center;gap:6px;padding:10px 12px 4px 6px;position:sticky;top:0;background:var(--bg);z-index:4}
 .fx .sbox{flex:1;position:relative;display:flex;align-items:center}
 .fx .sbox svg{position:absolute;left:14px;width:20px;height:20px;color:#1f4fd1;pointer-events:none}
-.fx .sbox input{padding-left:42px;border:0;background:light-dark(#eef0f4,#2a2a2a);border-radius:999px}
+.fx .sbox input{padding-left:42px;border:0;background:#eef0f4;border-radius:999px}
 .fx{--bg:#fff;--out:#fff;--card:#fff;--ink:#1a1d24;--mut:#6b7080;--line:#eceef2;--soft:#fff4cc}
 .fx .ab{display:flex;align-items:center;gap:10px;margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:#1f4fd1;color:#fff;border:0;width:calc(100% - 32px);text-align:left;font:inherit;cursor:pointer}
 .fx .ab b{font-family:Prompt;display:block}.fx .ab small{opacity:.9}.fx .ab>svg{width:28px;height:28px;flex:none}.fx .ab .go{margin-left:auto;font-size:20px}
@@ -370,11 +369,16 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .qrow small{display:block;font:400 11.5px Sarabun;color:var(--mut);margin-top:2px}.fx .qrow button{background:var(--card);border:1px solid var(--line)!important;border-radius:14px;padding:10px 2px 8px}
 .fx .qas{display:inline-flex;gap:6px}.fx .qa.g{background:none;border:1.5px solid var(--line);color:var(--ink)}
 .fx .flash{animation:fl 1.2s}@keyframes fl{0%,40%{background:var(--sun)}}
-.fx .legend{display:flex;gap:10px;align-items:flex-start;background:light-dark(#eef3ff,#1b2840);border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0}.fx .legend .sw{pointer-events:none;flex:none}
+.fx .legend{display:flex;gap:10px;align-items:flex-start;background:#eef3ff;border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0}.fx .legend .sw{pointer-events:none;flex:none}
 .fx .swl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.fx .swl small{font-size:12px;color:var(--ok);font-weight:600}.fx .swl small.no{color:var(--acc)}
-.fx .phs{display:flex;gap:14px;align-items:center}.fx .ph.sm{width:96px;height:96px;aspect-ratio:auto;flex:none}.fx .ph.sm img,.fx .ph.sm svg{width:100%;height:100%;object-fit:cover}
-.fx .ph.shopic{width:76px;height:76px}.fx .sfrow{display:flex;gap:12px;align-items:flex-end}
+.fx .phs{display:flex;gap:14px;align-items:center}.fx .ph.sm{width:76px;height:76px;aspect-ratio:auto;flex:none}.fx .ph.sm img,.fx .ph.sm svg{width:100%;height:100%;object-fit:cover}
+.fx .ph.shopic{width:64px;height:64px}.fx .sfrow{display:flex;gap:12px;align-items:flex-end}
 .fx .dchk{display:flex;gap:12px;align-items:center;width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;text-align:left;color:var(--ink)}.fx .dchk.on{border-color:var(--ink)}.fx .dchk i{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;flex:none}.fx .dchk.on i{background:var(--ink);color:var(--bg);border-color:var(--ink)}.fx .dchk small{display:block;color:var(--mut);font-size:13px}
+.fx .round-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fx .round-item .tx{flex:1;display:flex;gap:10px;align-items:center;margin:0}
+.fx .round-item input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--sun)}
+.fx .round-item input.limit{width:90px;padding:8px}
+.fx .rth img{object-fit:cover}
 .fx .rth{width:44px;height:44px;border-radius:10px;overflow:hidden;flex:none;display:block}.fx .rth svg,.fx .rth img{width:100%;height:100%;display:block}
 .fx .shade.c{align-items:center;padding:20px}.fx .cdbox{border-radius:22px;padding:20px;text-align:center}.fx .cdr{width:150px;height:150px;border-radius:50%;margin:16px auto;display:grid;place-items:center;background:conic-gradient(var(--sun) var(--p,100%),var(--line) 0)}.fx .cdr b{width:118px;height:118px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:700 52px Prompt}
 .fx .ycan{background:var(--soft);border-color:transparent}

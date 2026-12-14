@@ -209,7 +209,6 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
             )}
           </div>
         </div>
-        <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="free" onDone={(blob, url) => setPhoto({ blob, url })} />
         <label htmlFor="amn">
           ชื่อเมนู <span className="reqt">*</span>
         </label>
@@ -317,6 +316,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
           </button>
         )}
       </form>
+      <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="free" onDone={(blob, url) => setPhoto({ blob, url })} />
       <div className="foot">
         <button className="btn y" type="submit" form="amf" disabled={busy || !hasPhoto || !name.trim() || !priceOk}>
           {busy ? 'กำลังบันทึก…' : !hasPhoto ? 'ใส่รูปเมนูก่อน' : !name.trim() || !priceOk ? 'ใส่ชื่อและราคาก่อน' : bannedMsg ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และบันทึก' : existing ? 'บันทึกการแก้ไข' : 'บันทึกและเปิดขาย'}

@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import { audit } from './lib/audit.js';
+import { notify } from './lib/notifications.js';
 import { SHOP_ACCEPT_TIMEOUT_MS, endOrder } from './lib/order-flow.js';
 import type { FieldCipher } from './lib/crypto.js';
 import type { Storage } from './lib/storage.js';
@@ -15,11 +16,12 @@ export async function runJobs(deps: { db: Db; storage: Storage; cipher: FieldCip
   // 1. Shop didn't accept within 15 minutes → cancel (decision #13).
   const stale = await db.order.findMany({
     where: { status: 'pending', placedAt: { lt: new Date(now.getTime() - SHOP_ACCEPT_TIMEOUT_MS) } },
-    select: { id: true, condoId: true },
+    select: { id: true, condoId: true, buyerId: true, shop: { select: { ownerId: true } }, listing: { select: { sellerId: true } } },
   });
   for (const o of stale) {
-    await endOrder(db, o.id, { status: 'cancelled', cancelReason: 'ร้านไม่ได้รับออเดอร์ภายใน 15 นาที', cancelledAt: now });
+    if (!await endOrder(db, o.id, { status: 'cancelled', cancelReason: 'ร้านไม่ได้รับออเดอร์ภายใน 15 นาที', cancelledAt: now }, 'pending')) continue;
     await audit(db, { condoId: o.condoId, action: 'order.auto_cancel', targetType: 'order', targetId: o.id, after: { status: 'cancelled' } });
+    await notify(db, { userId: o.buyerId, kind: 'order_auto_cancelled', title: 'ออเดอร์ถูกยกเลิก', body: 'ร้านไม่รับออเดอร์ภายในเวลาที่กำหนด', href: '/order/' + o.id });
   }
 
   // 2. Rounds past their cut-off stop taking orders.

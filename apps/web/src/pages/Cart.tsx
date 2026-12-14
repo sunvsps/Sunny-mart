@@ -88,6 +88,7 @@ export function CartPage() {
   const { busy, run } = useAction();
   const shop = useApi<ShopDetailDto>(`/shops/${shopId}`).data;
   const c = cart.cart[shopId];
+  const [cd, setCd] = useState(false);
   const [zone, setZone] = useState<Zone>(me?.building ?? 'A');
   useEffect(() => {
     if (shop && !shop.zones.includes(zone)) setZone(shop.zones.includes(me?.building ?? 'A') ? (me?.building ?? 'A') : shop.zones[0]!);
@@ -105,7 +106,6 @@ export function CartPage() {
   const round = shop?.openRound;
   const zones: Zone[] = shop?.zones ?? ['A', 'B', 'door'];
 
-  const [cd, setCd] = useState(false);
   const place = () =>
     run(async () => {
       setCd(false);
@@ -202,14 +202,7 @@ export function CartPage() {
         </button>
       </div>
       <SendCountdown
-        open={cd}
-        onCancel={() => {
-          setCd(false);
-          toast('ยกเลิกแล้ว ของยังอยู่ในตะกร้า');
-        }}
-        onSend={() => void place()}
-      />
-      <SendCountdown
+        key={String(cd)}
         open={cd}
         onCancel={() => {
           setCd(false);

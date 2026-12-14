@@ -1,3 +1,4 @@
+import { useLang } from '../lib/lang';
 import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -27,6 +28,7 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
 
 /** Footer of the food section (prototype food.html `nav()`): หน้าแรก · รถเข็น · ออเดอร์ · ร้านอาหารของฉัน. */
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
+  const { L } = useLang();
   const { count } = useCart();
   const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
     <NavLink to={to} end className={({ isActive }) => (isActive ? 'on' : '')}>
@@ -36,10 +38,10 @@ export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: nu
   );
   return (
     <nav className="nav" aria-label="เมนูอาหาร">
-      {item('/food', <IconHome />, 'หน้าแรก')}
-      {item('/cart', <IconCart />, 'รถเข็น', count)}
-      {item('/food/orders', <IconBag />, 'ออเดอร์', buyerBadge)}
-      {item('/seller', <IconShop />, 'ร้านอาหารของฉัน', sellerBadge)}
+      {item('/food', <IconHome />, L('หน้าแรก', 'Home'))}
+      {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
+      {item('/food/orders', <IconBag />, L('ออเดอร์', 'Orders'), buyerBadge)}
+      {item('/seller', <IconShop />, L('ร้านอาหารของฉัน', 'My restaurant'), sellerBadge)}
     </nav>
   );
 }

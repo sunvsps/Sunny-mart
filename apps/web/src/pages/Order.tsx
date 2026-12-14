@@ -90,7 +90,7 @@ export function OrderPage() {
           )}
         </div>
 
-        <Link className="oc" to={o.shop ? `/shop/${o.shop.id}` : `/listing/${o.listing?.id}`} style={{ marginTop: 10 }}>
+        <Link className="oc" to={o.shop ? `/shop/${o.shop.id}` : `/market/item/${o.listing?.id}`} style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}>
             <b>{o.shop?.name ?? o.listing?.title}</b>
             <div className="meta">

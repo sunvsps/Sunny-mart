@@ -8,6 +8,7 @@ import {
   type OtpRequestResponse,
   type OtpVerifyResponse,
   type RegisterResponse,
+  type TokenPair,
 } from '@sunnymart/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { audit } from '../lib/audit.js';
@@ -17,8 +18,21 @@ import { otpService } from '../lib/otp.js';
 import { issueSession, rotateSession, revokeSession } from '../lib/session.js';
 import { toMe } from './me.js';
 
+const REFRESH_COOKIE = 'sm_refresh';
+const cookieOptions = (production: boolean) =>
+  `${REFRESH_COOKIE}=TOKEN; HttpOnly; SameSite=${production ? 'None; Secure' : 'Lax'}; Max-Age=${60 * 24 * 60 * 60}`;
+const cookieValue = (header?: string) => header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${REFRESH_COOKIE}=`))?.slice(REFRESH_COOKIE.length + 1);
+// Default cookie path follows both /auth and the web proxy's /api/auth.
+const publicSession = ({ accessToken, accessExpiresInSeconds }: TokenPair) => ({ accessToken, accessExpiresInSeconds });
+const setRefreshCookie = (reply: { header: (name: string, value: string) => unknown }, token: string, production: boolean) =>
+  reply.header('set-cookie', cookieOptions(production).replace('TOKEN', encodeURIComponent(token)));
+
 export const authRoutes: FastifyPluginAsync = async (app) => {
   const { db, env, sms, cipher, tokens } = app.deps;
+  const allowedOrigins = env.WEB_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
+  const assertBrowserOrigin = (origin?: string) => {
+    if (origin && !allowedOrigins.includes(origin)) throw forbidden('invalid_origin', 'คำขอจาก origin นี้ไม่ได้รับอนุญาต');
+  };
   const phoneHash = (e164: string) => hmac(env.PHONE_HASH_KEY, e164);
   const otp = otpService(db, env.PHONE_HASH_KEY);
 
@@ -33,7 +47,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Step 2: check the code. Existing residents are logged in; new phones get a signup token.
-  app.post('/otp/verify', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req): Promise<OtpVerifyResponse> => {
+  app.post('/otp/verify', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req, reply): Promise<OtpVerifyResponse> => {
     const { phone, code } = otpVerifyBody.parse(req.body);
     const ph = phoneHash(phone);
     await otp.consume(ph, code);
@@ -47,7 +61,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
-    return { status: 'logged_in', me: toMe(user), ...pair };
+    setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
+    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
   });
 
   // Step 3 (new phones only): nickname, room, building, PDPA consent. Usable immediately, no approval.
@@ -95,17 +110,26 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     reply.status(201);
-    return { me: toMe(user), ...pair };
+    setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
+    return { me: toMe(user), ...publicSession(pair) };
   });
 
-  app.post('/refresh', async (req) => {
-    const { refreshToken } = refreshBody.parse(req.body);
-    return rotateSession(app.deps, refreshToken);
+  app.post('/refresh', async (req, reply) => {
+    assertBrowserOrigin(req.headers.origin);
+    const bodyToken = env.NODE_ENV === 'production' ? undefined : refreshBody.safeParse(req.body).data?.refreshToken;
+    const refreshToken = cookieValue(req.headers.cookie) ?? bodyToken;
+    if (!refreshToken) throw unauthorized();
+    const pair = await rotateSession(app.deps, refreshToken);
+    setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
+    return publicSession(pair);
   });
 
   app.post('/logout', async (req, reply) => {
-    const { refreshToken } = refreshBody.parse(req.body);
-    await revokeSession(app.deps, refreshToken);
+    assertBrowserOrigin(req.headers.origin);
+    const bodyToken = env.NODE_ENV === 'production' ? undefined : refreshBody.safeParse(req.body).data?.refreshToken;
+    const refreshToken = cookieValue(req.headers.cookie) ?? bodyToken;
+    if (refreshToken) await revokeSession(app.deps, refreshToken);
+    reply.header('set-cookie', `${REFRESH_COOKIE}=; HttpOnly; SameSite=${env.NODE_ENV === 'production' ? 'None; Secure' : 'Lax'}; Max-Age=0`);
     return reply.status(204).send();
   });
 };

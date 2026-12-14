@@ -5,7 +5,7 @@ import { Loading, Segmented, TopBar } from '../components/ui';
 import { api } from '../lib/api';
 import { toast, useAction, useApi } from '../lib/hooks';
 
-type Health = { ordersToday: number; openShops: number; slipsWaiting: number; openReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number };
+type Health = { ordersToday: number; openShops: number; slipsWaiting: number; openReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number; dbMs: number; uptimeSeconds: number; requests: number; errors: number };
 type ReportRow = { id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string; room: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null };
 type UserRow = { id: string; nickname: string; room: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[] };
 type AuditRow = { id: string; action: string; targetType: string; targetId: string | null; reason: string | null; at: string; actor: string; after: unknown };
@@ -44,6 +44,7 @@ function HealthTab() {
       </div>
       <div className={`banner ${data.otpAlert ? 'banner-bad' : ''}`}>OTP วันนี้ {data.otpToday} ครั้ง · ไม่สำเร็จ {data.otpFailRate}%{data.otpAlert && ' · เกิน 20% ตรวจผู้ให้บริการ SMS'}</div>
       <p className="note">สมาชิกใหม่วันนี้ {data.newUsers} คน</p>
+      <p className="note">ฐานข้อมูลตอบกลับ {data.dbMs} ms · uptime {Math.floor(data.uptimeSeconds / 3600)} ชม. · requests {data.requests} · errors {data.errors}</p>
     </section>
   );
 }

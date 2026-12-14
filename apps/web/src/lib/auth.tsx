@@ -1,6 +1,6 @@
 import type { Me, TokenPair } from '@sunnymart/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, tokenStore } from './api';
+import { api, refreshSession, tokenStore } from './api';
 
 type AuthState = {
   me: Me | null;
@@ -14,12 +14,11 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
-  const [loading, setLoading] = useState(() => tokenStore.get() !== null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!tokenStore.get()) return;
-    api<Me>('/me')
-      .then(setMe)
+    refreshSession()
+      .then((ok) => (ok ? api<Me>('/me').then(setMe) : undefined))
       .catch(() => tokenStore.set(null))
       .finally(() => setLoading(false));
   }, []);
@@ -30,10 +29,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    const t = tokenStore.get();
     tokenStore.set(null);
     setMe(null);
-    if (t) await api('/auth/logout', { body: { refreshToken: t.refreshToken } }).catch(() => undefined);
+    await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
   }, []);
 
   return <AuthContext.Provider value={{ me, loading, signIn, signOut, setMe }}>{children}</AuthContext.Provider>;

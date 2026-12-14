@@ -31,7 +31,7 @@ enum UserStatus {
 }
 
 model Condo {
-  id           String   @id @default(cuid())
+  id           String   @id @default(uuid()) @db.Uuid
   name         String
   address      String?
   /// Drop-off points, e.g. [{ "code": "A", "label": "ช่องส่งอาหารตึก A" }]
@@ -47,8 +47,15 @@ model Condo {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  condoId      String     @map("condo_id")
+  provider Provider?
+  bookings Booking[]
+  posts Post[]
+  comments Comment[]
+  likes PostLike[]
+  started Conversation[] @relation("initiator")
+  received Conversation[] @relation("recipient")
+  id           String     @id @default(uuid()) @db.Uuid
+  condoId      String     @db.Uuid @map("condo_id")
   /// Full phone, AES-256-GCM encrypted. Admin-only, every read is audit-logged.
   phoneEnc     String     @map("phone_enc")
   /// HMAC-SHA256 of the E.164 phone, for login lookup without decrypting.
@@ -82,13 +89,109 @@ model User {
   reports       Report[]
   auditLogs     AuditLog[]
   sessions      Session[]
+  notifications Notification[]
 
   @@index([condoId])
   @@map("users")
 }
 
+model Provider {
+ id String @id @default(uuid()) @db.Uuid
+ ownerId String @unique @db.Uuid
+ owner User @relation(fields:[ownerId],references:[id])
+ name String
+ category String
+ photoUrl String
+ description String?
+ packages ServicePackage[]
+ bookings Booking[]
+}
+
+model ServicePackage {
+ id String @id @default(uuid()) @db.Uuid
+ providerId String @db.Uuid
+ provider Provider @relation(fields:[providerId], references:[id])
+ name String
+ minutes Int
+ priceSatang Int
+}
+
+model Booking {
+ id String @id @default(uuid()) @db.Uuid
+ number Int @unique @default(autoincrement())
+ providerId String @db.Uuid
+ provider Provider @relation(fields:[providerId],references:[id])
+ buyerId String @db.Uuid
+ buyer User @relation(fields:[buyerId],references:[id])
+ startAt DateTime
+ endAt DateTime
+ minutes Int
+ priceSatang Int
+ packageName String
+ note String?
+ status String @default("pending")
+ createdAt DateTime @default(now())
+ reports Report[]
+ @@index([providerId,startAt])
+ @@index([buyerId])
+}
+
+model Post {
+ id String @id @default(uuid()) @db.Uuid
+ authorId String @db.Uuid
+ author User @relation(fields:[authorId],references:[id])
+ tag String
+ title String
+ body String
+ createdAt DateTime @default(now())
+ comments Comment[]
+ likes PostLike[]
+ reports Report[]
+ @@index([createdAt])
+}
+model Comment {
+ id String @id @default(uuid()) @db.Uuid
+ postId String @db.Uuid
+ post Post @relation(fields:[postId],references:[id])
+ authorId String @db.Uuid
+ author User @relation(fields:[authorId],references:[id])
+ body String
+ createdAt DateTime @default(now())
+ @@index([postId,createdAt])
+}
+model PostLike {
+ postId String @db.Uuid
+ post Post @relation(fields:[postId],references:[id])
+ userId String @db.Uuid
+ user User @relation(fields:[userId],references:[id])
+ @@id([postId,userId])
+}
+model Conversation {
+ id String @id @default(uuid()) @db.Uuid
+ kind String
+ subjectId String @db.Uuid
+ about String
+ buyerId String @db.Uuid
+ buyer User @relation("initiator",fields:[buyerId],references:[id])
+ sellerId String @db.Uuid
+ seller User @relation("recipient",fields:[sellerId],references:[id])
+ messages DirectMessage[]
+ updatedAt DateTime @updatedAt
+ @@unique([kind,subjectId,buyerId])
+ @@index([sellerId])
+}
+model DirectMessage {
+ id String @id @default(uuid()) @db.Uuid
+ conversationId String @db.Uuid
+ conversation Conversation @relation(fields:[conversationId],references:[id])
+ fromBuyer Boolean
+ body String
+ at DateTime @default(now())
+ @@index([conversationId,at])
+}
+
 model OtpChallenge {
-  id         String    @id @default(cuid())
+  id         String    @id @default(uuid()) @db.Uuid
   /// HMAC of what the code was sent to: the E.164 phone, or "email:<address>" for email checks.
   phoneHash  String    @map("phone_hash")
   codeHash   String    @map("code_hash")
@@ -102,8 +205,8 @@ model OtpChallenge {
 }
 
 model Session {
-  id               String    @id @default(cuid())
-  userId           String    @map("user_id")
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid @map("user_id")
   refreshTokenHash String    @unique @map("refresh_token_hash")
   userAgent        String?   @map("user_agent")
   expiresAt        DateTime  @map("expires_at")
@@ -145,9 +248,9 @@ enum RoundStatus {
 }
 
 model Shop {
-  id          String     @id @default(cuid())
-  condoId     String     @map("condo_id")
-  ownerId     String     @map("owner_id")
+  id          String     @id @default(uuid()) @db.Uuid
+  condoId     String     @db.Uuid @map("condo_id")
+  ownerId     String     @db.Uuid @map("owner_id")
   name        String
   category    String
   photoUrl    String?    @map("photo_url")
@@ -179,8 +282,8 @@ model Shop {
 }
 
 model MenuItem {
-  id          String   @id @default(cuid())
-  shopId      String   @map("shop_id")
+  id          String   @id @default(uuid()) @db.Uuid
+  shopId      String   @db.Uuid @map("shop_id")
   section     String?
   name        String
   description String?
@@ -204,8 +307,8 @@ model MenuItem {
 }
 
 model OptionGroup {
-  id        String  @id @default(cuid())
-  itemId    String  @map("item_id")
+  id        String  @id @default(uuid()) @db.Uuid
+  itemId    String  @db.Uuid @map("item_id")
   name      String
   /// "ต้องเลือก" — buyer must pick at least one
   required  Boolean @default(false)
@@ -221,8 +324,8 @@ model OptionGroup {
 }
 
 model Option {
-  id               String @id @default(cuid())
-  groupId          String @map("group_id")
+  id               String @id @default(uuid()) @db.Uuid
+  groupId          String @db.Uuid @map("group_id")
   name             String
   extraPriceSatang Int    @default(0) @map("extra_price_satang")
   sortOrder        Int    @default(0) @map("sort_order")
@@ -234,8 +337,8 @@ model Option {
 }
 
 model Round {
-  id        String      @id @default(cuid())
-  shopId    String      @map("shop_id")
+  id        String      @id @default(uuid()) @db.Uuid
+  shopId    String      @db.Uuid @map("shop_id")
   /// e.g. "รอบเช้า", "รอบเที่ยง" — a shop can run several rounds per day
   name      String
   cutAt     DateTime    @map("cut_at")
@@ -253,8 +356,8 @@ model Round {
 }
 
 model RoundItem {
-  roundId String @map("round_id")
-  itemId  String @map("item_id")
+  roundId String @db.Uuid @map("round_id")
+  itemId  String @db.Uuid @map("item_id")
   /// null = unlimited
   limit   Int?
 
@@ -279,9 +382,9 @@ enum ListingStatus {
 
 /// One-off listings: second-hand goods and pre-order/ฝากหิ้ว.
 model Listing {
-  id          String        @id @default(cuid())
-  condoId     String        @map("condo_id")
-  sellerId    String        @map("seller_id")
+  id          String        @id @default(uuid()) @db.Uuid
+  condoId     String        @db.Uuid @map("condo_id")
+  sellerId    String        @db.Uuid @map("seller_id")
   kind        ListingKind
   title       String
   description String?
@@ -324,17 +427,17 @@ enum PaymentStatus {
 }
 
 model Order {
-  id            String      @id @default(cuid())
+  id            String      @id @default(uuid()) @db.Uuid
   /// Human-friendly number shown to shop and buyer, e.g. #1042
   number        Int         @default(autoincrement()) @unique
-  condoId       String      @map("condo_id")
-  buyerId       String      @map("buyer_id")
+  condoId       String      @db.Uuid @map("condo_id")
+  buyerId       String      @db.Uuid @map("buyer_id")
   /// A multi-shop cart becomes one order per shop sharing a checkout_id.
-  checkoutId    String      @map("checkout_id")
-  shopId        String?     @map("shop_id")
-  listingId     String?     @map("listing_id")
+  checkoutId    String      @db.Uuid @map("checkout_id")
+  shopId        String?     @db.Uuid @map("shop_id")
+  listingId     String?     @db.Uuid @map("listing_id")
   /// null = normal (order now) shop
-  roundId       String?     @map("round_id")
+  roundId       String?     @db.Uuid @map("round_id")
   status        OrderStatus @default(pending)
   /// "A" | "B" | "door"
   zone          String      @default("A")
@@ -379,9 +482,9 @@ model Order {
 }
 
 model OrderItem {
-  id              String  @id @default(cuid())
-  orderId         String  @map("order_id")
-  itemId          String? @map("item_id")
+  id              String  @id @default(uuid()) @db.Uuid
+  orderId         String  @db.Uuid @map("order_id")
+  itemId          String? @db.Uuid @map("item_id")
   /// Snapshot of the name/price at order time, so menu edits don't change history
   name            String
   qty             Int
@@ -401,8 +504,8 @@ model OrderItem {
 
 /// Exactly one bag photo per order (decision #8).
 model DeliveryPhoto {
-  id       String   @id @default(cuid())
-  orderId  String   @unique @map("order_id")
+  id       String   @id @default(uuid()) @db.Uuid
+  orderId  String   @db.Uuid @unique @map("order_id")
   photoUrl String   @map("photo_url")
   slot     String
   takenAt  DateTime @default(now()) @map("taken_at")
@@ -414,8 +517,8 @@ model DeliveryPhoto {
 
 /// The app never holds money: the buyer pays the seller's PromptPay directly.
 model Payment {
-  id           String        @id @default(cuid())
-  orderId      String        @unique @map("order_id")
+  id           String        @id @default(uuid()) @db.Uuid
+  orderId      String        @db.Uuid @unique @map("order_id")
   amountSatang Int           @map("amount_satang")
   /// EMVCo PromptPay payload rendered as the QR
   qrPayload    String        @map("qr_payload")
@@ -436,9 +539,9 @@ model Payment {
 
 /// Per-order chat. Hard-deleted at expires_at (order end + 12h).
 model ChatMessage {
-  id        String    @id @default(cuid())
-  orderId   String    @map("order_id")
-  senderId  String    @map("sender_id")
+  id        String    @id @default(uuid()) @db.Uuid
+  orderId   String    @db.Uuid @map("order_id")
+  senderId  String    @db.Uuid @map("sender_id")
   text      String
   sentAt    DateTime  @default(now()) @map("sent_at")
   expiresAt DateTime? @map("expires_at")
@@ -452,10 +555,10 @@ model ChatMessage {
 }
 
 model Review {
-  id         String    @id @default(cuid())
-  orderId    String    @unique @map("order_id")
-  reviewerId String    @map("reviewer_id")
-  shopId     String?   @map("shop_id")
+  id         String    @id @default(uuid()) @db.Uuid
+  orderId    String    @db.Uuid @unique @map("order_id")
+  reviewerId String    @db.Uuid @map("reviewer_id")
+  shopId     String?   @db.Uuid @map("shop_id")
   rating     Int
   tags       String[]  @default([])
   text       String?
@@ -482,10 +585,12 @@ enum ReportStatus {
 }
 
 model Report {
-  id         String       @id @default(cuid())
-  reporterId String       @map("reporter_id")
-  orderId    String?      @map("order_id")
-  listingId  String?      @map("listing_id")
+  id         String       @id @default(uuid()) @db.Uuid
+  reporterId String       @db.Uuid @map("reporter_id")
+  orderId    String?      @db.Uuid @map("order_id")
+  listingId  String?      @db.Uuid @map("listing_id")
+  postId     String?      @db.Uuid @map("post_id")
+  bookingId  String?      @db.Uuid @map("booking_id")
   /// e.g. "banned_item", "not_paid", "not_received", "other"
   reason     String
   detail     String?
@@ -499,19 +604,36 @@ model Report {
   reporter User     @relation(fields: [reporterId], references: [id])
   order    Order?   @relation(fields: [orderId], references: [id])
   listing  Listing? @relation(fields: [listingId], references: [id])
+  post     Post? @relation(fields: [postId], references: [id])
+  booking  Booking? @relation(fields: [bookingId], references: [id])
 
   @@index([status])
+  @@index([reporterId, createdAt])
   @@map("reports")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  kind      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
 }
 
 /// Append-only. UPDATE is blocked by a trigger; DELETE only for rows older than 1 year.
 model AuditLog {
   id         BigInt   @id @default(autoincrement())
-  condoId    String?  @map("condo_id")
-  actorId    String?  @map("actor_id")
+  condoId    String?  @db.Uuid @map("condo_id")
+  actorId    String?  @db.Uuid @map("actor_id")
   action     String
   targetType String   @map("target_type")
-  targetId   String?  @map("target_id")
+  targetId   String?  @db.Uuid @map("target_id")
   before     Json?
   after      Json?
   /// Required when an admin views a full phone number or slip

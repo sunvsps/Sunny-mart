@@ -2,7 +2,7 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import type { Db, User } from './db.js';
 import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
@@ -11,7 +11,9 @@ import { ConsoleEmail, ConsoleSms, type EmailSender, type SmsSender } from './li
 import { LocalStorage, MAX_UPLOAD_BYTES, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
+import { metrics, recordRequest } from './lib/metrics.js';
 import { fileRoutes } from './routes/files.js';
+import { neighbourhoodRoutes } from './routes/neighbourhood.js';
 import { listingRoutes } from './routes/listings.js';
 import { myShopRoutes } from './routes/my-shop.js';
 import { orderRoutes } from './routes/orders.js';
@@ -66,11 +68,29 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     tokens: new TokenService(opts.env.JWT_SECRET),
   };
   app.decorate('deps', deps);
+  app.addHook('onResponse', async (req, reply) => {
+    const started = (req as typeof req & { metricsStarted?: number }).metricsStarted ?? Date.now();
+    recordRequest(req.routeOptions.url ?? 'unmatched', reply.statusCode, Date.now() - started);
+  });
+  app.addHook('onRequest', async (req) => {
+    (req as typeof req & { metricsStarted?: number }).metricsStarted = Date.now();
+  });
 
-  await app.register(cors, { origin: opts.env.WEB_ORIGIN.split(','), credentials: false });
+  const allowedOrigins = opts.env.WEB_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
+  await app.register(cors, { origin: allowedOrigins, credentials: true });
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    if (opts.env.NODE_ENV === 'production') reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  });
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
+  // All :id routes address UUID records. Reject stale pre-migration links before querying Postgres.
+  const idParam = z.object({ id: z.uuid().optional() });
+  app.addHook('preValidation', async req => { idParam.parse(req.params); });
   app.decorateRequest('user', undefined);
   app.decorate('authenticate', async (req) => {
     const header = req.headers.authorization;
@@ -81,6 +101,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     } catch {
       throw unauthorized();
     }
+    if (!z.string().uuid().safeParse(userId).success) throw unauthorized();
     const user = await deps.db.user.findUnique({ where: { id: userId } });
     if (!user || user.status === 'deleted') throw unauthorized();
     if (user.status === 'suspended') throw forbidden('suspended', 'บัญชีนี้ถูกพักการใช้งาน ติดต่อแอดมินคอนโด');
@@ -104,8 +125,13 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   });
 
   app.get('/health', async () => {
+    const started = Date.now();
     await deps.db.$queryRaw`SELECT 1`;
-    return { ok: true };
+    return { ok: true, dbMs: Date.now() - started, uptimeSeconds: Math.round(process.uptime()), requests: metrics.requests, errors: metrics.errors };
+  });
+  app.get('/ready', async () => {
+    await deps.db.$queryRaw`SELECT 1`;
+    return { ready: true };
   });
 
   await app.register(authRoutes, { prefix: '/auth' });
@@ -116,6 +142,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   await app.register(orderRoutes);
   await app.register(salesRoutes);
   await app.register(listingRoutes);
+  await app.register(neighbourhoodRoutes);
   await app.register(adminRoutes);
 
   return app;

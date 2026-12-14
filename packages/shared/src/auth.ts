@@ -76,7 +76,6 @@ export type Me = z.infer<typeof meSchema>;
 
 export const tokenPair = z.object({
   accessToken: z.string(),
-  refreshToken: z.string(),
   accessExpiresInSeconds: z.number(),
 });
 export type TokenPair = z.infer<typeof tokenPair>;

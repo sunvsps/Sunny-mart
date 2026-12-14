@@ -7,7 +7,9 @@ import { ACCESS_TTL_SECONDS, REFRESH_TTL_DAYS } from './tokens.js';
 
 const refreshExpiry = () => new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
 
-export async function issueSession(deps: AppDeps, user: User, userAgent?: string): Promise<TokenPair> {
+export type IssuedSession = TokenPair & { refreshToken: string };
+
+export async function issueSession(deps: AppDeps, user: User, userAgent?: string): Promise<IssuedSession> {
   const refreshToken = randomToken();
   await deps.db.session.create({
     data: { userId: user.id, refreshTokenHash: sha256(refreshToken), userAgent: userAgent?.slice(0, 200), expiresAt: refreshExpiry() },
@@ -16,7 +18,7 @@ export async function issueSession(deps: AppDeps, user: User, userAgent?: string
 }
 
 /** Refresh tokens are single-use: each refresh revokes the old one and issues a new pair. */
-export async function rotateSession(deps: AppDeps, refreshToken: string): Promise<TokenPair> {
+export async function rotateSession(deps: AppDeps, refreshToken: string): Promise<IssuedSession> {
   const session = await deps.db.session.findUnique({
     where: { refreshTokenHash: sha256(refreshToken) },
     include: { user: true },

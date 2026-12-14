@@ -9,6 +9,10 @@ import { CartPage, CartsPage } from './pages/Cart';
 import { BrowsePage, SearchPage } from './pages/Browse';
 import { ChatPage } from './pages/Chat';
 import { FoodHomePage } from './pages/FoodHome';
+import { Board, NewPost, Topic } from './ix/Board';
+import { Inbox, Conversation } from './ix/Sections';
+import { Market, MarketItem, MarketCart } from './ix/Market';
+import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
 import { MePage } from './ix/Me';
 import { MainOrdersPage } from './ix/Orders';
@@ -39,7 +43,7 @@ function Shell() {
   const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>('/orders/seller-counts', { pollMs: 30_000 });
   const buyerBadge = toPay.data?.items.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded').length ?? 0;
   const sellerBadge = counts.data ? counts.data.new : 0;
-  const hideFab = ix || loc.pathname.startsWith('/cart') || /^\/shop\//.test(loc.pathname) || /\/chat$/.test(loc.pathname);
+  const hideFab = ix || loc.pathname.startsWith('/sell/') || loc.pathname.startsWith('/cart') || /^\/shop\//.test(loc.pathname) || /\/chat$/.test(loc.pathname);
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
@@ -48,6 +52,24 @@ function Shell() {
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
 
+          <Route path="/market" element={<Market />} />
+          <Route path="/market/mine" element={<Market mine />} />
+          <Route path="/market/item/:id" element={<MarketItem />} />
+          <Route path="/market/cart" element={<MarketCart />} />
+          <Route path="/svc" element={<Services />} />
+          <Route path="/svc/p/:id" element={<Provider />} />
+          <Route path="/svc/cart" element={<ServiceCart />} />
+          <Route path="/svc/mine" element={<MyService />} />
+          <Route path="/svc/booking/:id" element={<BookingDetail />} />
+          {(['market', 'svc'] as const).map(section => (
+            <Route key={section} path={section}>
+              <Route path="chat" element={<Inbox section={section} />} />
+              <Route path="chat/:id" element={<Conversation section={section} />} />
+            </Route>
+          ))}
+          <Route path="/board" element={<Board />} />
+          <Route path="/board/new" element={<NewPost />} />
+          <Route path="/board/:id" element={<Topic />} />
           <Route path="/food" element={<FoodHomePage />} />
           <Route path="/food/orders" element={<OrdersPage />} />
           <Route path="/shop/:id" element={<ShopPage />} />

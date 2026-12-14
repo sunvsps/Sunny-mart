@@ -66,14 +66,14 @@ export const roundBody = z.object({
   cutAt: z.coerce.date(),
   deliverAt: z.coerce.date(),
   zones: z.array(z.enum(ZONES)).min(1),
-  items: z.array(z.object({ itemId: z.string(), limit: z.number().int().positive().nullable() })).min(1, 'เลือกเมนูของรอบอย่างน้อย 1 เมนู'),
+  items: z.array(z.object({ itemId: z.uuid(), limit: z.number().int().positive().nullable() })).min(1, 'เลือกเมนูของรอบอย่างน้อย 1 เมนู'),
 });
 export type RoundBody = z.input<typeof roundBody>;
 
 export const cartLine = z.object({
-  itemId: z.string(),
+  itemId: z.uuid(),
   qty: z.number().int().min(1).max(50),
-  optionIds: z.array(z.string()).default([]),
+  optionIds: z.array(z.uuid()).default([]),
   note: z.string().trim().max(120).nullish(),
 });
 export type CartLine = z.input<typeof cartLine>;
@@ -81,7 +81,7 @@ export type CartLine = z.input<typeof cartLine>;
 export const checkoutBody = z.object({
   zone: z.enum(ZONES),
   shops: z
-    .array(z.object({ shopId: z.string(), roundId: z.string().nullish(), note: z.string().trim().max(200).nullish(), lines: z.array(cartLine).min(1) }))
+    .array(z.object({ shopId: z.uuid(), roundId: z.uuid().nullish(), note: z.string().trim().max(200).nullish(), lines: z.array(cartLine).min(1) }))
     .min(1)
     .max(10),
 });
@@ -273,7 +273,7 @@ export type ProviderCardDto = {
 };
 
 export const bookingBody = z.object({
-  packageId: z.string(),
+  packageId: z.uuid(),
   /** Start of the slot, ISO time. */
   startAt: z.coerce.date(),
   note: z.string().trim().max(200).nullish(),
