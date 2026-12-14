@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PostCardDto, PostDetailDto } from '@sunnymart/shared';
 import { api, apiUrl, upload } from '../lib/api';
@@ -102,12 +102,17 @@ export function Topic() {
   const { data: p, error, reload } = useApi<PostDetailDto>(path, { pollMs: 15000 });
   const [body, set] = useState('');
   const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
+  const [parent, setParent] = useState<{ id: string; n: number } | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const input = useRef<HTMLTextAreaElement>(null);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     run(async () => {
       const photoUrls = [];
       for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
-      await api(path + '/comments', { body: { body, photoUrls } });
+      await api(path + '/comments', { body: { body, photoUrls, parentId: parent?.id } });
+      if (parent) setExpanded(old => ({ ...old, [parent.id]: true }));
+      setParent(null);
       set('');
       setPhotos([]);
       await reload();
@@ -115,15 +120,7 @@ export function Topic() {
   };
   return (
     <Ix>
-      <Bar
-        back="/"
-        title={L('กระทู้', 'Community')}
-        right={
-          <Link className="ib t" to="/board">
-            {L('ทุกกระทู้', 'All posts')}
-          </Link>
-        }
-      />
+      <Bar back="/board" title={L('กระทู้', 'Community')} />
       {error ? <div className="pad">{error}</div> : !p ? (
         <div className="section-body topic-detail topic-loading" aria-busy="true" aria-label={L('กำลังโหลดกระทู้', 'Loading post')}>
           <i /><i /><i /><i />
@@ -159,6 +156,21 @@ export function Topic() {
                 <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{c.author.room} · {ago(c.createdAt)}</small></div></header>
                 <p>{c.body}</p>
                 {!!c.photoUrls?.length && <div className="post-photos">{c.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบคำตอบ" />)}</div>}
+                <div className="thread-actions">
+                  <button type="button" disabled={busy} onClick={() => { setParent({ id: c.id, n: c.n }); input.current?.focus(); }}>
+                    {L('ตอบกลับ', 'Reply')}
+                  </button>
+                  {c.replies.length > 0 && <button type="button" aria-expanded={!!expanded[c.id]} onClick={() => setExpanded(old => ({ ...old, [c.id]: !old[c.id] }))}>
+                    {expanded[c.id] ? L('ซ่อนความเห็นย่อย', 'Hide replies') : L('ดูความเห็นย่อย', 'Show replies')} ({c.replies.length})
+                  </button>}
+                </div>
+                {expanded[c.id] && c.replies.map(reply => (
+                  <article className="thread-child" key={reply.id}>
+                    <header><b>#{c.n}-{reply.n} · {reply.author.nickname}</b><small>{ago(reply.createdAt)}</small></header>
+                    <p>{reply.body}</p>
+                    {!!reply.photoUrls.length && <div className="post-photos">{reply.photoUrls.map(url => <img key={url} src={apiUrl(url)} alt={L('รูปคำตอบ', 'Reply photo')} />)}</div>}
+                  </article>
+                ))}
               </article>
             ))}
           </section>
@@ -168,7 +180,11 @@ export function Topic() {
         <Avatar size={38} />
         <div className="topic-reply-controls">
           {!!photos.length && <div className="post-photos">{photos.map((photo) => <img key={photo.url} src={photo.url} alt="รูปคำตอบ" />)}</div>}
-          <textarea
+          {parent && <div className="thread-target">
+            {L('ตอบความคิดเห็นที่', 'Reply to')} #{parent.n}
+            <button type="button" disabled={busy} onClick={() => setParent(null)}>{L('ยกเลิก', 'Cancel')}</button>
+          </div>}
+          <textarea ref={input}
             disabled={busy}
             maxLength={2000}
             placeholder={L('เขียนความคิดเห็น…', 'Write a reply…')}
