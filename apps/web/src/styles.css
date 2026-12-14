@@ -43,6 +43,11 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .nav .sell{color:#1d1a10}.fx .nav .sell span.i{background:var(--sun);border-radius:12px;padding:3px 14px}
 .fx .bar{display:flex;align-items:center;gap:8px;padding:12px 10px;position:sticky;top:0;background:var(--bg);z-index:4;border-bottom:1px solid var(--line)}
 .fx .bar h2{font-size:18px;margin:0}
+.fx .foodbar{gap:8px;padding:8px 12px}
+.fx .foodbar h2{white-space:nowrap}
+.fx .foodbar .fsearch{position:relative;top:auto;z-index:auto;flex:1;min-width:0;padding:0 0 0 4px;background:transparent}
+.fx .foodbar .fsearch svg{left:16px;width:18px;height:18px}
+.fx .foodbar .fsearch input{min-width:0;height:40px;padding:0 12px 0 38px;border-radius:999px;border:1px solid var(--line);font-size:14px}
 .fx .ib{border:0;background:none;width:44px;height:44px;border-radius:12px;cursor:pointer;display:grid;place-items:center}
 .fx .ib svg{width:24px;height:24px}
 .fx .hero{display:block;width:100%;aspect-ratio:4/3}
@@ -78,17 +83,21 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .review-bar-track{height:12px;background:#e4e4e7;border-radius:999px;overflow:hidden}
 .fx .review-bar-track i{height:100%;display:block;background:#ffca20;border-radius:999px}
 .fx .review-filters{display:flex;gap:10px;overflow-x:auto;padding:0;margin:28px 0 32px;scrollbar-width:none}
-.fx .review-filters button{flex:none;border:0;border-radius:999px;padding:6px 16px;min-height:38px;background:#f3f3f5;color:#62636b;cursor:pointer;white-space:nowrap}
-.fx .review-filters button.active{background:#ffcf24;color:#171717}
+.fx .review-filters button{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid #dedfe2;border-radius:999px;padding:6px 14px;min-height:38px;background:#fff;color:#414247;cursor:pointer;white-space:nowrap}
+.fx .review-filters button.active{background:#eaf8f0;border-color:#06ad54;color:#078b45}
+.fx .review-filters button small{font-size:12px;color:#777}
 .fx .review-list{display:flex;flex-direction:column;gap:18px}
-.fx .review-card{padding:22px 24px;border:1.5px solid #e1e3e8;border-radius:24px;background:#fff}
+.fx .review-card{padding:16px 0;border:0;border-bottom:1px solid #f0f0f0;border-radius:0;background:transparent}
 .fx .review-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.fx .review-card h3{font:600 22px/1.35 Prompt,Sarabun,sans-serif;margin:0;color:#202025}
+.fx .review-card h3{font:600 16px/1.35 Prompt,Sarabun,sans-serif;margin:0;color:#414247}
 .fx .review-card time{display:block;color:#666772;font-size:16px;margin-top:2px}
 .fx .review-rating{flex:none;border-radius:999px;padding:5px 13px;background:#fff7c7;color:#754b20;font-size:16px;font-weight:600}
-.fx .review-card p{font-size:18px;line-height:1.55;margin:12px 0 0;white-space:pre-wrap}
+.fx .review-stars-row{display:flex;align-items:center;gap:4px;margin-top:6px;color:#f2b900;font-size:16px;line-height:1.4}
+.fx .review-stars-row i{font-style:normal;color:#e7e8eb}
+.fx .review-stars-row b,.fx .review-stars-row time{font-weight:400;color:#999;font-size:14px;margin:0}
+.fx .review-card p{font-size:16px;line-height:1.5;margin:10px 0 0;white-space:pre-wrap;color:#62636b}
 .fx .review-reply{margin-top:12px;padding:10px 12px;background:#fafafa;border-radius:12px;color:#595963}
-@media(max-width:520px){.fx .shop-reviews-content{padding:20px 16px 36px}.fx .review-summary{gap:14px;padding:16px 12px;min-height:142px}.fx .review-score{min-width:100px}.fx .review-score strong{font-size:36px}.fx .review-stars{font-size:17px}.fx .review-score span{font-size:13px}.fx .review-card{padding:18px}.fx .review-card h3{font-size:19px}.fx .review-card time{font-size:14px}.fx .review-card p{font-size:16px}}
+@media(max-width:520px){.fx .shop-reviews .bar{height:60px;padding:8px 16px}.fx .shop-reviews .bar h2{font-size:18px}.fx .shop-reviews-content{padding:16px 16px 28px}.fx .review-summary{gap:12px;padding:12px 10px;min-height:116px;border-radius:18px}.fx .review-score{min-width:88px}.fx .review-score strong{font-size:32px}.fx .review-stars{font-size:15px}.fx .review-score span{font-size:12px}.fx .review-bar-row{grid-template-columns:16px minmax(24px,1fr) 18px;gap:6px;font-size:13px}.fx .review-bar-track{height:9px}.fx .review-filters{gap:8px;margin:20px 0 12px}.fx .review-filters button{padding:5px 12px;min-height:34px;font-size:14px}.fx .review-list{gap:0}.fx .review-card{padding:14px 0;border-radius:0}.fx .review-card h3{font-size:16px}.fx .review-card time{font-size:13px}.fx .review-rating{padding:4px 10px;font-size:14px}.fx .review-card p{font-size:15px;line-height:1.5;margin-top:8px}}
 .fx .pill{display:inline-block;font-size:13px;border-radius:999px;padding:3px 10px;background:var(--soft)}
 .fx .pill.done{background:#d9f3e4;color:var(--ok)}
 .fx .pill.cancel{background:#f2e3e0;color:var(--acc)}
@@ -145,12 +154,16 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .open{color:var(--ok);font-weight:600}
 .fx .closed{color:var(--acc);font-weight:600}
 .fx .shead{position:relative}
+.fx .shopcover{position:relative}
+.fx .shopcover .shopbar{position:absolute;top:8px;left:0;right:0;z-index:2;background:transparent;border:0;padding:0 16px}
+.fx .shopcover .shopbar .ib{background:#1d1a10a6;color:#fff;border-radius:50%}
 .fx .shead .hero{aspect-ratio:2/1}
-.fx .sinfo{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:-36px 14px 0;position:relative;padding:14px}
-.fx .sbar{position:sticky;top:68px;z-index:3;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.fx .sinfo{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:-100px 14px 0;position:relative;padding:14px}
+.fx .sbar{position:sticky;top:0;z-index:4;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);box-shadow:0 2px 8px #0000000a}
 .fx .sbar select,.fx .sbar input{padding:9px 12px;border-radius:999px}
 .fx .mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .fx .mi{position:relative;cursor:pointer;background:none;border:0;padding:0;text-align:start;width:100%}
+.fx .mg .mi .im{width:78%}
 .fx .mi svg.d{width:100%;aspect-ratio:1;border-radius:14px;display:block}
 .fx .mi .nm{font-size:15px;margin-top:6px;line-height:1.35}
 .fx .add{position:absolute;width:36px;height:36px;border-radius:50%;background:var(--sun);color:#1d1a10;display:grid;place-items:center;font-size:24px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0003;font-family:Prompt}
@@ -271,6 +284,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .ctabs button{flex:none;border:0;background:none;font:600 14px Sarabun;color:var(--mut);padding:6px 10px;border-bottom:3px solid transparent;cursor:pointer}
 .fx .ctabs button.on{color:#1f4fd1;border-color:#1f4fd1}
 .fx .sbar.g{display:block}.fx .sbar.g input{width:100%}
+.fx .sbar-search-row{display:flex;align-items:center;gap:8px}
+.fx .sbar-search-row .shop-search-back{width:40px;height:40px;flex:none;border:1px solid var(--line);border-radius:50%;background:#fff}
+.fx .sbar-search-row input{flex:1;min-width:0}
 .fx .fav{margin-left:auto;border:0;background:none;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;color:var(--mut)}.fx .fav.on{color:#d93a22}.fx .fav svg{width:24px;height:24px}
 .fx .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .fx .tg{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:inherit}.fx .tg.on{background:#e8eefc;border-color:#1f4fd1;color:#1f4fd1}
@@ -312,8 +328,10 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 @keyframes spulse{0%{box-shadow:0 0 0 0 rgba(255,198,26,.75)}70%{box-shadow:0 0 0 10px rgba(255,198,26,0)}100%{box-shadow:0 0 0 0 rgba(255,198,26,0)}}
 @media (prefers-reduced-motion:reduce){.fx .stp .cur .ic,.fx .stp .nd.cur+.sg{animation:none}}
 .fx .rvsec{margin:18px -16px 6px;padding:16px;border-top:8px solid var(--soft);border-bottom:8px solid var(--soft)}
-.fx .rvhead{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;padding:0 0 6px;font:inherit;color:inherit;font-size:18px;cursor:pointer}
-.fx .rvgo{width:34px;height:34px;border-radius:50%;background:#e8eefc;color:#1f4fd1;display:grid;place-items:center;font-size:22px}
+.fx .rvhead{display:flex;width:100%;gap:8px;align-items:center;padding:0 0 6px;font:inherit;color:inherit;font-size:18px}
+.fx .rvhead>span:first-child{white-space:nowrap}
+.fx .rvall{margin-left:auto;color:#1f4fd1;font-size:14px;text-decoration:none;white-space:nowrap}
+.fx .rvgo{flex:none;width:34px;height:34px;border-radius:50%;background:#e8eefc;color:#1f4fd1;display:grid;place-items:center;font-size:22px;text-decoration:none}
 .fx .rvrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;scroll-snap-type:x mandatory}
 .fx .rvcard{flex:0 0 78%;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);box-shadow:0 1px 4px #0000000d;display:flex;flex-direction:column;gap:6px}
 .fx .rvh{font-family:Prompt}.fx .rvt{font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
