@@ -5,6 +5,7 @@ import type { OrderDto, Paged } from '@sunnymart/shared';
 import { useApi } from './lib/hooks';
 import { toast } from './lib/hooks';
 import { useAuth } from './lib/auth';
+import { toast } from './lib/hooks';
 import { CartProvider } from './lib/cart';
 import { AdminPage } from './pages/Admin';
 import { CartPage, CartsPage } from './pages/Cart';
