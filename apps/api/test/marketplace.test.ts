@@ -12,7 +12,7 @@ afterAll(async () => {
   await ctx.db.$disconnect();
 });
 
-const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', promptpayId: '0812345678', zones: ['A', 'B'], hours: null, photoUrl: '/files/public/shop.jpg' };
+const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', paymentMethod: 'promptpay', promptpayId: '0812345678', promptpayName: 'ป้าแดง', zones: ['A', 'B'], hours: null, photoUrl: '/files/public/shop.jpg' };
 const kaprao = {
   name: 'กะเพราหมูสับ',
   priceSatang: 6500,
