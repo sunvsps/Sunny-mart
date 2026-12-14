@@ -31,10 +31,6 @@ const schema = z.object({
   R2_ACCESS_KEY_ID: z.string().optional(),
   R2_SECRET_ACCESS_KEY: z.string().optional(),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
-  R2_BUCKET_NAME: z.string().optional(),
-  R2_ENDPOINT: z.string().url().optional(),
-  R2_ACCESS_KEY_ID: z.string().optional(),
-  R2_SECRET_ACCESS_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;
