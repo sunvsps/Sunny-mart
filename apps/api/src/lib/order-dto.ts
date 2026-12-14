@@ -57,7 +57,7 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
       options: i.options as OrderDto['items'][number]['options'],
       note: i.note,
     })),
-    deliveryPhotoUrl: o.deliveryPhoto ? `/orders/${o.id}/photo` : null,
+    deliveryPhotoUrl: o.deliveryPhoto && !(o.status === 'completed' && o.endedAt && o.endedAt.getTime() + 12 * 3600_000 <= now.getTime()) ? `/orders/${o.id}/photo` : null,
     payment: o.payment
       ? {
           status: o.payment.status,

@@ -223,15 +223,12 @@ const ago = (iso: string) => {
 function NowOrders({ roundId }: { roundId?: string | null }) {
   const isRound = roundId !== undefined;
   const [tab, setTab] = useState<Tab>(isRound ? 'cooking' : 'new');
-  const [flash, setFlash] = useState(0);
   const counts = useApi<Record<string, number>>(isRound ? null : '/orders/seller-counts', { pollMs: 10_000 });
   const list = useApi<Paged<OrderDto>>(roundId === null ? null : `/orders?scope=seller&kind=food&tab=${tab}&pageSize=50${roundId ? `&roundId=${roundId}` : ''}`, { pollMs: 10_000 });
   return (
     <>
       <Segmented
         four
-        flash={flash ? 'cooking' : undefined}
-        flashKey={flash}
         label="ออเดอร์"
         value={tab}
         onChange={setTab}
@@ -254,8 +251,6 @@ function NowOrders({ roundId }: { roundId?: string | null }) {
             onChange={() => {
               void list.reload();
               void counts.reload();
-              if (tab === 'new') setTab('cooking');
-              setFlash(Date.now());
             }}
           />
         ))}

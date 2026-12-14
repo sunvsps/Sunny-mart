@@ -422,6 +422,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/orders/:id/photo', async (req, reply) => {
     const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
     if (role === 'admin') throw forbidden('use_admin', 'แอดมินดูผ่านหน้าแอดมิน');
+    if (o.status === 'completed' && o.endedAt && o.endedAt.getTime() + CHAT_TTL_MS <= Date.now()) throw notFound('รูปหลักฐานหมดอายุแล้ว');
     if (!o.deliveryPhoto) throw notFound('ยังไม่มีรูป');
     const data = await storage.get(o.deliveryPhoto.photoUrl);
     if (!data) throw notFound('ไม่พบรูป');

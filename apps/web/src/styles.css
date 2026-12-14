@@ -484,3 +484,11 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .round-hub-picker>b{flex:1}
 .fx .round-hub-picker .qa{flex:none;white-space:nowrap}
 .fx .round-hub-controls .btn{margin-top:8px}
+
+.fx .ph.ph-compact{aspect-ratio:auto;min-height:48px;padding:10px 12px;font-size:14px}
+.fx .delivery-photo-controls{display:flex;align-items:center;gap:8px}
+.fx .delivery-photo-controls .ph{flex:1}
+.fx .delivery-photo-controls .btn{width:auto;flex:none;margin:0}
+.fx .delivery-photo-preview,.fx .delivery-photo-view img{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:12px}
+.fx .order-evidence{flex:0 0 100%}
+.fx .order-evidence .btn{width:100%;margin-top:0}

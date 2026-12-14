@@ -5,7 +5,7 @@ import { Stepper, dropText } from '../components/OrderBits';
 import { SellerOrderActions } from '../components/SellerOrderActions';
 import { dayLabel } from '../components/cards';
 import { IconChat } from '../components/icons';
-import { AuthImage, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, orderHeadline } from '../components/ui';
+import { AuthImage, DeliveryPhotoButton, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, orderHeadline } from '../components/ui';
 import { api, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
@@ -198,9 +198,7 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
       {o.deliveryPhotoUrl && (
         <div className="box">
           <b>ของวางไว้ที่ {dropText(o)}</b>
-          <div className="zph" style={{ marginTop: 8 }}>
-            <AuthImage path={o.deliveryPhotoUrl} alt="รูปของที่ร้านวางไว้" />
-          </div>
+          <DeliveryPhotoButton path={o.deliveryPhotoUrl} />
           {o.droppedAt && <div className="meta">วางเมื่อ {formatThaiTime(o.droppedAt)}</div>}
         </div>
       )}

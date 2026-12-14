@@ -1,4 +1,4 @@
-import { runJobs } from './jobs.js';
+import { purgeExpiredDeliveryPhotos, runJobs } from './jobs.js';
 import { buildApp } from './app.js';
 import { createPrisma } from './db.js';
 import { loadEnv } from './env.js';
@@ -21,4 +21,7 @@ if (env.RUN_JOBS === 'true') {
   const tick = () => runJobs({ db, storage: app.deps.storage, cipher: app.deps.cipher, log: app.log }).catch((err) => app.log.error({ err }, 'jobs failed'));
   void tick();
   setInterval(tick, 60_000).unref();
+  const photoTick = () => purgeExpiredDeliveryPhotos({ db, storage: app.deps.storage, log: app.log }).catch((err) => app.log.error({ err }, 'delivery photo cleanup failed'));
+  void photoTick();
+  setInterval(photoTick, 12 * 60 * 60_000).unref();
 }
