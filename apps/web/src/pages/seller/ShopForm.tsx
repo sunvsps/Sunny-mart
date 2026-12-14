@@ -19,6 +19,11 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
   const [name, setName] = useState(initial?.name ?? '');
   const [kinds, setKinds] = useState<string[]>(initial ? shopKinds(initial.category).filter((k) => (SHOP_CATEGORIES as readonly string[]).includes(k)) : ['อาหาร']);
   const [promptpay, setPromptpay] = useState(initial?.promptpayId ?? '');
+  const [promptpayName, setPromptpayName] = useState(initial?.promptpayName ?? '');
+  const [paymentMethod, setPaymentMethod] = useState<'promptpay' | 'bank'>(initial?.paymentMethod ?? 'promptpay');
+  const [bankName, setBankName] = useState(initial?.bankName ?? '');
+  const [bankAccountName, setBankAccountName] = useState(initial?.bankAccountName ?? '');
+  const [bankAccountNo, setBankAccountNo] = useState(initial?.bankAccountNo ?? '');
   const [zones, setZones] = useState<Zone[]>(initial?.zones ?? ['A', 'B']);
   const [hasHours, setHasHours] = useState(!!initial?.hours);
   const [open, setOpen] = useState(initial?.hours?.open ?? '08:00');
@@ -28,15 +33,40 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
   const [crop, setCrop] = useState(false);
   const { busy, run } = useAction();
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const bankAny = !!(bankName.trim() || bankAccountName.trim() || bankAccountNo.trim());
+  const bankComplete = !!(bankName.trim() && bankAccountName.trim() && bankAccountNo.trim());
+  const hasPayment = paymentMethod === 'promptpay' ? !!(promptpay.trim() && promptpayName.trim()) : bankComplete;
+
+  const selectPaymentMethod = (method: 'promptpay' | 'bank') => {
+    setPaymentMethod(method);
+    if (method === 'promptpay') {
+      setBankName('');
+      setBankAccountName('');
+      setBankAccountNo('');
+    } else {
+      setPromptpay('');
+      setPromptpayName('');
+    }
+  };
 
   const save = () => {
     if (!(photo || initial?.photoUrl) || !name.trim()) return toast('ใส่รูปร้านและชื่อร้านก่อน (บังคับ)', 'error');
     if (!kinds.length || !zones.length) return toast('เลือกประเภทร้านและที่ส่งอย่างน้อย 1 อย่าง', 'error');
+    if (paymentMethod === 'bank' && bankAny && !bankComplete) return toast('กรอกชื่อธนาคาร ชื่อบัญชี และเลขบัญชีให้ครบ', 'error');
+    if (!hasPayment) return toast(paymentMethod === 'promptpay' ? 'กรอก PromptPay และชื่อผู้รับเงินให้ครบ' : 'กรอกบัญชีธนาคารให้ครบ', 'error');
     void run(async () => {
       let photoUrl = initial?.photoUrl ?? null;
       if (photo) photoUrl = (await upload<{ url: string }>('/uploads', photo.blob)).url;
       const category = SHOP_CATEGORIES.filter((k) => kinds.includes(k)).join(CATEGORY_SEP);
-      const body: ShopUpsertBody = { name, category, promptpayId: promptpay, zones, hours: hasHours ? { open, close } : null, payFirst, photoUrl };
+      const body: ShopUpsertBody = {
+        name, category, paymentMethod,
+        promptpayId: paymentMethod === 'promptpay' ? promptpay : '',
+        promptpayName: paymentMethod === 'promptpay' ? promptpayName : '',
+        bankName: paymentMethod === 'bank' ? bankName : '',
+        bankAccountName: paymentMethod === 'bank' ? bankAccountName : '',
+        bankAccountNo: paymentMethod === 'bank' ? bankAccountNo : '',
+        zones, hours: hasHours ? { open, close } : null, payFirst, photoUrl,
+      };
       onSaved(await api<MyShopDto>('/my/shop', { method: initial ? 'PATCH' : 'POST', body }));
     }, initial ? 'บันทึกแล้ว' : 'เปิดร้านแล้ว').catch(() => undefined);
   };
@@ -108,9 +138,29 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
           </div>
         )}
 
-        <label htmlFor="sfp">PromptPay รับเงิน</label>
-        <input id="sfp" inputMode="numeric" placeholder="08x-xxx-xxxx" value={promptpay} onChange={(e) => setPromptpay(e.target.value)} />
-        <p className="note">ลูกค้าโอนเข้าบัญชีนี้โดยตรง แอปไม่แตะเงิน</p>
+        <label>ช่องทางรับเงิน (เลือกได้ 1 แบบ)</label>
+        <div className="chips2" role="radiogroup" aria-label="ช่องทางรับเงิน">
+          <button type="button" role="radio" aria-checked={paymentMethod === 'promptpay'} className={`chip ${paymentMethod === 'promptpay' ? 'on' : ''}`} onClick={() => selectPaymentMethod('promptpay')}>PromptPay</button>
+          <button type="button" role="radio" aria-checked={paymentMethod === 'bank'} className={`chip ${paymentMethod === 'bank' ? 'on' : ''}`} onClick={() => selectPaymentMethod('bank')}>บัญชีธนาคาร</button>
+        </div>
+        {paymentMethod === 'promptpay' ? (
+          <>
+            <label htmlFor="sfp">เบอร์โทรหรือเลขบัตร PromptPay</label>
+            <input id="sfp" inputMode="numeric" placeholder="08x-xxx-xxxx" value={promptpay} onChange={(e) => setPromptpay(e.target.value)} />
+            <label htmlFor="sfpn">ชื่อผู้รับเงินตาม PromptPay</label>
+            <input id="sfpn" maxLength={80} placeholder="ชื่อที่แสดงในแอปธนาคาร" value={promptpayName} onChange={(e) => setPromptpayName(e.target.value)} />
+          </>
+        ) : (
+          <>
+            <label htmlFor="sfbn">ชื่อธนาคาร</label>
+            <input id="sfbn" maxLength={40} placeholder="เช่น กสิกรไทย" value={bankName} onChange={(e) => setBankName(e.target.value)} />
+            <label htmlFor="sfba">ชื่อบัญชี</label>
+            <input id="sfba" maxLength={80} placeholder="ชื่อเจ้าของบัญชี" value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} />
+            <label htmlFor="sfno">เลขที่บัญชี</label>
+            <input id="sfno" inputMode="numeric" maxLength={30} placeholder="เลขที่บัญชี" value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} />
+          </>
+        )}
+        <p className="note">ลูกค้าจะชำระตามช่องทางที่ร้านเลือก และแนบสลิปในออเดอร์ เงินเข้าร้านโดยตรง แอปไม่แตะเงิน</p>
         <label className="opt">
           <input type="checkbox" checked={payFirst} onChange={(e) => setPayFirst(e.target.checked)} />
           <span>พรีออเดอร์: เก็บเงินก่อนทำ (กันซื้อของมาแล้วไม่มีคนรับ)</span>
@@ -121,7 +171,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
         </div>
       </div>
       <div className="foot">
-        <button className="btn y" disabled={busy || !promptpay.trim()} onClick={save}>
+        <button className="btn y" disabled={busy || !hasPayment} onClick={save}>
           {busy ? 'กำลังบันทึก…' : initial ? 'บันทึก' : 'เปิดร้าน'}
         </button>
       </div>

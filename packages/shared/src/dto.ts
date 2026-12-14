@@ -22,6 +22,16 @@ export const promptpaySchema = z
     return n;
   });
 
+const shopPromptpaySchema = z.string().trim().transform((v, ctx) => {
+  if (!v) return null;
+  const normalized = normalizePromptPayId(v);
+  if (!normalized) {
+    ctx.addIssue({ code: 'custom', message: 'PromptPay ต้องเป็นเบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก' });
+    return z.NEVER;
+  }
+  return normalized;
+});
+
 /** Food shop kinds; a shop can pick more than one, stored joined with CATEGORY_SEP. */
 export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม'] as const;
 export const CATEGORY_SEP = ' · ';
@@ -30,12 +40,23 @@ export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filt
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
   category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
-  promptpayId: promptpaySchema,
+  paymentMethod: z.enum(['promptpay', 'bank']),
+  promptpayId: shopPromptpaySchema,
+  promptpayName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankName: z.string().trim().max(40).nullish().transform((v) => v || null),
+  bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
   payFirst: z.boolean().default(false),
-});
+}).refine((s) => {
+  const paymentFields = [s.paymentMethod, s.promptpayId, s.promptpayName, s.bankName, s.bankAccountName, s.bankAccountNo];
+  if (paymentFields.every((v) => v === undefined)) return true;
+  if (s.paymentMethod === 'promptpay') return !!s.promptpayId && !!s.promptpayName && !s.bankName && !s.bankAccountName && !s.bankAccountNo;
+  if (s.paymentMethod === 'bank') return !!s.bankName && !!s.bankAccountName && !!s.bankAccountNo && !s.promptpayId && !s.promptpayName;
+  return false;
+}, { path: ['paymentMethod'], message: 'เลือกช่องทางรับเงินเดียว และกรอกข้อมูลให้ครบ' });
 export type ShopUpsertBody = z.input<typeof shopUpsertBody>;
 
 export const optionGroupInput = z.object({
@@ -168,7 +189,12 @@ export type ShopDetailDto = ShopCardDto & {
 };
 
 export type MyShopDto = ShopDetailDto & {
-  promptpayId: string;
+  paymentMethod: 'promptpay' | 'bank';
+  promptpayId: string | null;
+  promptpayName: string | null;
+  bankName: string | null;
+  bankAccountName: string | null;
+  bankAccountNo: string | null;
   gpBps: number;
   rounds: RoundDto[];
   /** Pending orders in an unfinished round lock the switch back to normal mode */
@@ -204,7 +230,7 @@ export type OrderDto = {
   seller: { id: string; nickname: string };
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
-  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
+  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; method: 'promptpay' | 'bank'; amountSatang: number; qrPayload: string | null; promptpayName: string | null; bankName: string | null; bankAccountName: string | null; bankAccountNo: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
   review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */

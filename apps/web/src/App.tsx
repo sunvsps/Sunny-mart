@@ -119,7 +119,7 @@ export function App() {
   if (loading)
     return (
       <div id="app">
-        <div className="splash">กำลังโหลด…</div>
+        <div className="splash" role="status" aria-live="polite">ตลาดลูกบ้าน</div>
       </div>
     );
   return (

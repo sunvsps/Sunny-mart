@@ -207,13 +207,23 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
       {mustPay && p && (
         <>
           <div className="box" style={{ textAlign: 'center' }}>
-            <b>{o.status === 'dropped' ? 'รับของแล้ว สแกนจ่ายได้เลย' : 'สแกนจ่ายได้เลย'}</b>
-            <div className="meta">PromptPay ของ {o.seller.nickname}</div>
-            <QrCode payload={p.qrPayload} size={200} />
+            <b>{p.method === 'promptpay' ? 'สแกนจ่ายด้วย PromptPay' : 'โอนเงินเข้าบัญชีธนาคาร'}</b>
+            {p.method === 'promptpay' && p.qrPayload ? (
+              <>
+                <div className="meta">ชื่อผู้รับเงิน: <b>{p.promptpayName ?? o.seller.nickname}</b></div>
+                <QrCode payload={p.qrPayload} size={200} />
+              </>
+            ) : (
+              <div className="box" style={{ marginTop: 10, textAlign: 'left' }}>
+                <div><b>{p.bankName}</b></div>
+                <div>ชื่อบัญชี: {p.bankAccountName}</div>
+                <div>เลขที่บัญชี: <b>{p.bankAccountNo}</b></div>
+              </div>
+            )}
             <div className="price" style={{ fontSize: 24 }}>
               {formatBaht(p.amountSatang)}
             </div>
-            <p className="note">สแกนด้วยแอปธนาคาร หรือกดค้างที่รูปเพื่อบันทึก เงินเข้าบัญชีร้านโดยตรง แอปไม่เก็บเงิน</p>
+            <p className="note">{p.method === 'promptpay' ? 'สแกนด้วยแอปธนาคาร เงินเข้าบัญชีร้านโดยตรง' : 'โอนตามข้อมูลบัญชีด้านบน เงินเข้าร้านโดยตรง'} แล้วแนบสลิปในออเดอร์</p>
           </div>
           <button className="btn y" disabled={busy} onClick={() => file.current?.click()}>
             {busy ? 'กำลังส่งสลิป…' : 'แนบสลิปการโอน'}
