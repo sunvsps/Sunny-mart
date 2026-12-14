@@ -24,7 +24,7 @@ export type OtpRequestBody = z.input<typeof otpRequestBody>;
 export const otpRequestResponse = z.object({
   expiresInSeconds: z.number(),
   resendInSeconds: z.number(),
-  /** Only present when SMS_PROVIDER=console (local dev). */
+  /** Only present when SMS_PROVIDER=console (local dev or explicit QA). */
   devCode: z.string().optional(),
 });
 export type OtpRequestResponse = z.infer<typeof otpRequestResponse>;
