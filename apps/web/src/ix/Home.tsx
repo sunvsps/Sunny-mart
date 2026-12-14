@@ -106,7 +106,7 @@ export function HomePage() {
       <header className="top">
         <div className="r">
           <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
-          <Link className="ib" to="/me" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
+          <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
             <Ic n="bell" />
             {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
           </Link>
