@@ -5,7 +5,7 @@ export const orderInclude = {
   shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true } } } },
   listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true } } } },
   round: { select: { id: true, name: true, deliverAt: true } },
-  buyer: { select: { id: true, nickname: true, building: true } },
+  buyer: { select: { id: true, nickname: true, building: true, room: true } },
   items: true,
   deliveryPhoto: true,
   payment: true,
@@ -22,7 +22,7 @@ export function viewerRole(o: OrderFull, user: Pick<User, 'id' | 'role'>): Order
   return null;
 }
 
-export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date()): OrderDto {
+export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date(), decrypt?: (value: string) => string): OrderDto {
   const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '' };
   const chatOpen = !o.endedAt || o.endedAt.getTime() + 12 * 3600_000 > now.getTime();
   return {
@@ -57,17 +57,18 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
       options: i.options as OrderDto['items'][number]['options'],
       note: i.note,
     })),
-    deliveryPhotoUrl: o.deliveryPhoto && !(o.status === 'completed' && o.endedAt && o.endedAt.getTime() + 12 * 3600_000 <= now.getTime()) ? `/orders/${o.id}/photo` : null,
+    deliveryPhotoUrl: o.deliveryPhoto ? `/orders/${o.id}/photo` : null,
     payment: o.payment
       ? {
           status: o.payment.status,
-          method: o.payment.method,
           amountSatang: o.payment.amountSatang,
           qrPayload: o.payment.qrPayload,
-          promptpayName: role === 'admin' ? null : o.payment.promptpayName,
-          bankName: role === 'admin' ? null : o.payment.bankName,
-          bankAccountName: role === 'admin' ? null : o.payment.bankAccountName,
-          bankAccountNo: role === 'admin' ? null : o.payment.bankAccountNo,
+          method: o.payment.method === 'bank' ? 'bank_transfer' : o.payment.method,
+          instructions: o.payment.instructions?.startsWith('v1:') && decrypt
+            ? decrypt(o.payment.instructions)
+            : o.payment.instructions ?? (o.payment.method === 'bank'
+              ? `โอนเข้าธนาคาร ${o.payment.bankName ?? ''}\nชื่อบัญชี ${o.payment.bankAccountName ?? ''}\nเลขที่บัญชี ${o.payment.bankAccountNo ?? ''}`.trim()
+              : null),
           hasSlip: !!o.payment.slipKeyEnc,
           confirmedAt: o.payment.confirmedAt?.toISOString() ?? null,
         }

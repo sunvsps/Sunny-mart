@@ -1,9 +1,9 @@
 import { formatBaht, formatThaiTime, type ListingDto, type ShopCardDto } from '@sunnymart/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiUrl } from '../lib/api';
+import { api, apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useApi } from '../lib/hooks';
+import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic, TileArt, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
@@ -12,20 +12,33 @@ import { PostRow, type PostCardDto } from './cards';
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
   const { L } = useLang();
+  const { me } = useAuth();
   const ago = useAgo();
+  const { busy, run } = useAction();
+  const [favorite, setFavorite] = useState(l.isFavorited);
+  const [interestCount, setInterestCount] = useState(l.interestCount);
+  useEffect(() => { setFavorite(l.isFavorited); setInterestCount(l.interestCount); }, [l.isFavorited, l.interestCount]);
+  const toggleFavorite = () => void run(async () => {
+    const result = await api<{ isFavorited: boolean; interestCount: number }>(`/listings/${l.id}/favorite`, favorite ? { method: 'DELETE' } : { method: 'PUT' });
+    setFavorite(result.isFavorited);
+    setInterestCount(result.interestCount);
+  }, favorite ? L('นำออกจากรายการถูกใจแล้ว', 'Removed from favorites') : L('บันทึกในรายการถูกใจแล้ว', 'Added to favorites')).catch(() => undefined);
   return (
-    <Link className="card" to={`/market/item/${l.id}`}>
-      <img src={l.photoUrls[0] ? apiUrl(l.photoUrls[0]) : art('box', '#2f6fde')} alt="" />
-      <div className="b">
-        <div className="price">{formatBaht(l.priceSatang)}</div>
-        <h3>{l.title}</h3>
-        <div className="meta market-age">{ago(l.createdAt)}</div>
-        <div className="market-card-footer">
-          <div className="meta market-interest">♡ 0 {L('สนใจ', 'interested')}</div>
-          {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
+    <div className="market-card-wrap">
+      <Link className="card" to={`/market/item/${l.id}`}>
+        <img src={l.photoUrls[0] ? apiUrl(l.photoUrls[0]) : art('box', '#2f6fde')} alt="" />
+        <div className="b">
+          <div className="price">{formatBaht(l.priceSatang)}</div>
+          <h3>{l.title}</h3>
+          <div className="meta market-age">{ago(l.createdAt)}</div>
+          <div className="market-card-footer">
+            <div className="meta market-interest">{interestCount} {L('คนสนใจ', 'interested')}</div>
+            {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+      {me?.id !== l.seller.id && <button type="button" className={`market-favorite ${favorite ? 'on' : ''}`} aria-label={favorite ? L('นำออกจากรายการถูกใจ', 'Remove from favorites') : L('บันทึกเป็นรายการถูกใจ', 'Save to favorites')} aria-pressed={favorite} disabled={busy} onClick={toggleFavorite}><Ic n={favorite ? 'heartF' : 'heart'} /></button>}
+    </div>
   );
 }
 

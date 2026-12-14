@@ -22,16 +22,6 @@ export const promptpaySchema = z
     return n;
   });
 
-const shopPromptpaySchema = z.string().trim().transform((v, ctx) => {
-  if (!v) return null;
-  const normalized = normalizePromptPayId(v);
-  if (!normalized) {
-    ctx.addIssue({ code: 'custom', message: 'PromptPay ต้องเป็นเบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก' });
-    return z.NEVER;
-  }
-  return normalized;
-});
-
 /** Food shop kinds; a shop can pick more than one, stored joined with CATEGORY_SEP. */
 export const SHOP_CATEGORIES = ['อาหาร', 'ขนม/เบเกอรี่', 'เครื่องดื่ม'] as const;
 export const CATEGORY_SEP = ' · ';
@@ -40,23 +30,12 @@ export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filt
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
   category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
-  paymentMethod: z.enum(['promptpay', 'bank']),
-  promptpayId: shopPromptpaySchema,
-  promptpayName: z.string().trim().max(80).nullish().transform((v) => v || null),
-  bankName: z.string().trim().max(40).nullish().transform((v) => v || null),
-  bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
-  bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
+  promptpayId: promptpaySchema,
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
   payFirst: z.boolean().default(false),
-}).refine((s) => {
-  const paymentFields = [s.paymentMethod, s.promptpayId, s.promptpayName, s.bankName, s.bankAccountName, s.bankAccountNo];
-  if (paymentFields.every((v) => v === undefined)) return true;
-  if (s.paymentMethod === 'promptpay') return !!s.promptpayId && !!s.promptpayName && !s.bankName && !s.bankAccountName && !s.bankAccountNo;
-  if (s.paymentMethod === 'bank') return !!s.bankName && !!s.bankAccountName && !!s.bankAccountNo && !s.promptpayId && !s.promptpayName;
-  return false;
-}, { path: ['paymentMethod'], message: 'เลือกช่องทางรับเงินเดียว และกรอกข้อมูลให้ครบ' });
+});
 export type ShopUpsertBody = z.input<typeof shopUpsertBody>;
 
 export const optionGroupInput = z.object({
@@ -108,11 +87,15 @@ export const checkoutBody = z.object({
 });
 export type CheckoutBody = z.input<typeof checkoutBody>;
 
+export const LISTING_CONDITIONS = ['new', 'like_new', 'good', 'fair'] as const;
+export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
+
 export const listingBody = z.object({
   kind: z.enum(['used', 'preorder']),
   title: z.string().trim().min(1, 'กรุณาใส่ชื่อสินค้า').max(60),
   description: z.string().trim().max(500).nullish(),
   category: z.string().trim().min(1).max(30),
+  condition: z.enum(LISTING_CONDITIONS).nullish(),
   priceSatang: z.number().int().min(0).max(100_000_000),
   qty: z.number().int().min(1).max(999),
   photoUrls: z.array(z.string().max(300)).min(1, 'ใส่รูปอย่างน้อย 1 รูป').max(4),
@@ -122,6 +105,8 @@ export const listingBody = z.object({
   confirmNotBanned: z.boolean().optional(),
 });
 export type ListingBody = z.input<typeof listingBody>;
+export const listingBatchBody = z.object({ listings: z.array(listingBody).min(1, 'เพิ่มสินค้าอย่างน้อย 1 รายการ').max(20, 'ลงขายได้สูงสุด 20 รายการต่อครั้ง') });
+export type ListingBatchBody = z.input<typeof listingBatchBody>;
 
 export const REPORT_REASONS = {
   banned_item: 'เป็นของห้ามขาย',
@@ -189,12 +174,7 @@ export type ShopDetailDto = ShopCardDto & {
 };
 
 export type MyShopDto = ShopDetailDto & {
-  paymentMethod: 'promptpay' | 'bank';
   promptpayId: string | null;
-  promptpayName: string | null;
-  bankName: string | null;
-  bankAccountName: string | null;
-  bankAccountNo: string | null;
   gpBps: number;
   rounds: RoundDto[];
   /** Pending orders in an unfinished round lock the switch back to normal mode */
@@ -226,11 +206,11 @@ export type OrderDto = {
   shop: { id: string; name: string; mode: ShopMode } | null;
   listing: { id: string; title: string } | null;
   round: { id: string; name: string; deliverAt: string } | null;
-  buyer: { id: string; nickname: string; building: Building };
+  buyer: { id: string; nickname: string; building: Building; room: string };
   seller: { id: string; nickname: string };
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
-  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; method: 'promptpay' | 'bank'; amountSatang: number; qrPayload: string | null; promptpayName: string | null; bankName: string | null; bankAccountName: string | null; bankAccountNo: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
+  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string | null; method: string; instructions: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
   review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */
@@ -255,13 +235,16 @@ export type ListingDto = {
   title: string;
   description: string | null;
   category: string;
+  condition: ListingCondition | null;
   priceSatang: number;
   qty: number;
   photoUrls: string[];
   pickup: Zone[];
   closeAt: string | null;
   deliverAt: string | null;
-  status: 'active' | 'sold' | 'closed' | 'hidden';
+  status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden';
+  interestCount: number;
+  isFavorited: boolean;
   seller: { id: string; nickname: string };
   createdAt: string;
 };

@@ -30,9 +30,9 @@ export async function maybeComplete(tx: Tx, orderId: string) {
   return false;
 }
 
+/** Creates the payment row with the seller's PromptPay QR for the exact amount. */
 type PaymentInfo = { method: 'promptpay' | 'bank'; promptpayId: string | null; promptpayName?: string | null; bankName?: string | null; bankAccountName?: string | null; bankAccountNo?: string | null };
 
-/** Create the order's payment details from the seller's configured payment methods. */
 export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'totalSatang'>, info: PaymentInfo) {
   const existing = await tx.payment.findUnique({ where: { orderId: order.id } });
   if (existing) return existing;
