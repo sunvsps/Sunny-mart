@@ -25,6 +25,11 @@ const schema = z.object({
   QA_ALLOW_CONSOLE_SMS: z.string().default('false').transform((value) => value === 'true'),
   DEFAULT_CONDO_ID: defaultCondoId,
   UPLOAD_DIR: z.string().default('./uploads-dev'),
+  R2_ACCOUNT_ID: z.string().optional(),
+  R2_BUCKET_NAME: z.string().optional(),
+  R2_ENDPOINT: z.string().url().optional(),
+  R2_ACCESS_KEY_ID: z.string().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().optional(),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
 });
 
@@ -42,5 +47,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (parsed.data.NODE_ENV === 'production' && parsed.data.WEB_ORIGIN.split(',').some((origin) => !origin.trim().startsWith('https://'))) {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');
   }
+  const r2 = [parsed.data.R2_ACCOUNT_ID, parsed.data.R2_BUCKET_NAME, parsed.data.R2_ENDPOINT, parsed.data.R2_ACCESS_KEY_ID, parsed.data.R2_SECRET_ACCESS_KEY];
+  if (r2.some(Boolean) && r2.some((value) => !value)) throw new Error('R2 configuration must include all R2_* variables');
   return parsed.data;
 }
