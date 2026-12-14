@@ -304,7 +304,7 @@ export const postBody = z.object({
   body: z.string().trim().max(5000).default(''),
   photoUrls: z.array(z.string().max(300)).max(4).default([]),
 });
-export const commentBody = z.object({ body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
+export const commentBody = z.object({ parentId: z.uuid().optional(), body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
 
 export type PostCardDto = {
   id: string;
@@ -319,7 +319,7 @@ export type PostCardDto = {
   comments: number;
 };
 export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string; room: string }; createdAt: string };
-export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
+export type PostDetailDto = PostCardDto & { commentList: (CommentDto & { replies: CommentDto[] })[] };
 
 // ───────── marketplace chat ─────────
 
