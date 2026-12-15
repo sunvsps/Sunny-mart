@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { SafariInstallGuide } from './SafariInstallGuide';
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
+
+// Capture the browser event early, including while the session is being restored.
+let pendingPrompt: InstallPromptEvent | null = null;
+let installed = false;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  pendingPrompt = event as InstallPromptEvent;
+  notify();
+});
+window.addEventListener('appinstalled', () => {
+  pendingPrompt = null;
+  installed = true;
+  notify();
+});
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+const snapshot = () => installed ? true : pendingPrompt;
+
+function deviceKind(): 'ios' | 'android' | 'desktop' {
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+export function InstallApp({ lang }: { lang: 'th' | 'en' }) {
+  const installState = useSyncExternalStore(subscribe, snapshot);
+  const prompt = installState === true ? null : installState;
+  const [standalone, setStandalone] = useState(isStandalone);
+  const [open, setOpen] = useState(false);
+  const [shareUnavailable, setShareUnavailable] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'select'>('idle');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const device = deviceKind();
+  const en = lang === 'en';
+  const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
+  const canOpenShare = device === 'ios' && !inApp && window.isSecureContext && typeof navigator.share === 'function';
+  const url = window.location.origin + window.location.pathname;
+
+  useEffect(() => {
+    const media = window.matchMedia('(display-mode: standalone)');
+    const update = () => setStandalone(isStandalone());
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (open && el && !el.open) el.showModal();
+    if (!open && el?.open) el.close();
+  }, [open]);
+
+  function openGuide(unavailable = false) {
+    setShareUnavailable(unavailable);
+    setCopyStatus('idle');
+    setOpen(true);
+  }
+
+  async function install() {
+    if (canOpenShare) {
+      if (typeof navigator.share === 'function') {
+        try {
+          // Must run directly from the user's tap to retain user activation.
+          await navigator.share({ title: 'ตลาดลูกบ้าน', url });
+          return;
+        } catch (error) {
+          // Closing the native sheet is a normal user action.
+          if (error instanceof Error && error.name === 'AbortError') return;
+        }
+      }
+      openGuide(true);
+      return;
+    }
+    if (device === 'ios') {
+      openGuide();
+      return;
+    }
+    if (prompt) {
+      pendingPrompt = null;
+      notify();
+      try {
+        await prompt.prompt();
+        await prompt.userChoice;
+        return;
+      } catch {
+        // Browser declined the prompt; offer manual instructions.
+      }
+    }
+    openGuide();
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('select');
+    }
+  }
+
+  if (standalone || installState === true) return null;
+  const steps = device === 'ios'
+    ? (en ? ['Open this page in Safari.', 'Tap Share in the Safari toolbar or page menu.', 'Choose Add to Home Screen, then tap Add.']
+      : ['เปิดหน้านี้ใน Safari', 'แตะปุ่มแชร์ในแถบ Safari หรือเมนูของหน้าเว็บ', 'เลือก “เพิ่มไปยังหน้าจอโฮม” แล้วแตะ “เพิ่ม”'])
+    : device === 'android'
+      ? (en ? ['Open this page in Chrome.', 'Tap the three-dot menu ⋮.', 'Choose Install app or Add to Home screen, then confirm.']
+        : ['เปิดหน้านี้ใน Chrome', 'แตะเมนูจุดสามจุด ⋮', 'เลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก” แล้วยืนยัน'])
+      : (en ? ['Open this page on your phone.', 'On iPhone, use Safari → Share. On Android, use Chrome → Menu.', 'Choose Add to Home Screen or Install app.']
+        : ['เปิดหน้านี้บนมือถือ', 'iPhone ใช้ Safari → แชร์ ส่วน Android ใช้ Chrome → เมนู', 'เลือกเพิ่มไปยังหน้าจอโฮมหรือติดตั้งแอป']);
+
+  return (
+    <section className="install-app">
+      <button type="button" className="install-app-trigger" onClick={() => void install()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M12 6v8m-3-3 3 3 3-3M10 18h4" /></svg>
+        {canOpenShare ? (en ? 'Open share menu' : 'เปิดเมนูแชร์') : device === 'ios'
+          ? (en ? 'View home screen steps' : 'ดูวิธีเพิ่มไอคอนหน้าจอโฮม')
+          : (en ? 'Install app' : 'ติดตั้งแอป')}
+      </button>
+      <p>{canOpenShare
+        ? (en ? 'Look for Add to Home Screen in the share sheet if available.' : 'มองหา Add to Home Screen ในเมนูแชร์ หากมีตัวเลือกนี้')
+        : device === 'ios' && !window.isSecureContext
+          ? (en ? 'Direct sharing requires HTTPS. Follow the Safari steps to add the icon.' : 'การเปิดเมนูแชร์จากเว็บต้องใช้ HTTPS ตอนนี้สามารถเพิ่มไอคอนผ่านเมนู Safari ได้')
+        : (en ? 'Add Talad Luk Baan to your home screen for quick access.' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ เพื่อเข้าใช้งานได้ง่ายขึ้น')}</p>
+      {canOpenShare && <button type="button" className="install-app-help" onClick={() => openGuide()}>
+        {en ? 'View Safari installation steps' : 'ดูวิธีเพิ่มลงหน้าจอโฮมใน Safari'}
+      </button>}
+      <dialog ref={dialog} className="install-app-dialog" onClose={() => setOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+        aria-labelledby="install-app-title">
+        <div className="install-app-content">
+          <div className="install-app-heading">
+            <h2 id="install-app-title">{en ? 'Add to Home Screen' : 'เพิ่มไปยังหน้าจอโฮม'}</h2>
+            <button type="button" className="install-app-close" aria-label={en ? 'Close' : 'ปิด'} onClick={() => setOpen(false)}>×</button>
+          </div>
+          {inApp && <p>{en ? 'Open this link in Safari or Chrome using your browser menu.' : 'กรุณาเปิดลิงก์นี้ใน Safari หรือ Chrome จากเมนูของแอปที่ใช้อยู่'}</p>}
+          {shareUnavailable && <p role="status">{en ? 'The share menu could not be opened. Use these Safari steps instead.' : 'เปิดเมนูแชร์ไม่ได้ กรุณาทำตามขั้นตอนใน Safari ด้านล่าง'}</p>}
+          {device === 'ios' ? <SafariInstallGuide en={en} onDone={() => setOpen(false)} /> : <ol>{steps.map((item) => <li key={item}>{item}</li>)}</ol>}
+          {(device !== 'ios' || inApp) && <button type="button" className="install-app-trigger" onClick={() => void copyLink()}>
+            {copyStatus === 'copied' ? (en ? 'Link copied' : 'คัดลอกลิงก์แล้ว') : (en ? 'Copy link' : 'คัดลอกลิงก์')}
+          </button>}
+          {copyStatus === 'select' && <label className="install-app-link">{en ? 'Select and copy this link' : 'เลือกลิงก์เพื่อคัดลอก'}<input readOnly value={url} onFocus={(event) => event.currentTarget.select()} /></label>}
+          {device !== 'ios' && <button type="button" className="install-app-done" onClick={() => setOpen(false)}>{en ? 'Done' : 'เข้าใจแล้ว'}</button>}
+        </div>
+      </dialog>
+    </section>
+  );
+}

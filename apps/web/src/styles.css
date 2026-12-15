@@ -495,3 +495,56 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 /* Order cards with a full-width evidence row: wrap so the summary keeps its width. */
 .fx .oc.oc-wrap{flex-wrap:wrap}
 .fx .oc.oc-wrap .qa{flex:none;white-space:nowrap}
+.fx .install-app{margin:0 20px 24px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.fx .install-app-trigger{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;padding:9px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);font:600 16px Prompt,Sarabun,sans-serif;color:var(--ink);cursor:pointer}
+.fx .install-app-trigger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fx .install-app>p{margin:7px 0 0;text-align:center;font-size:13px;color:var(--mut)}
+.fx .install-app-help{display:block;margin:4px auto 0;min-height:36px;padding:4px 8px;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
+.fx .install-app-dialog{width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);padding:0;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
+.fx .install-app-dialog::backdrop{background:rgba(0,0,0,.48)}
+.fx .install-app-content{padding:20px}
+.fx .install-app-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fx .install-app-heading h2{font-size:21px;margin:0}
+.fx .install-app-close{border:0;background:var(--soft);border-radius:50%;width:44px;height:44px;font-size:24px;cursor:pointer}
+.fx .install-app-content ol{padding-inline-start:24px;line-height:1.65}
+.fx .install-app-content li{padding:4px 0}
+.fx .install-app-done{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:12px;background:var(--sun);color:#1d1a10;font-weight:700;cursor:pointer}
+.fx .install-app-link{display:block;margin-top:10px}
+.fx .safari-illustration{height:210px;border-radius:16px;background:linear-gradient(145deg,#ffcd2d 0 45%,#f5f1e7 45%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin:14px 0;color:#f5f5f7;font-family:system-ui,Sarabun,sans-serif}
+.fx .safari-illustration svg{width:20px;height:20px;flex:none}
+.fx .safari-app-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#ffc61a;color:#1d1a10;flex:none}
+.fx .safari-screen-crop{width:92%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:14px 10px 8px;color:#1d1a10}
+.fx .safari-crop-page{display:flex;align-items:center;gap:8px;font:700 18px Prompt,Sarabun,sans-serif}
+.fx .safari-crop-toolbar{display:flex;align-items:center;gap:5px;color:white}
+.fx .safari-crop-toolbar>span,.fx .safari-crop-toolbar>div{background:#666a70;border-radius:30px;padding:8px 10px}
+.fx .safari-crop-toolbar>div{display:flex;align-items:center;gap:8px;flex:1;font-size:13px}
+.fx .safari-target{background:#fff1a8!important;color:#503800!important;box-shadow:0 0 0 2px #e7a900;border-radius:8px;font-weight:700}
+.fx .safari-crop-toolbar .safari-target{padding:4px;display:grid;place-items:center}
+.fx .safari-dark-menu,.fx .safari-share-sheet,.fx .safari-confirm{background:#252628;color:#f5f5f7;border:1px solid #55565a;border-radius:16px;box-shadow:0 5px 12px #0004;font-size:12px;overflow:hidden}
+.fx .safari-dark-menu{width:60%;padding:7px 9px}
+.fx .safari-dark-menu>div,.fx .safari-expanded>div{display:flex;align-items:center;gap:9px;padding:9px 7px}
+.fx .safari-share-sheet,.fx .safari-confirm{width:90%;padding:9px}
+.fx .safari-share-header{display:flex;align-items:center;gap:8px;padding:3px 2px 8px;border-bottom:1px solid #515154}
+.fx .safari-share-header span:last-child:not(.safari-app-mark){margin-left:auto;font-size:20px}
+.fx .safari-share-apps,.fx .safari-share-actions{display:flex;justify-content:space-around;gap:3px;padding:8px 0;border-bottom:1px solid #515154}
+.fx .safari-share-apps>div,.fx .safari-share-actions>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
+.fx .safari-share-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#3687ef;color:white}
+.fx .safari-share-icon.message,.fx .safari-share-icon.line{background:#3bbd60}
+.fx .safari-share-sheet small{font-size:10px}
+.fx .safari-share-actions{border:0;padding-bottom:0}
+.fx .safari-share-actions>div{padding:4px 7px}
+.fx .safari-expanded{padding-top:3px}
+.fx .safari-confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;margin-bottom:8px}
+.fx .safari-confirm-bar .safari-target{padding:4px 8px}
+.fx .safari-confirm-toggle{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.fx .safari-confirm-toggle i{width:28px;height:16px;background:#48bd60;border-radius:20px;position:relative}
+.fx .safari-confirm-toggle i:after{content:'';position:absolute;right:2px;top:2px;width:12px;height:12px;background:white;border-radius:50%}
+.fx .safari-guide-count{font-size:13px;font-weight:700;color:var(--mut)}
+.fx .safari-guide h3{font-size:19px;margin:2px 0 4px}
+.fx .safari-guide p{margin:0;line-height:1.55}
+.fx .safari-guide-dots{display:flex;gap:6px;margin:14px 0}
+.fx .safari-guide-dots span{width:8px;height:8px;border-radius:50%;background:#d5d5d5}
+.fx .safari-guide-dots .active{width:22px;border-radius:8px;background:#d49a00}
+.fx .safari-guide-nav{display:flex;gap:8px;margin-bottom:10px}
+.fx .safari-guide-nav button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;cursor:pointer}
+.fx .safari-guide-nav .safari-guide-next{flex:1;background:var(--sun);border-color:var(--sun);color:#1d1a10}

@@ -9,6 +9,7 @@ import {
 } from '@sunnymart/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CONDO_NAME } from '../components/Logo';
+import { InstallApp } from '../components/InstallApp';
 import { IconSun } from '../components/icons';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -75,6 +76,7 @@ export function LoginPage() {
       </div>
       <div className="pad">
         {step.kind === 'phone' && (
+          <>
           <PhoneStep
             phone={phone}
             setPhone={setPhone}
@@ -86,6 +88,8 @@ export function LoginPage() {
               void requestOtp(n);
             }}
           />
+          <InstallApp lang={lang} />
+          </>
         )}
 
         {step.kind === 'otp' && (
