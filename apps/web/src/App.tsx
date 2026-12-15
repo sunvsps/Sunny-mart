@@ -64,7 +64,7 @@ function Shell() {
     return <Navigate to="/" replace />;
   }
   return (
-    <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
+    <div id="app" style={{ paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -118,6 +118,12 @@ function Shell() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        {(loc.pathname === '/login' || loc.pathname === '/me') && (
+          <footer className={`site-credit${showNav || ix ? ' site-credit-with-nav' : ''}`}>
+            <span>© {new Date().getFullYear()} IN ZENITHS</span>
+            <span>Talat Lokbaan · Built by <a href="https://inzeniths.com" target="_blank" rel="noopener noreferrer">IN ZENITHS</a></span>
+          </footer>
+        )}
         {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
       </div>
     </div>

@@ -7,6 +7,10 @@ html,body{margin:0}
 body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
 .fx h1,.fx h2,.fx h3,.fx .btn,.fx .nav button,.fx .price,.fx .chip,.fx .pill,.fx .logo{font-family:Prompt,Sarabun,sans-serif}
 #app{max-width:460px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.site-credit{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px 12px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--mut);font-size:13px;text-align:center}
+.site-credit-with-nav{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.site-credit a{color:var(--brand-deep);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.site-credit a:focus-visible{outline:2px solid var(--brand-deep);outline-offset:3px}
 .fx button,.fx input,.fx select,.fx textarea{font:inherit;color:inherit}
 .fx input,.fx select,.fx textarea{font-size:16px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
 .fx input:focus-visible,.fx select:focus-visible,.fx textarea:focus-visible,.fx button:focus-visible,.fx .card:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
