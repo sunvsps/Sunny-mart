@@ -5,6 +5,7 @@ import { Img, SendCountdown, TopBar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
+import { useLoginGate } from '../lib/login-gate';
 import { toast, useAction, useApi } from '../lib/hooks';
 
 function EmptyCartFooter() {
@@ -84,6 +85,7 @@ export function CartsPage() {
 
 /** One shop's basket and checkout (prototype `vCart`). */
 export function CartPage() {
+  const requireLogin = useLoginGate();
   const { shopId = '' } = useParams();
   const cart = useCart();
   const { me } = useAuth();
@@ -201,7 +203,7 @@ export function CartPage() {
       </div>
       <div style={{ height: 70 }} />
       <div className="foot">
-        <button className="btn y" disabled={busy || cd || (shop ? !shop.orderable : false)} onClick={() => setCd(true)}>
+        <button className="btn y" disabled={busy || cd || (shop ? !shop.orderable : false)} onClick={() => { if (requireLogin()) setCd(true); }}>
           {busy ? 'กำลังสั่ง…' : shop && !shop.orderable ? 'ร้านยังไม่เปิดรับออเดอร์' : `${round ? `จองรอบส่ง ${formatThaiTime(round.deliverAt)}` : 'สั่งอาหาร'} · ${formatBaht(total)}`}
         </button>
       </div>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic, TileArt, art } from './icons';
@@ -13,6 +14,7 @@ import type { PostCardDto } from './cards';
 export function ItemCard({ l }: { l: ListingDto }) {
   const { L } = useLang();
   const { me } = useAuth();
+  const requireLogin = useLoginGate();
   const ago = useAgo();
   const { busy, run } = useAction();
   const [favorite, setFavorite] = useState(l.isFavorited);
@@ -37,7 +39,7 @@ export function ItemCard({ l }: { l: ListingDto }) {
           </div>
         </div>
       </Link>
-      {me?.id !== l.seller.id && <button type="button" className={`market-favorite ${favorite ? 'on' : ''}`} aria-label={favorite ? L('นำออกจากรายการถูกใจ', 'Remove from favorites') : L('บันทึกเป็นรายการถูกใจ', 'Save to favorites')} aria-pressed={favorite} disabled={busy} onClick={toggleFavorite}><Ic n={favorite ? 'heartF' : 'heart'} /></button>}
+      {me?.id !== l.seller.id && <button type="button" className={`market-favorite ${favorite ? 'on' : ''}`} aria-label={favorite ? L('นำออกจากรายการถูกใจ', 'Remove from favorites') : L('บันทึกเป็นรายการถูกใจ', 'Save to favorites')} aria-pressed={favorite} disabled={busy} onClick={() => { if (requireLogin()) toggleFavorite(); }}><Ic n={favorite ? 'heartF' : 'heart'} /></button>}
     </div>
   );
 }
@@ -66,7 +68,7 @@ export function HomePage() {
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=2');
-  const notifications = useApi<{ id: string; readAt: string | null }[]>('/notifications', { pollMs: 30_000 });
+  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -91,10 +93,11 @@ export function HomePage() {
             <small>Life Sathorn Sierra Condo</small>
           </div>
           <div className="home-header-actions">
+            {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
             <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
               <Ic n="bell" />
               {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>
+            </Link>}
           </div>
         </div>
         <form
