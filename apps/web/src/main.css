@@ -372,6 +372,13 @@
 .ix .home-page .market-interest{color:#c44961;font-size:12px;font-weight:600;white-space:nowrap}
 .ix .home-page .market-card-footer .preb{flex:none;font-size:10px;padding:2px 5px}
 .ix .strip.hp .post p{-webkit-line-clamp:2}
+.ix .home-page .home-trending-heading>a{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;color:inherit;text-decoration:none}
+.ix .home-trending-heading svg{width:20px;height:20px;flex:none}
+.ix .home-trending-list{display:flex;flex-direction:column;gap:4px}
+.ix .home-trending-post{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 2px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+.ix .home-trending-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .home-trending-comments{display:flex;align-items:center;gap:4px;flex:none;font-size:13px}
+.ix .home-trending-comments svg{width:17px;height:17px}
 /* Pantip-inspired topic reading layout and docked reply composer. */
 .ix .topic-detail{padding:14px 14px calc(112px + env(safe-area-inset-bottom));gap:16px}
 .ix .topic-post{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 2px 8px #1d1a1008}
