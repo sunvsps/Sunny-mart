@@ -10,7 +10,7 @@ export function OrdersPage() {
   const row = (o: OrderDto) => {
     const w = o.seller;
     return (
-      <div key={o.id} className="oc">
+      <div key={o.id} className="oc oc-wrap">
         <Link className="ocmain" to={`/order/${o.id}`}>
           <b>{o.shop?.name ?? o.listing?.title}</b>
           <div className="meta">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</div>
@@ -19,12 +19,12 @@ export function OrdersPage() {
           </div>
           <StatusPill order={o} />
         </Link>
-        {o.status === 'completed' && o.deliveryPhotoUrl && <div className="order-evidence"><DeliveryPhotoButton path={o.deliveryPhotoUrl} /></div>}
         {o.status === 'completed' && o.shop && (
           <Link className="qa" to={`/shop/${o.shop.id}`} aria-label={`สั่งอีกครั้งจาก ${o.shop.name}`}>
             สั่งอีกครั้ง
           </Link>
         )}
+        {o.status === 'completed' && o.deliveryPhotoUrl && <div className="order-evidence"><DeliveryPhotoButton path={o.deliveryPhotoUrl} /></div>}
       </div>
     );
   };
