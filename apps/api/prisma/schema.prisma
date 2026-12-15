@@ -67,6 +67,9 @@ model User {
   lineId       String?    @map("line_id")
   /// PromptPay for one-off listings (shops keep their own)
   promptpayId  String?    @map("promptpay_id")
+  bankName String? @map("bank_name")
+  bankAccountName String? @map("bank_account_name")
+  bankAccountEnc String? @map("bank_account_enc")
   /// Optional email, set only after an email OTP check (หน้า "ฉัน").
   email           String?   @unique
   emailVerifiedAt DateTime? @map("email_verified_at")
@@ -83,6 +86,7 @@ model User {
   condo         Condo          @relation(fields: [condoId], references: [id])
   shops         Shop[]
   listings      Listing[]
+  listingFavorites ListingFavorite[]
   orders        Order[]        @relation("BuyerOrders")
   chatMessages  ChatMessage[]
   reviews       Review[]
@@ -276,7 +280,7 @@ model Shop {
   promptpayName String?  @map("promptpay_name")
   bankName    String?    @map("bank_name")
   bankAccountName String? @map("bank_account_name")
-  bankAccountNo String?   @map("bank_account_no")
+  bankAccountNo String?  @map("bank_account_no")
   /// Delivery zones the shop serves: A, B, door (หน้าห้อง)
   zones       String[]   @default(["A", "B"])
   /// Pre-order: collect money before cooking (decision #11)
@@ -392,6 +396,7 @@ enum ListingKind {
 
 enum ListingStatus {
   active
+  pending
   sold
   closed
   hidden
@@ -406,6 +411,7 @@ model Listing {
   title       String
   description String?
   category    String
+  condition   String?
   priceSatang Int           @map("price_satang")
   qty         Int           @default(1)
   photoUrls   String[]      @map("photo_urls")
@@ -420,9 +426,23 @@ model Listing {
   seller  User     @relation(fields: [sellerId], references: [id])
   orders  Order[]
   reports Report[]
+  favorites ListingFavorite[]
 
   @@index([condoId, status])
   @@map("listings")
+}
+
+model ListingFavorite {
+  listingId String   @db.Uuid @map("listing_id")
+  userId    String   @db.Uuid @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, userId])
+  @@index([userId, createdAt])
+  @@map("listing_favorites")
 }
 
 // ───────────────────────── Orders ─────────────────────────
@@ -446,6 +466,7 @@ enum PaymentStatus {
 enum PaymentMethod {
   promptpay
   bank
+  external
 }
 
 model Order {
@@ -537,7 +558,7 @@ model DeliveryPhoto {
   @@map("delivery_photos")
 }
 
-/// The app never holds money: the buyer pays the seller directly via PromptPay or bank transfer.
+/// The app never holds money: the buyer pays the seller's PromptPay directly.
 model Payment {
   id           String        @id @default(uuid()) @db.Uuid
   orderId      String        @db.Uuid @unique @map("order_id")
@@ -548,7 +569,8 @@ model Payment {
   promptpayName String?      @map("promptpay_name")
   bankName     String?       @map("bank_name")
   bankAccountName String?    @map("bank_account_name")
-  bankAccountNo String?     @map("bank_account_no")
+  bankAccountNo String?      @map("bank_account_no")
+  instructions String?
   /// Encrypted object-storage key of the slip image. Kept 1 year, admin-only.
   slipKeyEnc   String?       @map("slip_key_enc")
   status       PaymentStatus @default(awaiting_slip)

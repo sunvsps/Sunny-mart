@@ -22,7 +22,7 @@ const PAY_TH: Record<string, string> = { awaiting_slip: 'รอโอน', slip_
 
 /** UC-16: POS-style summary. Paid = seller confirmed; outstanding = asked to pay but not confirmed. */
 export const salesRoutes: FastifyPluginAsync = async (app) => {
-  const { db } = app.deps;
+  const { db, cipher } = app.deps;
   app.addHook('preHandler', app.authenticate);
 
   function whereFor(req: FastifyRequest, range: 'today' | '7d' | 'all'): Prisma.OrderWhereInput {
@@ -87,7 +87,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
         paymentStatus: o.payment?.status ?? 'awaiting_slip',
         droppedAt: o.droppedAt?.toISOString() ?? null,
       })),
-      orders: { items: rows.map((o) => toOrderDto(o, 'seller')), page, pageSize, total },
+      orders: { items: rows.map((o) => toOrderDto(o, 'seller', new Date(), (value) => cipher.decrypt(value))), page, pageSize, total },
     };
   });
 

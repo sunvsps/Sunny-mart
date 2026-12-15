@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
 import { api, apiUrl } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
@@ -7,69 +7,52 @@ import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
 import { Bar, Ix } from './kit';
+import { Ic } from './icons';
 import { ChatButton, SectionPage, useBasket } from './Sections';
 
 type Line = { id: string; title: string; price: number; qty: number; zone: Zone };
+const LISTING_STATUS_LABEL = { active: 'กำลังขาย', pending: 'มีคนจอง', sold: 'ขายแล้ว', closed: 'ไม่แสดง', hidden: 'ลบแล้ว' } as const;
+const CONDITION_LABEL = { new: 'ของใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ' } as const;
 export function Market({ mine = false }: { mine?: boolean }) {
   const { L } = useLang(),
     { run, busy } = useAction();
   const [q, set] = useState(''),
     [filter, choose] = useState(''),
-    [pay, setPay] = useState('');
-  const { data, error } = useApi<ListingDto[]>(mine ? '/my/listings' : '/listings');
-  const sales = useApi<Paged<OrderDto>>(mine ? '/orders?scope=seller&kind=market&tab=active' : null, { pollMs: 15000 });
-  const items = data?.filter((i) => (!filter || filter === i.kind) && i.title.toLowerCase().includes(q.trim().toLowerCase()));
+    [showAllOrders, setShowAllOrders] = useState(false);
+  const listingsPath = mine ? '/my/listings' : filter === 'favorite' ? '/my/favorites' : '/listings';
+  const { data, error, reload } = useApi<ListingDto[]>(listingsPath);
+  const sales = useApi<Paged<OrderDto>>(mine ? '/orders?scope=seller&kind=market&tab=active&pageSize=100' : null, { pollMs: 15000 });
+  const counts = {
+    all: data?.length ?? 0,
+    active: data?.filter((item) => item.status === 'active').length ?? 0,
+    pending: data?.filter((item) => item.status === 'pending').length ?? 0,
+    sold: data?.filter((item) => item.status === 'sold').length ?? 0,
+  };
+  const items = data?.filter((i) => {
+    const statusMatches = !mine || !filter || i.status === filter;
+    const kindMatches = mine || !filter || filter === 'favorite' || filter === i.kind;
+    return statusMatches && kindMatches && i.title.toLowerCase().includes(q.trim().toLowerCase());
+  });
   return (
     <SectionPage
       section="market"
       title={mine ? L('ร้านค้าของฉัน', 'My shop') : L('ซื้อขาย', 'Buy & sell')}
       back={mine ? '/market' : '/'}
-      right={
-        <Link className="btn sm y" to={mine ? '/sell/new' : '/market/mine'}>
-          {L('+ ลงขาย', '+ Sell')}
-        </Link>
-      }
+      right={mine ? null : <Link className="btn sm y" to="/market/mine">＋ {L('ลงขาย', 'Sell')}</Link>}
     >
-      {mine && (
-        <>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(
-                async () => {
-                  await api('/me/promptpay', { method: 'PUT', body: { promptpayId: pay } });
-                  setPay('');
-                },
-                L('บันทึกแล้ว', 'Saved'),
-              ).catch(() => {});
-            }}
-          >
-            <label>
-              {L('ตั้งพร้อมเพย์รับเงินก่อนลงขายครั้งแรก', 'Set up PromptPay before selling')}
-              <input inputMode="numeric" required value={pay} onChange={(e) => setPay(e.target.value)} placeholder="PromptPay" />
-            </label>
-            <button disabled={busy} className="btn g">
-              {L('บันทึกพร้อมเพย์', 'Save PromptPay')}
-            </button>
-          </form>
-          <h3>{L('ออเดอร์เข้ามา', 'Incoming orders')}</h3>
-          {sales.error ||
-            sales.data?.items.map((o) => (
-              <Link className="row" key={o.id} to={'/order/' + o.id}>
-                #{o.number} · {o.listing?.title} · {formatBaht(o.totalSatang)}
-              </Link>
-            ))}
-          {sales.data?.items.length === 0 && <small>{L('ยังไม่มีออเดอร์', 'No orders yet')}</small>}
-        </>
-      )}
+      {mine && <Link className="btn y" style={{ marginBottom: 12 }} to="/sell/new">＋ ลงขายสินค้า</Link>}
+      {mine && <div className="market-owner-heading"><div><h3>รายการของคุณ</h3><small>{counts.all} ประกาศ</small></div></div>}
+      {mine ? <div className="chips market-status-tabs" role="tablist" aria-label="กรองสถานะประกาศ">
+        {([['', 'ทั้งหมด', counts.all], ['active', 'กำลังขาย', counts.active], ['pending', 'จองแล้ว', counts.pending], ['sold', 'ขายแล้ว', counts.sold]] as const).map(([key, label, count]) => <button key={key || 'all'} role="tab" aria-selected={filter === key} className={`chip ${filter === key ? 'on' : ''}`} onClick={() => choose(key)}>{label}<span>{count}</span></button>)}
+      </div> : <>
       <input type="search" placeholder={L('ค้นหาสินค้า', 'Search listings')} value={q} onChange={(e) => set(e.target.value)} />
       <div className="chips">
         {(
           [
             ['', 'ทั้งหมด', 'All'],
-            ['used', 'ซื้อขายทั่วไป', 'In stock'],
+            ['used', 'มีของพร้อมส่ง', 'In stock'],
             ['preorder', 'พรีออเดอร์', 'Pre-order'],
+            ['favorite', 'ถูกใจ', 'Favorites'],
           ] as const
         ).map(([k, t, en]) => (
           <button key={k} className={'chip ' + (filter === k ? 'on' : '')} onClick={() => choose(k)}>
@@ -77,13 +60,43 @@ export function Market({ mine = false }: { mine?: boolean }) {
           </button>
         ))}
       </div>
-      <div className="grid">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>
-      {items?.length === 0 && <p className="empty">{L('ยังไม่มีสินค้า', 'No items found')}</p>}
+      </>}
+      {mine ? <div className="listing-manage-list">{error || items?.map((listing) => <article className="box listing-manage" key={listing.id}>
+        <button type="button" className="listing-delete" aria-label={`ลบประกาศ ${listing.title}`} disabled={busy} onClick={() => {
+          if (!window.confirm(`ลบประกาศ “${listing.title}” ใช่ไหม?`)) return;
+          void run(async () => { await api(`/my/listings/${listing.id}`, { method: 'DELETE' }); await reload(); }, 'ลบประกาศแล้ว').catch(() => {});
+        }}><Ic n="trash" style={{ width: 19, height: 19 }} /></button>
+        <span className={`listing-state ${listing.status === 'active' ? 'live' : listing.status === 'sold' ? 'sold' : 'new'}`}>{LISTING_STATUS_LABEL[listing.status]}</span>
+          <Link to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }} className="listing-manage-main">
+          <img src={listing.photoUrls[0] ? apiUrl(listing.photoUrls[0]) : ''} alt="" />
+          <span className="listing-manage-info"><b>{listing.title}</b><small>{listing.category} · {listing.kind === 'preorder' ? 'พรีออเดอร์' : listing.condition ? CONDITION_LABEL[listing.condition] : 'พร้อมส่ง'}{listing.status === 'active' ? ` · ${listing.qty} ชิ้น` : ''}</small><strong>{formatBaht(listing.priceSatang)}</strong></span>
+        </Link>
+        <div className="listing-manage-actions">
+          <Link className="btn g sm" to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }}>ดูประกาศ</Link>
+          {['active', 'pending', 'sold'].includes(listing.status) && <select aria-label={`สถานะ ${listing.title}`} value={listing.status} disabled={busy} onChange={(e) => run(async () => { await api(`/my/listings/${listing.id}/status`, { method: 'PUT', body: { status: e.target.value } }); await reload(); }, 'อัปเดตสถานะแล้ว').catch(() => {})}><option value="active">กำลังขาย</option><option value="pending">จองแล้ว</option><option value="sold">ขายแล้ว</option></select>}
+          {listing.status === 'active' && <Link className="btn g sm" to={`/sell/edit/${listing.id}`}>แก้ไข</Link>}
+        </div>
+      </article>)}</div> : <div className="grid">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
+      {items?.length === 0 && <p className="empty">{!mine && filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
+      {mine && <section className="market-orders-section">
+        <div className="market-owner-heading"><div><h3>ออเดอร์ที่ต้องจัดการ</h3><small>{sales.data?.total ?? 0} ออเดอร์ที่ยังดำเนินการ</small></div>{(sales.data?.total ?? 0) > 3 && <button className="ib t" onClick={() => setShowAllOrders((show) => !show)}>{showAllOrders ? 'ย่อรายการ' : 'ดูทั้งหมด'}</button>}</div>
+        {sales.error ? <p className="err">{sales.error}</p> : sales.data?.items.slice(0, showAllOrders ? 100 : 3).map((order) => {
+          const product = data?.find((listing) => listing.id === order.listing?.id);
+          const status = order.status === 'pending' ? 'ใหม่' : order.status === 'accepted' ? 'กำลังนัดรับ' : order.payment?.status === 'confirmed' ? 'รอส่งมอบ' : 'รอชำระเงิน';
+          return <Link className="market-order-card" key={order.id} to={`/order/${order.id}`}>
+            <img src={product?.photoUrls[0] ? apiUrl(product.photoUrls[0]) : ''} alt="" />
+            <span className="market-order-copy"><b>{order.listing?.title ?? order.items[0]?.name} × {order.items.reduce((total, item) => total + item.qty, 0)}</b><small>{order.buyer.nickname} · ห้อง {order.buyer.room} · {status}</small><strong>{formatBaht(order.totalSatang)}</strong></span>
+            <span className={`order-state ${order.status === 'pending' ? 'new' : ''}`}>{status}</span>
+          </Link>;
+        })}
+        {sales.data?.items.length === 0 && <p className="empty">ยังไม่มีออเดอร์ที่ต้องจัดการ</p>}
+      </section>}
     </SectionPage>
   );
 }
 export function MarketItem() {
   const { id } = useParams(),
+    location = useLocation(),
     { me } = useAuth(),
     { L, lang } = useLang(),
     nav = useNavigate(),
@@ -93,13 +106,27 @@ export function MarketItem() {
   const [qty, setQty] = useState(saved?.qty ?? 1),
     [selection, setZone] = useState<Zone | undefined>(saved?.zone);
   const { data: l, error } = useApi<ListingDto>('/listings/' + id);
+  const [favorite, setFavorite] = useState(false),
+    [interestCount, setInterestCount] = useState(0);
+  useEffect(() => {
+    if (l) { setFavorite(l.isFavorited); setInterestCount(l.interestCount); }
+  }, [l?.id, l?.isFavorited, l?.interestCount]);
+  const back = (location.state as { from?: string } | null)?.from === '/market/mine' ? '/market/mine' : '/market';
   const zone = selection ?? l?.pickup[0];
   const active = l && l.status === 'active' && l.qty > 0 && (!l.closeAt || Date.parse(l.closeAt) > Date.now());
+  const toggleFavorite = () => {
+    if (!l) return;
+    void run(async () => {
+      const result = await api<{ isFavorited: boolean; interestCount: number }>(`/listings/${l.id}/favorite`, favorite ? { method: 'DELETE' } : { method: 'PUT' });
+      setFavorite(result.isFavorited);
+      setInterestCount(result.interestCount);
+    }, favorite ? L('นำออกจากรายการถูกใจแล้ว', 'Removed from favorites') : L('บันทึกในรายการถูกใจแล้ว', 'Added to favorites')).catch(() => undefined);
+  };
   return (
     <Ix>
       <Bar
         title={L('รายละเอียดสินค้า', 'Item details')}
-        back="/market"
+        back={back}
         right={
           <Link className="ib t" to="/market/cart">
             {L('รถเข็น', 'Cart')} ({items.length})
@@ -116,6 +143,10 @@ export function MarketItem() {
             </div>
             <h2>{l.title}</h2>
             <b className="price">{formatBaht(l.priceSatang)}</b>
+            <div className="listing-interest-row">
+              {l.seller.id !== me?.id && <button type="button" className={`favorite-action ${favorite ? 'on' : ''}`} aria-pressed={favorite} disabled={busy} onClick={toggleFavorite}><Ic n={favorite ? 'heartF' : 'heart'} />{favorite ? L('ถูกใจแล้ว', 'Saved') : L('เก็บไว้ดู', 'Save')}</button>}
+              <span>{interestCount} {L('คนสนใจ', 'interested')}</span>
+            </div>
             <span>
               {l.seller.nickname} · {L('เหลือ', 'Available')} {l.qty}
             </span>
@@ -133,18 +164,7 @@ export function MarketItem() {
             {!active ? (
               <p>{L('ปิดรับแล้ว', 'Closed')}</p>
             ) : l.seller.id === me?.id ? (
-              <button
-                className="btn g"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api('/my/listings/' + id + '/close', { body: {} });
-                    nav('/market/mine');
-                  }).catch(() => {})
-                }
-              >
-                {L('ปิดประกาศ', 'Close listing')}
-              </button>
+              <Link className="btn g" to={`/sell/edit/${id}`}>{L('แก้ไขสินค้า', 'Edit item')}</Link>
             ) : (
               <>
                 <ChatButton section="market" id={l.id} />
