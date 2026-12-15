@@ -7,6 +7,14 @@ import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { toast, useAction, useApi } from '../lib/hooks';
 
+function EmptyCartFooter() {
+  return (
+    <div className="foot">
+      <Link className="btn y" to="/food">ดูร้าน ตลาดลูกบ้าน</Link>
+    </div>
+  );
+}
+
 /** All baskets, one card per shop (prototype `vCarts`). */
 export function CartsPage() {
   const cart = useCart();
@@ -14,13 +22,8 @@ export function CartsPage() {
     return (
       <>
         <TopBar title="รถเข็นของฉัน" back={false} />
-        <div className="empty">
-          ยังไม่มีของในรถเข็น
-          <div style={{ height: 12 }} />
-          <Link className="btn y" to="/">
-            ไปเลือกร้าน
-          </Link>
-        </div>
+        <div className="empty">ยังไม่มีของในรถเข็น</div>
+        <EmptyCartFooter />
       </>
     );
   return (
@@ -99,6 +102,7 @@ export function CartPage() {
       <>
         <TopBar title="ตะกร้า" />
         <div className="empty">ตะกร้าว่าง</div>
+        <EmptyCartFooter />
       </>
     );
   const n = c.lines.reduce((a, l) => a + l.qty, 0);
