@@ -114,7 +114,7 @@ export function InstallApp({ lang, variant = 'link', onDismiss }: {
       {variant === 'banner' && <>
         <div className="install-app-banner-copy">
           <b>{en ? 'Talad Luk Baan on your home screen' : 'ตลาดลูกบ้านบนหน้าจอมือถือ'}</b>
-          <small>{en ? 'Open the marketplace from your home screen anytime.' : 'เปิดใช้งานได้สะดวกจากหน้าจอหลัก'}</small>
+          <small>{en ? 'Open the marketplace from your home screen and stay up to date with notifications.' : 'เปิดใช้งานได้สะดวกจากหน้าจอหลัก เพื่อรับการแจ้งเตือน'}</small>
         </div>
         {onDismiss && <button type="button" className="install-app-dismiss" aria-label={en ? 'Dismiss install banner' : 'ปิดแบนเนอร์ติดตั้ง'} onClick={onDismiss}>×</button>}
       </>}
@@ -125,14 +125,14 @@ export function InstallApp({ lang, variant = 'link', onDismiss }: {
           </span>
           <span className="install-card-copy">
             <b>{en ? 'Install web app' : 'ติดตั้งเว็บแอป'}</b>
-            <small>{en ? 'Add Talad Luk Baan to your home screen' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ'}</small>
+            <small>{en ? 'Add Talad Luk Baan to your home screen for easy access and notifications' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ เพื่อรับการแจ้งเตือน'}</small>
           </span>
           <span className="install-card-arrow" aria-hidden="true">›</span>
         </>}
         {variant === 'row' && <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M12 6v8m-3-3 3 3 3-3M10 18h4" /></svg>}
         {variant === 'row' ? <span className="install-app-row-copy">
           <b>{en ? 'Install web app' : 'ติดตั้งเว็บแอป'}</b>
-          <small>{en ? 'View home screen instructions' : 'ดูวิธีเพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ'}</small>
+          <small>{en ? 'Add to your home screen for easy access and notifications' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ เพื่อรับการแจ้งเตือน'}</small>
         </span> : variant === 'banner' ? (en ? 'Install web app' : 'ติดตั้งเว็บแอป') : null}
         {variant === 'row' && <span aria-hidden="true">›</span>}
       </button>
