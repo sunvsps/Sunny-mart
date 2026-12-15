@@ -3,16 +3,19 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { InstallApp } from '../components/InstallApp';
 import { Ic, TileArt, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
-import { PostRow, type PostCardDto } from './cards';
+import type { PostCardDto } from './cards';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
   const { L } = useLang();
   const { me } = useAuth();
+  const requireLogin = useLoginGate();
   const ago = useAgo();
   const { busy, run } = useAction();
   const [favorite, setFavorite] = useState(l.isFavorited);
@@ -37,7 +40,7 @@ export function ItemCard({ l }: { l: ListingDto }) {
           </div>
         </div>
       </Link>
-      {me?.id !== l.seller.id && <button type="button" className={`market-favorite ${favorite ? 'on' : ''}`} aria-label={favorite ? L('นำออกจากรายการถูกใจ', 'Remove from favorites') : L('บันทึกเป็นรายการถูกใจ', 'Save to favorites')} aria-pressed={favorite} disabled={busy} onClick={toggleFavorite}><Ic n={favorite ? 'heartF' : 'heart'} /></button>}
+      {me?.id !== l.seller.id && <button type="button" className={`market-favorite ${favorite ? 'on' : ''}`} aria-label={favorite ? L('นำออกจากรายการถูกใจ', 'Remove from favorites') : L('บันทึกเป็นรายการถูกใจ', 'Save to favorites')} aria-pressed={favorite} disabled={busy} onClick={() => { if (requireLogin()) toggleFavorite(); }}><Ic n={favorite ? 'heartF' : 'heart'} /></button>}
     </div>
   );
 }
@@ -59,14 +62,22 @@ function FoodShopCard({ s }: { s: ShopCardDto }) {
 /** หน้าแรกของแอป: four small category buttons, then one side-swipe row per category. */
 export function HomePage() {
   const { me } = useAuth();
-  const { L } = useLang();
+  const { L, lang } = useLang();
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(() => {
+    try { return localStorage.getItem('install-banner-dismissed') === '1'; }
+    catch { return false; }
+  });
+  function dismissInstallBanner() {
+    setInstallBannerDismissed(true);
+    try { localStorage.setItem('install-banner-dismissed', '1'); } catch { /* Storage may be unavailable. */ }
+  }
   const nav = useNavigate();
   const [hm, setHm] = useState<'now' | 'round'>('now');
   const [q, setQ] = useState('');
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
-  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
-  const notifications = useApi<{ id: string; readAt: string | null }[]>('/notifications', { pollMs: 30_000 });
+  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=2');
+  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -91,10 +102,11 @@ export function HomePage() {
             <small>Life Sathorn Sierra Condo</small>
           </div>
           <div className="home-header-actions">
+            {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
             <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
               <Ic n="bell" />
               {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>
+            </Link>}
           </div>
         </div>
         <form
@@ -109,6 +121,7 @@ export function HomePage() {
           {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
+      {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
           <button key={to} className={c} disabled={k === 'svc'} onClick={() => nav(to)}>
@@ -159,13 +172,16 @@ export function HomePage() {
       </section>
 
       <section className="sec">
-        <h2>
-          {L('กระทู้มาแรงในคอนโด', 'Trending posts')}
-          {more('/board')}
+        <h2 className="home-trending-heading">
+          <Link to="/board">{L('กระทู้มาแรงในคอนโด', 'Trending posts')} <Ic n="chev" /></Link>
         </h2>
-        <div className="strip hp">
+        <div className="home-trending-list">
           {(posts.data ?? []).map((p) => (
-            <PostRow key={p.id} p={p} />
+            <Link className="home-trending-post" key={p.id} to={`/board/${p.id}`}>
+              <span aria-hidden="true">🔥</span>
+              <span className="home-trending-title">{p.title}</span>
+              <span className="home-trending-comments" aria-label={`${p.comments} ${L('ความคิดเห็น', 'comments')}`}><Ic n="cmt" /> {p.comments}</span>
+            </Link>
           ))}
           {posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
         </div>

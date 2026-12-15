@@ -5,7 +5,16 @@ import { Img, SendCountdown, TopBar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
+import { useLoginGate } from '../lib/login-gate';
 import { toast, useAction, useApi } from '../lib/hooks';
+
+function EmptyCartFooter() {
+  return (
+    <div className="foot">
+      <Link className="btn y" to="/food">ดูร้าน ตลาดลูกบ้าน</Link>
+    </div>
+  );
+}
 
 /** All baskets, one card per shop (prototype `vCarts`). */
 export function CartsPage() {
@@ -14,13 +23,8 @@ export function CartsPage() {
     return (
       <>
         <TopBar title="รถเข็นของฉัน" back={false} />
-        <div className="empty">
-          ยังไม่มีของในรถเข็น
-          <div style={{ height: 12 }} />
-          <Link className="btn y" to="/">
-            ไปเลือกร้าน
-          </Link>
-        </div>
+        <div className="empty">ยังไม่มีของในรถเข็น</div>
+        <EmptyCartFooter />
       </>
     );
   return (
@@ -81,6 +85,7 @@ export function CartsPage() {
 
 /** One shop's basket and checkout (prototype `vCart`). */
 export function CartPage() {
+  const requireLogin = useLoginGate();
   const { shopId = '' } = useParams();
   const cart = useCart();
   const { me } = useAuth();
@@ -99,6 +104,7 @@ export function CartPage() {
       <>
         <TopBar title="ตะกร้า" />
         <div className="empty">ตะกร้าว่าง</div>
+        <EmptyCartFooter />
       </>
     );
   const n = c.lines.reduce((a, l) => a + l.qty, 0);
@@ -197,7 +203,7 @@ export function CartPage() {
       </div>
       <div style={{ height: 70 }} />
       <div className="foot">
-        <button className="btn y" disabled={busy || cd || (shop ? !shop.orderable : false)} onClick={() => setCd(true)}>
+        <button className="btn y" disabled={busy || cd || (shop ? !shop.orderable : false)} onClick={() => { if (requireLogin()) setCd(true); }}>
           {busy ? 'กำลังสั่ง…' : shop && !shop.orderable ? 'ร้านยังไม่เปิดรับออเดอร์' : `${round ? `จองรอบส่ง ${formatThaiTime(round.deliverAt)}` : 'สั่งอาหาร'} · ${formatBaht(total)}`}
         </button>
       </div>
