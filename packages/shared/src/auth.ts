@@ -5,6 +5,8 @@ import { normalizeThaiPhone } from './phone.js';
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;
 export const OTP_RESEND_SECONDS = 60;
+export const PASSWORD_MIN_LENGTH = 6;
+export const PASSWORD_MAX_LENGTH = 128;
 
 export const phoneSchema = z
   .string()
