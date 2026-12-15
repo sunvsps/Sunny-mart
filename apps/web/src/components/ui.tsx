@@ -7,7 +7,7 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { IconBack, IconBag, IconCart, IconHome, IconShop, IconX } from './icons';
+import { IconBack, IconBag, IconCart, IconChat, IconShop, IconUtensils, IconX } from './icons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -26,36 +26,37 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
   );
 }
 
-/** Footer of the food section (prototype food.html `nav()`): หน้าแรก · รถเข็น · ออเดอร์ · ร้านอาหารของฉัน. */
+/** Shared footer for food, buy & sell, and services: หน้าแรก · รถเข็น · รายการ · แชท · ร้าน...ของฉัน. */
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
   const { L } = useLang();
   const { count } = useCart();
   const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
-    <NavLink to={to} end className={({ isActive }) => (isActive ? 'on' : '')}>
+    <NavLink to={to} end aria-label={label} className={({ isActive }) => (isActive ? 'on' : '')}>
       <span className="i">{icon}</span>
       {label + (badge ? ` (${badge})` : '')}
     </NavLink>
   );
   return (
     <nav className="nav" aria-label="เมนูอาหาร">
-      {item('/food', <IconHome />, L('หน้าแรก', 'Home'))}
+      {item('/food', <IconUtensils />, L('อาหาร', 'Food'))}
       {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
-      {item('/food/orders', <IconBag />, L('ออเดอร์', 'Orders'), buyerBadge)}
-      {item('/seller', <IconShop />, L('ร้านอาหารของฉัน', 'My restaurant'), sellerBadge)}
+      {item('/food/orders', <IconBag />, L('รายการ', 'Orders'), buyerBadge)}
+      {item('/food/chat', <IconChat />, L('แชท', 'Chat'))}
+      {item('/seller', <IconShop />, L('ร้านของฉัน', 'My shop'), sellerBadge)}
     </nav>
   );
 }
 
 /** Floating cart button, shown whenever something is in any basket (prototype `.cfab`). */
 export function CartFab({ low }: { low?: boolean }) {
-  const { shops, count, totalSatang } = useCart();
+  const { count, totalSatang } = useCart();
   const nav = useNavigate();
   if (!count) return null;
   return (
-    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`รถเข็นของฉัน ${count} รายการ จาก ${shops.length} ร้าน`}>
+    <button className={`cfab ${low ? 'low' : ''}`} onClick={() => nav('/cart')} aria-label={`ตะกร้า ${count} รายการ รวม ${formatBaht(totalSatang)}`}>
       <IconCart />
       <i>{count}</i>
-      <span>{shops.length > 1 ? `${shops.length} ร้าน` : formatBaht(totalSatang)}</span>
+      <span>{formatBaht(totalSatang)}</span>
     </button>
   );
 }
@@ -141,12 +142,12 @@ export function StatusPill({ order }: { order: OrderDto }) {
 }
 
 /** Camera-first photo picker; compresses before handing the blob over (prototype `.ph`). */
-export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties }) {
+export function PhotoPicker({ value, onChange, label = 'แตะเพื่อถ่ายรูป / เลือกรูป', capture, style, compact = false }: { value: string | null; onChange: (blob: Blob, preview: string) => void; label?: string; capture?: boolean; style?: CSSProperties; compact?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="ph" style={style} onClick={() => ref.current?.click()}>
-        {value ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {label}</span>}
+      <button type="button" className={compact ? "ph ph-compact" : "ph"} style={style} onClick={() => ref.current?.click()}>
+        {value && !compact ? <img src={value} alt="รูปที่เลือก" /> : <span>📷 {value ? "เปลี่ยนรูป" : label}</span>}
       </button>
       <input
         ref={ref}
@@ -181,6 +182,18 @@ export function AuthImage({ path, alt, className }: { path: string; alt: string;
   return src ? <img src={src} alt={alt} className={className} /> : <div className={`ph-img ${className ?? ''}`} style={{ fontSize: 14 }}>กำลังโหลดรูป…</div>;
 }
 
+export function DeliveryPhotoButton({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn g" onClick={() => setOpen(true)}>ดูรูปของที่วาง</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="รูปของที่วาง">
+        <div className="delivery-photo-view"><AuthImage path={path} alt="รูปของที่ร้านวางไว้" /></div>
+      </Sheet>
+    </>
+  );
+}
+
 export const Img = ({ src, alt, className }: { src: string | null; alt: string; className?: string }) =>
   src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`ph-img ${className ?? ''}`} aria-hidden>🍱</div>;
 
@@ -204,7 +217,7 @@ export function Empty({ title, children }: { icon?: string; title: string; child
 /** Two-way switch (prototype `.seg`); `four` gives the underlined 4-tab strip (`.seg4`). */
 export function Segmented<T extends string>({ value, options, onChange, label, four, flash, flashKey }: { value: T; options: { value: T; label: ReactNode; badge?: number }[]; onChange: (v: T) => void; label: string; four?: boolean; flash?: T; flashKey?: number }) {
   return (
-    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={four ? undefined : { gridTemplateColumns: `repeat(${options.length},1fr)` }}>
+    <div className={four ? 'seg4' : 'seg'} role="tablist" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length},1fr)` }}>
       {options.map((o) => (
         <button key={`${o.value}${o.value === flash ? flashKey : ''}`} role="tab" aria-selected={value === o.value} className={`${value === o.value ? 'on' : ''} ${o.value === flash ? 'flash' : ''}`} onClick={() => onChange(o.value)}>
           {o.label}
@@ -217,6 +230,21 @@ export function Segmented<T extends string>({ value, options, onChange, label, f
 
 export function Loading() {
   return <div className="loading">กำลังโหลด…</div>;
+}
+
+/** Image-first placeholders for the restaurant grid while its data is loading. */
+export function ShopGridSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div className="shop-skeleton-grid" role="status" aria-label="กำลังโหลดร้านอาหาร">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="shop-skeleton-card" key={i} aria-hidden="true">
+          <div className="shop-skeleton-image" />
+          <div className="shop-skeleton-line" />
+          <div className="shop-skeleton-line short" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {

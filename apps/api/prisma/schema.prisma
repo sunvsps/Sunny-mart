@@ -67,6 +67,9 @@ model User {
   lineId       String?    @map("line_id")
   /// PromptPay for one-off listings (shops keep their own)
   promptpayId  String?    @map("promptpay_id")
+  bankName String? @map("bank_name")
+  bankAccountName String? @map("bank_account_name")
+  bankAccountEnc String? @map("bank_account_enc")
   /// Optional email, set only after an email OTP check (หน้า "ฉัน").
   email           String?   @unique
   emailVerifiedAt DateTime? @map("email_verified_at")
@@ -83,6 +86,7 @@ model User {
   condo         Condo          @relation(fields: [condoId], references: [id])
   shops         Shop[]
   listings      Listing[]
+  listingFavorites ListingFavorite[]
   orders        Order[]        @relation("BuyerOrders")
   chatMessages  ChatMessage[]
   reviews       Review[]
@@ -143,6 +147,7 @@ model Post {
  tag String
  title String
  body String
+ photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
  comments Comment[]
  likes PostLike[]
@@ -150,12 +155,17 @@ model Post {
  @@index([createdAt])
 }
 model Comment {
+ parentId String? @db.Uuid
+ parent Comment? @relation("CommentReplies", fields:[parentId], references:[id], onDelete:Cascade)
+ replies Comment[] @relation("CommentReplies")
+ @@index([parentId])
  id String @id @default(uuid()) @db.Uuid
  postId String @db.Uuid
  post Post @relation(fields:[postId],references:[id])
  authorId String @db.Uuid
  author User @relation(fields:[authorId],references:[id])
  body String
+ photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
  @@index([postId,createdAt])
 }
@@ -232,6 +242,11 @@ enum ShopStatus {
   paused
 }
 
+enum ShopAvailabilityMode {
+  schedule
+  manual
+}
+
 enum SoldOut {
   no
   today
@@ -256,10 +271,16 @@ model Shop {
   photoUrl    String?    @map("photo_url")
   mode        ShopMode   @default(now)
   status      ShopStatus @default(paused)
+  availabilityMode ShopAvailabilityMode @default(schedule) @map("availability_mode")
   busyUntil   DateTime?  @map("busy_until")
   /// { "open": "08:00", "close": "20:00" } in Bangkok time, null = no fixed hours
   hours       Json?
-  promptpayId String     @map("promptpay_id")
+  paymentMethod PaymentMethod @default(promptpay) @map("payment_method")
+  promptpayId String?    @map("promptpay_id")
+  promptpayName String?  @map("promptpay_name")
+  bankName    String?    @map("bank_name")
+  bankAccountName String? @map("bank_account_name")
+  bankAccountNo String?  @map("bank_account_no")
   /// Delivery zones the shop serves: A, B, door (หน้าห้อง)
   zones       String[]   @default(["A", "B"])
   /// Pre-order: collect money before cooking (decision #11)
@@ -375,6 +396,7 @@ enum ListingKind {
 
 enum ListingStatus {
   active
+  pending
   sold
   closed
   hidden
@@ -389,6 +411,7 @@ model Listing {
   title       String
   description String?
   category    String
+  condition   String?
   priceSatang Int           @map("price_satang")
   qty         Int           @default(1)
   photoUrls   String[]      @map("photo_urls")
@@ -403,9 +426,23 @@ model Listing {
   seller  User     @relation(fields: [sellerId], references: [id])
   orders  Order[]
   reports Report[]
+  favorites ListingFavorite[]
 
   @@index([condoId, status])
   @@map("listings")
+}
+
+model ListingFavorite {
+  listingId String   @db.Uuid @map("listing_id")
+  userId    String   @db.Uuid @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, userId])
+  @@index([userId, createdAt])
+  @@map("listing_favorites")
 }
 
 // ───────────────────────── Orders ─────────────────────────
@@ -424,6 +461,12 @@ enum PaymentStatus {
   slip_uploaded
   confirmed
   not_received
+}
+
+enum PaymentMethod {
+  promptpay
+  bank
+  external
 }
 
 model Order {
@@ -521,7 +564,13 @@ model Payment {
   orderId      String        @db.Uuid @unique @map("order_id")
   amountSatang Int           @map("amount_satang")
   /// EMVCo PromptPay payload rendered as the QR
-  qrPayload    String        @map("qr_payload")
+  qrPayload    String?       @map("qr_payload")
+  method       PaymentMethod @default(promptpay)
+  promptpayName String?      @map("promptpay_name")
+  bankName     String?       @map("bank_name")
+  bankAccountName String?    @map("bank_account_name")
+  bankAccountNo String?      @map("bank_account_no")
+  instructions String?
   /// Encrypted object-storage key of the slip image. Kept 1 year, admin-only.
   slipKeyEnc   String?       @map("slip_key_enc")
   status       PaymentStatus @default(awaiting_slip)
@@ -543,6 +592,8 @@ model ChatMessage {
   orderId   String    @db.Uuid @map("order_id")
   senderId  String    @db.Uuid @map("sender_id")
   text      String
+  photoKey  String?   @map("photo_key")
+  readAt    DateTime? @map("read_at")
   sentAt    DateTime  @default(now()) @map("sent_at")
   expiresAt DateTime? @map("expires_at")
 
@@ -561,6 +612,7 @@ model Review {
   shopId     String?   @db.Uuid @map("shop_id")
   rating     Int
   tags       String[]  @default([])
+  photoUrls  String[]  @default([]) @map("photo_urls")
   text       String?
   /// The shop may reply once (UC-17)
   reply      String?

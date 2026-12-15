@@ -22,7 +22,7 @@ const PAY_TH: Record<string, string> = { awaiting_slip: 'รอโอน', slip_
 
 /** UC-16: POS-style summary. Paid = seller confirmed; outstanding = asked to pay but not confirmed. */
 export const salesRoutes: FastifyPluginAsync = async (app) => {
-  const { db } = app.deps;
+  const { db, cipher } = app.deps;
   app.addHook('preHandler', app.authenticate);
 
   function whereFor(req: FastifyRequest, range: 'today' | '7d' | 'all'): Prisma.OrderWhereInput {
@@ -55,7 +55,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
 
     const chaseRows = await db.order.findMany({
       where: { ...where, status: 'dropped', payRequestedAt: { not: null }, payment: { status: { not: 'confirmed' } } },
-      include: { buyer: { select: { nickname: true, room: true } }, payment: true },
+      include: { buyer: { select: { nickname: true } }, payment: true },
       orderBy: { payRequestedAt: 'asc' },
       take: 50,
     });
@@ -83,12 +83,11 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
         orderId: o.id,
         number: o.number,
         buyer: o.buyer.nickname,
-        room: o.buyer.room,
         totalSatang: o.totalSatang,
         paymentStatus: o.payment?.status ?? 'awaiting_slip',
         droppedAt: o.droppedAt?.toISOString() ?? null,
       })),
-      orders: { items: rows.map((o) => toOrderDto(o, 'seller')), page, pageSize, total },
+      orders: { items: rows.map((o) => toOrderDto(o, 'seller', new Date(), (value) => cipher.decrypt(value))), page, pageSize, total },
     };
   });
 
@@ -100,13 +99,12 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
       // Neutralise spreadsheet formulas and quote everything.
       return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
     };
-    const header = ['เลขออเดอร์', 'เวลา', 'ลูกค้า', 'ห้อง', 'จุดส่ง', 'รายการ', 'ยอด (บาท)', 'GP (บาท)', 'สุทธิ (บาท)', 'สถานะ', 'การจ่าย'];
+    const header = ['เลขออเดอร์', 'เวลา', 'ลูกค้า', 'จุดส่ง', 'รายการ', 'ยอด (บาท)', 'GP (บาท)', 'สุทธิ (บาท)', 'สถานะ', 'การจ่าย'];
     const lines = rows.map((o) =>
       [
         o.number,
         formatThaiDateTime(o.placedAt),
         o.buyer.nickname,
-        o.buyer.room,
         o.zone,
         o.items.map((i) => `${i.name} x${i.qty}`).join('; '),
         (o.totalSatang / 100).toFixed(2),

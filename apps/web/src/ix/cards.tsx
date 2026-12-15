@@ -27,7 +27,7 @@ export function ProviderRow({ p }: { p: ProviderCardDto }) {
       <div className="b">
         <h3>{p.name}</h3>
         <div className="meta">
-          {L(c[1], c[2])} · {L('ห้อง', 'Rm')} {p.owner.room}
+          {L(c[1], c[2])}
         </div>
         <div className="meta">
           {p.rating && (
@@ -77,9 +77,10 @@ export function PostRow({ p }: { p: PostCardDto }) {
       <TagChip k={p.tag} />
       <h3>{p.title}</h3>
       <p>{p.body}</p>
+      {!!p.photoUrls?.length && <div className="post-photos">{p.photoUrls.slice(0, 3).map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบกระทู้" />)}</div>}
       <div className="meta" style={{ marginTop: 4 }}>
         <span>
-          {p.author.nickname} · {p.author.room}
+          {p.author.nickname}
         </span>
         <span>{ago(p.createdAt)}</span>
         <span>

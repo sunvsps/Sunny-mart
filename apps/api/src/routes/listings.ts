@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { listingBody, promptpaySchema, ZONES, type ListingDto, type Zone } from '@sunnymart/shared';
+import { listingBatchBody, listingBody, promptpaySchema, ZONES, type ListingDto, type Zone } from '@sunnymart/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '../db.js';
@@ -7,16 +7,18 @@ import { audit } from '../lib/audit.js';
 import { assertNotBanned } from '../lib/banned.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { orderInclude, toOrderDto } from '../lib/order-dto.js';
+import { notify } from '../lib/notifications.js';
 
-const include = { seller: { select: { id: true, nickname: true, room: true } } } satisfies Prisma.ListingInclude;
+const include = { seller: { select: { id: true, nickname: true } }, _count: { select: { favorites: true } } } satisfies Prisma.ListingInclude;
 type Row = Prisma.ListingGetPayload<{ include: typeof include }>;
 
-const toDto = (l: Row): ListingDto => ({
+const toDto = (l: Row, isFavorited = false): ListingDto => ({
   id: l.id,
   kind: l.kind,
   title: l.title,
   description: l.description,
   category: l.category,
+  condition: l.condition as ListingDto['condition'],
   priceSatang: l.priceSatang,
   qty: l.qty,
   photoUrls: l.photoUrls,
@@ -24,6 +26,8 @@ const toDto = (l: Row): ListingDto => ({
   closeAt: l.closeAt?.toISOString() ?? null,
   deliverAt: l.deliverAt?.toISOString() ?? null,
   status: l.status,
+  interestCount: l._count.favorites,
+  isFavorited,
   seller: l.seller,
   createdAt: l.createdAt.toISOString(),
 });
@@ -32,6 +36,15 @@ const toDto = (l: Row): ListingDto => ({
 export const listingRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
   app.addHook('preHandler', app.authenticate);
+  const withFavoriteState = async (rows: Row[], userId: string) => {
+    if (!rows.length) return [];
+    const favorites = await db.listingFavorite.findMany({
+      where: { userId, listingId: { in: rows.map((row) => row.id) } },
+      select: { listingId: true },
+    });
+    const favoriteIds = new Set(favorites.map((favorite) => favorite.listingId));
+    return rows.map((row) => toDto(row, favoriteIds.has(row.id)));
+  };
 
   app.get('/listings', async (req) => {
     const { kind, q } = z.object({ kind: z.enum(['used', 'preorder']).optional(), q: z.string().trim().max(50).optional() }).parse(req.query);
@@ -48,41 +61,147 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    return rows.map(toDto);
+    return withFavoriteState(rows, req.user!.id);
   });
 
   app.get('/listings/:id', async (req) => {
     const l = await db.listing.findFirst({ where: { id: (req.params as { id: string }).id, condoId: req.user!.condoId }, include });
     if (!l || (l.status === 'hidden' && l.sellerId !== req.user!.id)) throw notFound('ไม่พบประกาศนี้');
-    return toDto(l);
+    const favorite = await db.listingFavorite.findUnique({ where: { listingId_userId: { listingId: l.id, userId: req.user!.id } }, select: { listingId: true } });
+    return toDto(l, !!favorite);
   });
 
   app.get('/my/listings', async (req) => {
-    const rows = await db.listing.findMany({ where: { sellerId: req.user!.id }, include, orderBy: { createdAt: 'desc' } });
-    return rows.map(toDto);
+    const rows = await db.listing.findMany({ where: { sellerId: req.user!.id, status: { notIn: ['closed', 'hidden'] } }, include, orderBy: { createdAt: 'desc' } });
+    return withFavoriteState(rows, req.user!.id);
+  });
+
+  app.get('/my/favorites', async (req) => {
+    const rows = await db.listing.findMany({
+      where: {
+        condoId: req.user!.condoId,
+        status: 'active',
+        seller: { status: 'active' },
+        favorites: { some: { userId: req.user!.id } },
+        OR: [{ closeAt: null }, { closeAt: { gt: new Date() } }],
+      },
+      include,
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => toDto(row, true));
+  });
+
+  app.put('/listings/:id/favorite', async (req) => {
+    const { id } = req.params as { id: string };
+    const listing = await db.listing.findFirst({ where: { id, condoId: req.user!.condoId, status: 'active' } });
+    if (!listing) throw notFound('ไม่พบประกาศนี้');
+    if (listing.sellerId === req.user!.id) throw badRequest('own_listing', 'บันทึกสินค้าของตัวเองไม่ได้');
+    await db.listingFavorite.upsert({
+      where: { listingId_userId: { listingId: id, userId: req.user!.id } },
+      create: { listingId: id, userId: req.user!.id },
+      update: {},
+    });
+    const interestCount = await db.listingFavorite.count({ where: { listingId: id } });
+    return { isFavorited: true, interestCount };
+  });
+
+  app.delete('/listings/:id/favorite', async (req) => {
+    const { id } = req.params as { id: string };
+    const listing = await db.listing.findFirst({ where: { id, condoId: req.user!.condoId } });
+    if (!listing) throw notFound('ไม่พบประกาศนี้');
+    await db.listingFavorite.deleteMany({ where: { listingId: id, userId: req.user!.id } });
+    const interestCount = await db.listingFavorite.count({ where: { listingId: id } });
+    return { isFavorited: false, interestCount };
+  });
+
+  app.delete('/my/listings/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const listing = await db.listing.findFirst({ where: { id, sellerId: req.user!.id } });
+    if (!listing) throw notFound('ไม่พบประกาศนี้');
+    await db.listing.update({ where: { id }, data: { status: 'hidden' } });
+    await audit(db, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'listing.delete', targetType: 'listing', targetId: id, before: { title: listing.title, status: listing.status }, after: { status: 'hidden' }, ip: req.ip });
+    return { ok: true };
   });
 
   app.post('/my/listings', async (req, reply) => {
     const body = listingBody.parse(req.body);
     const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
-    if (!me.promptpayId) throw badRequest('no_promptpay', 'ตั้ง PromptPay ในร้านค้าของฉันก่อนลงขาย');
     if (body.kind === 'preorder' && !body.closeAt) throw badRequest('close_required', 'พรีออเดอร์ต้องมีวันปิดรับ');
     if (body.closeAt && body.closeAt <= new Date()) throw badRequest('past', 'เลือกเวลาปิดรับในอนาคต');
     if (body.closeAt && body.deliverAt && body.deliverAt <= body.closeAt) throw badRequest('invalid_delivery', 'เวลาส่งต้องหลังปิดรับ');
     assertNotBanned(body.confirmNotBanned, body.title, body.description);
     const { confirmNotBanned: _c, ...data } = body;
-    const l = await db.listing.create({ data: { ...data, closeAt: data.closeAt ?? null, deliverAt: data.deliverAt ?? null, condoId: me.condoId, sellerId: me.id }, include });
+    const l = await db.listing.create({ data: { ...data, condition: data.condition ?? null, closeAt: data.closeAt ?? null, deliverAt: data.deliverAt ?? null, condoId: me.condoId, sellerId: me.id }, include });
     await audit(db, { condoId: me.condoId, actorId: me.id, action: 'listing.create', targetType: 'listing', targetId: l.id, after: { title: l.title, kind: l.kind }, ip: req.ip });
     reply.status(201);
     return toDto(l);
   });
 
-  app.post('/my/listings/:id/close', async (req) => {
+  /** Create a seller's batch as separate listings, atomically. */
+  app.post('/my/listings/batch', async (req, reply) => {
+    const { listings } = listingBatchBody.parse(req.body);
+    const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+
+    for (const body of listings) {
+      if (body.kind === 'preorder' && !body.closeAt) throw badRequest('close_required', `“${body.title}” ต้องกำหนดวันปิดรับ`);
+      if (body.closeAt && body.closeAt <= new Date()) throw badRequest('past', `เวลาปิดรับของ “${body.title}” ต้องเป็นเวลาในอนาคต`);
+      if (body.closeAt && body.deliverAt && body.deliverAt <= body.closeAt) throw badRequest('invalid_delivery', `เวลาส่งของ “${body.title}” ต้องหลังเวลาปิดรับ`);
+      if (body.kind === 'used' && !body.condition) throw badRequest('condition_required', `กรุณาระบุสภาพของ “${body.title}”`);
+      assertNotBanned(body.confirmNotBanned, body.title, body.description);
+    }
+
+    const created = await db.$transaction(async (tx) => {
+      const rows: Row[] = [];
+      for (const body of listings) {
+        const { confirmNotBanned: _confirmed, ...data } = body;
+        const row = await tx.listing.create({
+          data: { ...data, condition: data.condition ?? null, closeAt: data.closeAt ?? null, deliverAt: data.deliverAt ?? null, condoId: me.condoId, sellerId: me.id },
+          include,
+        });
+        await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'listing.create', targetType: 'listing', targetId: row.id, after: { title: row.title, kind: row.kind, batchSize: listings.length }, ip: req.ip });
+        rows.push(row);
+      }
+      return rows;
+    });
+    reply.status(201);
+    return { listings: created.map((row) => toDto(row)) };
+  });
+
+  app.put('/my/listings/:id', async (req) => {
     const { id } = req.params as { id: string };
-    const res = await db.listing.updateMany({ where: { id, sellerId: req.user!.id, status: 'active' }, data: { status: 'closed' } });
-    if (!res.count) throw notFound('ไม่พบประกาศนี้');
-    await audit(db, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'listing.close', targetType: 'listing', targetId: id, ip: req.ip });
-    return { ok: true };
+    const body = listingBody.parse(req.body);
+    const existing = await db.listing.findFirst({ where: { id, sellerId: req.user!.id } });
+    if (!existing || existing.status !== 'active') throw notFound('ไม่พบประกาศที่ยังแก้ไขได้');
+    const openOrders = await db.order.count({ where: { listingId: id, status: { in: ['pending', 'accepted', 'dropped'] } } });
+    if (openOrders) throw conflict('listing_has_orders', 'แก้ประกาศไม่ได้ระหว่างมีออเดอร์ที่กำลังดำเนินการ');
+    const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+    if (body.kind === 'preorder' && !body.closeAt) throw badRequest('close_required', 'พรีออเดอร์ต้องมีวันปิดรับ');
+    if (body.closeAt && body.closeAt <= new Date()) throw badRequest('past', 'เลือกเวลาปิดรับในอนาคต');
+    if (body.closeAt && body.deliverAt && body.deliverAt <= body.closeAt) throw badRequest('invalid_delivery', 'เวลาส่งต้องหลังปิดรับ');
+    if (body.kind === 'used' && !body.condition) throw badRequest('condition_required', 'กรุณาระบุสภาพสินค้า');
+    assertNotBanned(body.confirmNotBanned, body.title, body.description);
+    const { confirmNotBanned: _confirmed, ...data } = body;
+    const updated = await db.$transaction(async (tx) => {
+      const row = await tx.listing.update({
+        where: { id },
+        data: { ...data, condition: data.condition ?? null, closeAt: data.closeAt ?? null, deliverAt: data.deliverAt ?? null },
+        include,
+      });
+      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'listing.update', targetType: 'listing', targetId: id, before: { title: existing.title, priceSatang: existing.priceSatang, qty: existing.qty }, after: { title: row.title, priceSatang: row.priceSatang, qty: row.qty }, ip: req.ip });
+      return row;
+    });
+    return toDto(updated);
+  });
+
+  app.put('/my/listings/:id/status', async (req) => {
+    const { id } = req.params as { id: string };
+    const { status } = z.object({ status: z.enum(['active', 'pending', 'sold']) }).parse(req.body);
+    const listing = await db.listing.findFirst({ where: { id, sellerId: req.user!.id } });
+    if (!listing) throw notFound('ไม่พบประกาศนี้');
+    if (status === 'active' && listing.qty < 1) throw conflict('out_of_stock', 'สินค้าไม่มีจำนวนคงเหลือ กรุณาแก้จำนวนก่อนเปิดขาย');
+    const updated = await db.listing.update({ where: { id }, data: { status } });
+    await audit(db, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'listing.status', targetType: 'listing', targetId: id, before: { status: listing.status }, after: { status }, ip: req.ip });
+    return { status: updated.status };
   });
 
   app.post('/listings/:id/order', async (req, reply) => {
@@ -110,6 +229,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
       include: orderInclude,
     });
     await audit(db, { condoId: l.condoId, actorId: req.user!.id, action: 'order.create', targetType: 'order', targetId: order.id, after: { listingId: l.id, totalSatang: total }, ip: req.ip });
+    await notify(db, { userId: l.sellerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: 'มีออเดอร์ใหม่จากลูกบ้าน', href: `/order/${order.id}` });
     reply.status(201);
     return toOrderDto(order, 'buyer');
   });

@@ -3,20 +3,49 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CountdownPill, dayLabel } from '../components/cards';
 import { IconBack, IconPlus, IconX } from '../components/icons';
-import { ErrorBox, Img, Loading } from '../components/ui';
+import { ErrorBox, Img } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { toast, useApi } from '../lib/hooks';
 import { useNavigate } from 'react-router-dom';
+import { apiUrl } from '../lib/api';
 
 export function ShopPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { data: shop, error, reload } = useApi<ShopDetailDto>(`/shops/${id}`, { pollMs: 60_000 });
+  const imagePaths = shop ? [shop.photoUrl, ...shop.menu.map((item) => item.photoUrl)].filter((src): src is string => !!src) : [];
+  const imageKey = shop ? `${shop.id}\u001f${imagePaths.join('\u001f')}` : '';
+  const [readyImageKey, setReadyImageKey] = useState('');
   const cart = useCart();
   const [picked, setPicked] = useState<MenuItemDto | null>(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('rec');
+  const [showStickyBack, setShowStickyBack] = useState(false);
+
+  useEffect(() => {
+    if (!shop || !imageKey) return;
+    let cancelled = false;
+    const sources = [...new Set(imagePaths.map(apiUrl))];
+    void Promise.all(sources.map((src) => new Promise<void>((resolve) => {
+      const image = new Image();
+      const finish = () => resolve();
+      image.onload = finish;
+      image.onerror = finish;
+      image.src = src;
+      if (image.complete) finish();
+    }))).then(() => {
+      if (!cancelled) setReadyImageKey(imageKey);
+    });
+    return () => { cancelled = true; };
+  }, [imageKey]);
+
+  useEffect(() => {
+    const onScroll = () => setShowStickyBack(window.scrollY > 120);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const sections = useMemo(() => {
     const m = new Map<string, MenuItemDto[]>();
@@ -37,7 +66,7 @@ export function ShopPage() {
   }, [params, shop, setParams]);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
-  if (!shop) return <Loading />;
+  if (!shop || readyImageKey !== imageKey) return <ShopDetailSkeleton />;
   const mine = cart.cart[shop.id];
   const inCart = (itemId: string) => mine?.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0) ?? 0;
   const mineCount = mine?.lines.reduce((n, l) => n + l.qty, 0) ?? 0;
@@ -48,6 +77,10 @@ export function ShopPage() {
   const shown: [string, MenuItemDto[]][] = qq ? [[`ผลการค้นหา “${qq}”`, shop.menu.filter((i) => i.name.includes(qq))]] : sections;
   const open = (it: MenuItemDto) => (shop.orderable && !out(it) ? setPicked(it) : toast(shop.orderable ? 'เมนูนี้หมดแล้ว' : 'ร้านยังไม่เปิดรับออเดอร์'));
   const jump = (k: string) => {
+    if (k === 'rv') {
+      nav(`/shop/${shop?.id}/reviews`);
+      return;
+    }
     setTab(k);
     document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -63,14 +96,15 @@ export function ShopPage() {
 
   return (
     <>
-      <div className="bar">
-        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
-          <IconBack />
-        </button>
-        <h2>{shop.name}</h2>
-      </div>
-      <div className="shead">
-        <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
+      <div className="shopcover">
+        <div className="bar shopbar">
+          <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+            <IconBack />
+          </button>
+        </div>
+        <div className="shead">
+          <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
+        </div>
       </div>
       <div className="sinfo">
         {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
@@ -81,7 +115,7 @@ export function ShopPage() {
               <span className="stars">★</span> {shop.rating.avg} ({shop.rating.count} รีวิว) ·{' '}
             </>
           )}
-          {shop.ownerNickname} ห้อง {shop.ownerRoom}
+          {shop.ownerNickname}
         </div>
         <div className="meta">
           <span className={shop.orderable ? 'open' : 'closed'}>{shop.orderable ? 'เปิดอยู่' : 'ปิดแล้ว'}</span>
@@ -109,7 +143,12 @@ export function ShopPage() {
       )}
 
       <div className="sbar g">
-        <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />
+        <div className="sbar-search-row">
+          {showStickyBack && <button className="ib shop-search-back" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/food'))}>
+            <IconBack />
+          </button>}
+          <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />
+        </div>
         {!qq && (
           <div className="ctabs" role="tablist">
             {recs.length > 0 && (
@@ -147,7 +186,7 @@ export function ShopPage() {
             </div>
           </>
         )}
-        {!qq && <ReviewStrip shop={shop} onJump={() => jump('rv')} />}
+        {!qq && <ReviewStrip shop={shop} />}
         {shown.map(([name, items], i) => (
           <div key={name}>
             <h2 id={`sec-${i}`}>{name}</h2>
@@ -160,7 +199,7 @@ export function ShopPage() {
                       {it.name} {it.recommended && <span className="rec">แนะนำ</span>}
                     </div>
                     <b>{formatBaht(it.priceSatang)}</b>
-                    {it.soldOut !== 'no' && <span className="pill cancel"> {it.soldOut === 'today' ? 'หมดวันนี้' : 'หมด'}</span>}
+                    {it.soldOut !== 'no' && <span className="pill cancel">หมดแล้ว</span>}
                     {it.soldOut === 'no' && it.remaining != null && (it.remaining ? <span className="left">เหลือ {it.remaining}</span> : <span className="pill cancel"> เต็มแล้ว</span>)}
                     {it.description && <div className="meta">{it.description}</div>}
                   </div>
@@ -172,22 +211,6 @@ export function ShopPage() {
             )}
           </div>
         ))}
-        <h2 id="sec-rv">รีวิวทั้งหมดจากผู้ซื้อจริง</h2>
-        {shop.reviews.length ? (
-          shop.reviews.map((rv, i) => (
-            <div key={i} className="rev">
-              <span className="stars">{'★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating)}</span> <b>{rv.reviewer}</b> <span className="meta">· ซื้อแล้ว</span>
-              {rv.text && <div>{rv.text}</div>}
-              {rv.reply && (
-                <div className="reply">
-                  <b>ร้านตอบกลับ:</b> {rv.reply}
-                </div>
-              )}
-            </div>
-          ))
-        ) : (
-          <p className="meta">ยังไม่มีรีวิว รีวิวเขียนได้เฉพาะคนที่ซื้อและได้รับของแล้วเท่านั้น</p>
-        )}
       </div>
       <div style={{ height: 70 }} />
 
@@ -195,7 +218,7 @@ export function ShopPage() {
         <div className="cartbar">
           <Link className="btn y" to={`/cart/${shop.id}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>
-              ตะกร้า · {mineCount} รายการ · {shop.name}
+              ตะกร้า · {mineCount} รายการ
             </span>
             <span>{formatBaht(mineTotal)}</span>
           </Link>
@@ -217,18 +240,42 @@ export function ShopPage() {
   );
 }
 
+function ShopDetailSkeleton() {
+  return (
+    <div className="shop-detail-skeleton" role="status" aria-label="กำลังโหลดข้อมูลร้านและรูปเมนู">
+      <div className="shop-detail-skeleton-hero" />
+      <div className="shop-detail-skeleton-info">
+        <div className="shop-detail-skeleton-pill" />
+        <div className="shop-detail-skeleton-line title" />
+        <div className="shop-detail-skeleton-line medium" />
+        <div className="shop-detail-skeleton-line short" />
+      </div>
+      <div className="shop-detail-skeleton-round" />
+      <div className="shop-detail-skeleton-search" />
+      <div className="shop-detail-skeleton-tabs"><i /><i /><i /></div>
+      <div className="shop-detail-skeleton-grid">
+        {[0, 1, 2, 3].map((i) => <div key={i}><div className="shop-detail-skeleton-dish" /><div className="shop-detail-skeleton-line medium" /><div className="shop-detail-skeleton-line short" /></div>)}
+      </div>
+      <div className="shop-detail-skeleton-list">
+        {[0, 1, 2].map((i) => <div key={i}><i /><span><b /><b /></span></div>)}
+      </div>
+    </div>
+  );
+}
+
 /** Rating summary and review cards in a swipe row (prototype `revStrip`). */
-function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void }) {
-  if (!shop.reviews.length || !shop.rating) return null;
+function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
+  if (!shop.rating) return null;
   return (
     <div className="rvsec">
-      <button className="rvhead" onClick={onJump}>
+      <div className="rvhead">
         <span>
           <span className="stars">★</span> <b>{shop.rating.avg}</b> <span className="meta">({shop.rating.count} รีวิว)</span>
         </span>
-        <span className="rvgo">›</span>
-      </button>
-      <div className="rvrow">
+        <Link className="rvall" to={`/shop/${shop.id}/reviews`}>ดูรีวิวทั้งหมด</Link>
+        <Link className="rvgo" to={`/shop/${shop.id}/reviews`} aria-label="ดูรีวิวทั้งหมด">›</Link>
+      </div>
+      {shop.reviews.length > 0 && <div className="rvrow">
         {shop.reviews.slice(0, 8).map((rv, i) => (
           <div key={i} className="rvcard">
             <div>
@@ -241,7 +288,7 @@ function ReviewStrip({ shop, onJump }: { shop: ShopDetailDto; onJump: () => void
             </div>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

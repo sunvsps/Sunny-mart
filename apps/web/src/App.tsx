@@ -1,7 +1,9 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { BottomNav, CartFab, Toaster } from './components/ui';
+import { useEffect, useRef } from 'react';
+import { BottomNav, Toaster } from './components/ui';
 import type { OrderDto, Paged } from '@sunnymart/shared';
 import { useApi } from './lib/hooks';
+import { toast } from './lib/hooks';
 import { useAuth } from './lib/auth';
 import { CartProvider } from './lib/cart';
 import { AdminPage } from './pages/Admin';
@@ -9,18 +11,21 @@ import { CartPage, CartsPage } from './pages/Cart';
 import { BrowsePage, SearchPage } from './pages/Browse';
 import { ChatPage } from './pages/Chat';
 import { FoodHomePage } from './pages/FoodHome';
+import { FoodChatPage } from './pages/FoodChat';
 import { Board, NewPost, Topic } from './ix/Board';
 import { Inbox, Conversation } from './ix/Sections';
 import { Market, MarketItem, MarketCart } from './ix/Market';
 import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
-import { MePage } from './ix/Me';
+import { MePage, PaymentSettingsPage } from './ix/Me';
+import { NotificationsPage } from './ix/Notifications';
 import { MainOrdersPage } from './ix/Orders';
-import { ListingPage, SellNewPage } from './pages/Listings';
+import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
 import { OrderPage } from './pages/Order';
 import { OrdersPage } from './pages/Orders';
 import { ShopPage } from './pages/Shop';
+import { ShopReviewsPage as CustomerShopReviewsPage } from './pages/ShopReviews';
 import { MenuEditPage, MenuManagePage } from './pages/seller/Menu';
 import { MyShopPage } from './pages/seller/MyShop';
 import { RoundNewPage, RoundPage } from './pages/seller/Rounds';
@@ -29,11 +34,9 @@ import { ShopReviewsPage } from './pages/seller/Reviews';
 import { ShopSettingsPage } from './pages/seller/Settings';
 
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
-const FOOD_TABS = ['/food', '/cart', '/food/orders', '/seller'];
-/** Pages with their own bottom bar: the cart button sits lower there (prototype `.cfab.low`). */
-const LOW_FAB = /^\/(shop|cart|order|listing|sell|search|browse|seller\/menu)/;
+const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
-const IX = /^\/($|orders$|me$|market|svc|board)/;
+const IX = /^\/($|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
 
 function Shell() {
   const loc = useLocation();
@@ -43,7 +46,16 @@ function Shell() {
   const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>('/orders/seller-counts', { pollMs: 30_000 });
   const buyerBadge = toPay.data?.items.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded').length ?? 0;
   const sellerBadge = counts.data ? counts.data.new : 0;
-  const hideFab = ix || loc.pathname.startsWith('/sell/') || loc.pathname.startsWith('/cart') || /^\/shop\//.test(loc.pathname) || /\/chat$/.test(loc.pathname);
+  const previousNew = useRef<number | null>(null);
+  useEffect(() => {
+    const next = counts.data?.new;
+    if (next == null) return;
+    if (previousNew.current !== null && next > previousNew.current) {
+      toast('ออเดอร์มาแล้ว');
+      if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance('ออเดอร์มาแล้ว'));
+    }
+    previousNew.current = next;
+  }, [counts.data?.new]);
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
@@ -51,6 +63,8 @@ function Shell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
+          <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
 
           <Route path="/market" element={<Market />} />
           <Route path="/market/mine" element={<Market mine />} />
@@ -72,7 +86,9 @@ function Shell() {
           <Route path="/board/:id" element={<Topic />} />
           <Route path="/food" element={<FoodHomePage />} />
           <Route path="/food/orders" element={<OrdersPage />} />
+          <Route path="/food/chat" element={<FoodChatPage />} />
           <Route path="/shop/:id" element={<ShopPage />} />
+          <Route path="/shop/:id/reviews" element={<CustomerShopReviewsPage />} />
           <Route path="/cart" element={<CartsPage />} />
           <Route path="/cart/:shopId" element={<CartPage />} />
           <Route path="/search" element={<SearchPage />} />
@@ -81,6 +97,7 @@ function Shell() {
           <Route path="/order/:id" element={<OrderPage />} />
           <Route path="/listing/:id" element={<ListingPage />} />
           <Route path="/sell/new" element={<SellNewPage />} />
+          <Route path="/sell/edit/:id" element={<SellEditPage />} />
           <Route path="/seller" element={<MyShopPage />} />
           <Route path="/seller/settings" element={<ShopSettingsPage />} />
           <Route path="/seller/menu" element={<MenuManagePage />} />
@@ -93,7 +110,6 @@ function Shell() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        {!hideFab && <CartFab low={!showNav && LOW_FAB.test(loc.pathname)} />}
         {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
       </div>
     </div>
@@ -105,7 +121,7 @@ export function App() {
   if (loading)
     return (
       <div id="app">
-        <div className="splash">กำลังโหลด…</div>
+        <div className="splash" role="status" aria-live="polite">ตลาดลูกบ้าน</div>
       </div>
     );
   return (

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { notify } from '../lib/notifications.js';
 
-const person = { select: { id: true, nickname: true, room: true } };
+const person = { select: { id: true, nickname: true } };
 const idOf = (params: unknown) => z.object({ id: z.string() }).parse(params).id;
 const bookingInclude = { buyer: person, provider: { select: { id: true, name: true, ownerId: true } } };
 const channel = z.enum(['service', 'market']);
@@ -13,7 +13,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('preHandler', app.authenticate);
   app.get('/services', async (req) => {
     const rows = await db.provider.findMany({ where: { owner: { condoId: req.user!.condoId, status: 'active' } }, include: { owner: person, packages: true } });
-    return rows.map((p) => ({ ...p, rating: null }));
+    return rows.map((p) => ({ ...p, owner: { id: p.owner.id, nickname: p.owner.nickname }, rating: null }));
   });
   app.get('/notifications', async (req) => {
     return db.notification.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: 'desc' }, take: 50 });
@@ -109,16 +109,20 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
       where: { id: idOf(req.params), ...visible(req.user!.condoId) },
-      include: { ...postInclude(req.user!.id), comments: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { ...postInclude(req.user!.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
-    return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1 })) };
+    return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1, replies: c.replies.map((reply, index) => ({ ...reply, n: index + 1 })) })) };
   });
   app.post('/posts/:id/comments', async (req) => {
     const postId = idOf(req.params);
     if (!(await db.post.findFirst({ where: { id: postId, ...visible(req.user!.condoId) } }))) throw notFound();
     const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
-    const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...commentBody.parse(req.body) } });
+    const fields = commentBody.parse(req.body);
+    if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null }, select: { id: true } })) {
+      throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
+    }
+    const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...fields } });
     if (post.authorId !== req.user!.id) await notify(db, { userId: post.authorId, kind: 'post_comment', title: 'มีความคิดเห็นใหม่', body: 'มีคนตอบกระทู้ของคุณ', href: `/board/${postId}` });
     return comment;
   });
@@ -174,9 +178,10 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const { id, condoId } = req.user!;
     const t = await db.conversation.findFirst({ where: { id: idOf(req.params), ...participant(id, condoId) } });
     if (!t) throw notFound();
+    const { body } = commentBody.parse(req.body);
     await db.conversation.update({
       where: { id: t.id },
-      data: { updatedAt: new Date(), messages: { create: { fromBuyer: t.buyerId === id, ...commentBody.parse(req.body) } } },
+      data: { updatedAt: new Date(), messages: { create: { fromBuyer: t.buyerId === id, body } } },
     });
     return { ok: true };
   });

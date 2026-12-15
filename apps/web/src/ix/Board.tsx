@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PostCardDto, PostDetailDto } from '@sunnymart/shared';
-import { api } from '../lib/api';
+import { api, apiUrl, upload } from '../lib/api';
+import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
-import { Bar, Ix, useAgo } from './kit';
+import { Avatar, Bar, Ix, useAgo } from './kit';
 import { PostRow, TAGS, TagChip } from './cards';
 
 export function Board() {
@@ -51,6 +52,7 @@ export function NewPost() {
   const nav = useNavigate(),
     { L } = useLang(),
     { run, busy } = useAction();
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   return (
     <Ix>
       <Bar back="/" title={L('ตั้งกระทู้', 'New post')} />
@@ -58,9 +60,11 @@ export function NewPost() {
         className="section-body"
         onSubmit={(e) => {
           e.preventDefault();
-          const body = Object.fromEntries(new FormData(e.currentTarget));
           run(async () => {
-            const p = await api<PostCardDto>('/posts', { body });
+            const form = new FormData(e.currentTarget);
+            const photoUrls = [];
+            for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+            const p = await api<PostCardDto>('/posts', { body: { tag: form.get('tag'), title: form.get('title'), body: form.get('body'), photoUrls } });
             nav('/board/' + p.id, { replace: true });
           }).catch(() => {});
         }}
@@ -74,6 +78,14 @@ export function NewPost() {
         </select>
         <input name="title" maxLength={120} required placeholder={L('หัวข้อกระทู้', 'Title')} />
         <textarea rows={8} name="body" maxLength={5000} placeholder={L('รายละเอียด', 'Details')} />
+        <label className="forum-upload">📷 เพิ่มรูปประกอบกระทู้ (ไม่เกิน 4 รูป)
+          <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+            const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+            const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+            setPhotos((x) => [...x, ...next]); e.target.value = '';
+          }} />
+        </label>
+        {!!photos.length && <div className="post-photos">{photos.map((p) => <img key={p.url} src={p.url} alt="รูปที่เลือก" />)}</div>}
         <button disabled={busy} className="btn y">
           {L('โพสต์', 'Post')}
         </button>
@@ -89,76 +101,110 @@ export function Topic() {
   const path = '/posts/' + id;
   const { data: p, error, reload } = useApi<PostDetailDto>(path, { pollMs: 15000 });
   const [body, set] = useState('');
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
+  const [parent, setParent] = useState<{ id: string; n: number } | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const input = useRef<HTMLTextAreaElement>(null);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    run(async () => {
+      const photoUrls = [];
+      for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+      await api(path + '/comments', { body: { body, photoUrls, parentId: parent?.id } });
+      if (parent) setExpanded(old => ({ ...old, [parent.id]: true }));
+      setParent(null);
+      set('');
+      setPhotos([]);
+      await reload();
+    }).catch(() => {});
+  };
   return (
     <Ix>
-      <Bar
-        back="/"
-        title={L('กระทู้', 'Community')}
-        right={
-          <Link className="ib t" to="/board">
-            {L('ทุกกระทู้', 'All posts')}
-          </Link>
-        }
-      />
-      {error ||
-        (p && (
-          <div className="section-body">
-            <div>
-              <TagChip k={p.tag} />
-            </div>
-            <h2>{p.title}</h2>
-            <small>
-              {p.author.nickname} · {ago(p.createdAt)}
-            </small>
-            <div style={{ whiteSpace: 'pre-wrap' }}>{p.body}</div>
-            <button
-              disabled={busy}
-              className={'btn ' + (p.liked ? 'y' : 'g')}
-              onClick={() =>
-                run(async () => {
+      <Bar back="/board" title={L('กระทู้', 'Community')} />
+      {error ? <div className="pad">{error}</div> : !p ? (
+        <div className="section-body topic-detail topic-loading" aria-busy="true" aria-label={L('กำลังโหลดกระทู้', 'Loading post')}>
+          <i /><i /><i /><i />
+        </div>
+      ) : (
+        <div className="section-body topic-detail">
+          <article className="topic-post">
+            <TagChip k={p.tag} />
+            <h1>{p.title}</h1>
+            <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{ago(p.createdAt)}</small></div></div>
+            {p.body && <p className="topic-post-body">{p.body}</p>}
+            {!!p.photoUrls?.length && <div className="post-photos">{p.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบกระทู้" />)}</div>}
+            <div className="topic-actions">
+              <button
+                disabled={busy}
+                className={'topic-like ' + (p.liked ? 'on' : '')}
+                onClick={() => run(async () => {
                   await api(path + '/like', { method: 'PUT', body: { liked: !p.liked } });
                   await reload();
-                }).catch(() => {})
-              }
-            >
-              {p.liked ? '♥' : '♡'} {L('ถูกใจ', 'Like')} {p.likes}
-            </button>
-            <h3>
-              {L('ความคิดเห็น', 'Replies')} ({p.comments})
-            </h3>
+                }).catch(() => {})}
+              >
+                <span aria-hidden>{p.liked ? '♥' : '♡'}</span> {L('ถูกใจ', 'Like')} <b>{p.likes}</b>
+              </button>
+              <span className="topic-comment-count">▤ {p.comments} {L('ความคิดเห็น', 'replies')}</span>
+            </div>
+          </article>
+
+          <section className="topic-comments" aria-label={L('ความคิดเห็น', 'Replies')}>
+            <h2>{L('ความคิดเห็น', 'Replies')} <span>({p.comments})</span></h2>
+            {!p.commentList.length && <p className="topic-empty">{L('ยังไม่มีความคิดเห็น มาเริ่มคุยกันได้เลย', 'No replies yet. Start the conversation.')}</p>}
             {p.commentList.map((c) => (
-              <article className="box" key={c.id}>
-                <b>
-                  #{c.n} · {c.author.nickname}
-                </b>{' '}
-                · {ago(c.createdAt)}
-                <div style={{ whiteSpace: 'pre-wrap' }}>{c.body}</div>
+              <article className="topic-comment" key={c.id}>
+                <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{ago(c.createdAt)}</small></div></header>
+                <p>{c.body}</p>
+                {!!c.photoUrls?.length && <div className="post-photos">{c.photoUrls.map((url) => <img key={url} src={apiUrl(url)} alt="รูปประกอบคำตอบ" />)}</div>}
+                <div className="thread-actions">
+                  <button type="button" disabled={busy} onClick={() => { setParent({ id: c.id, n: c.n }); input.current?.focus(); }}>
+                    {L('ตอบกลับ', 'Reply')}
+                  </button>
+                  {c.replies.length > 0 && <button type="button" aria-expanded={!!expanded[c.id]} onClick={() => setExpanded(old => ({ ...old, [c.id]: !old[c.id] }))}>
+                    {expanded[c.id] ? L('ซ่อนความเห็นย่อย', 'Hide replies') : L('ดูความเห็นย่อย', 'Show replies')} ({c.replies.length})
+                  </button>}
+                </div>
+                {expanded[c.id] && c.replies.map(reply => (
+                  <article className="thread-child" key={reply.id}>
+                    <header><b>#{c.n}-{reply.n} · {reply.author.nickname}</b><small>{ago(reply.createdAt)}</small></header>
+                    <p>{reply.body}</p>
+                    {!!reply.photoUrls.length && <div className="post-photos">{reply.photoUrls.map(url => <img key={url} src={apiUrl(url)} alt={L('รูปคำตอบ', 'Reply photo')} />)}</div>}
+                  </article>
+                ))}
               </article>
             ))}
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                run(async () => {
-                  await api(path + '/comments', { body: { body } });
-                  set('');
-                  await reload();
-                }).catch(() => {});
-              }}
-            >
-              <textarea
-                disabled={busy}
-                maxLength={2000}
-                placeholder={L('เขียนความคิดเห็น', 'Write a reply')}
-                value={body}
-                onChange={(e) => set(e.target.value)}
-              />
-              <button disabled={busy || !body.trim()} className="btn y">
-                {L('ตอบกระทู้', 'Reply')}
-              </button>
-            </form>
+          </section>
+        </div>
+      )}
+      {p && <form className="topic-reply-composer" onSubmit={submit}>
+        <Avatar size={38} />
+        <div className="topic-reply-controls">
+          {!!photos.length && <div className="post-photos">{photos.map((photo) => <img key={photo.url} src={photo.url} alt="รูปคำตอบ" />)}</div>}
+          {parent && <div className="thread-target">
+            {L('ตอบความคิดเห็นที่', 'Reply to')} #{parent.n}
+            <button type="button" disabled={busy} onClick={() => setParent(null)}>{L('ยกเลิก', 'Cancel')}</button>
+          </div>}
+          <textarea ref={input}
+            disabled={busy}
+            maxLength={2000}
+            placeholder={L('เขียนความคิดเห็น…', 'Write a reply…')}
+            value={body}
+            onChange={(e) => set(e.target.value)}
+            rows={1}
+          />
+          <div className="topic-reply-actions">
+            <label className="topic-photo-button" aria-label={L('เพิ่มรูปในคำตอบ', 'Add reply photo')}>
+              📷
+              <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+                const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+                const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+                setPhotos((x) => [...x, ...next]); e.target.value = '';
+              }} />
+            </label>
+            <button type="submit" disabled={busy || !body.trim()}>{busy ? L('กำลังส่ง…', 'Sending…') : L('ตอบ', 'Reply')}</button>
           </div>
-        ))}
+        </div>
+      </form>}
     </Ix>
   );
 }

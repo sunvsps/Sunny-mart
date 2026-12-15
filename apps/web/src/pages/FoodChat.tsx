@@ -1,0 +1,31 @@
+import type { FoodOrderChatDto } from '@sunnymart/shared';
+import { Link } from 'react-router-dom';
+import { ErrorBox, Loading, TopBar } from '../components/ui';
+import { useApi } from '../lib/hooks';
+import { formatThaiTime } from '@sunnymart/shared';
+
+export function FoodChatPage() {
+  const chats = useApi<FoodOrderChatDto[]>('/orders/chats', { pollMs: 10_000 });
+  return (
+    <>
+      <TopBar title="แชท" back={false} />
+      <div className="pad">
+        {chats.error && <ErrorBox message={chats.error} onRetry={chats.reload} />}
+        {!chats.data && !chats.error && <Loading />}
+        {chats.data?.map((chat) => (
+          <Link className="box" style={{ display: 'block', marginBottom: 10 }} key={chat.id} to={`/order/${chat.id}/chat`}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <b>{chat.otherName}</b>
+              <span className="meta">{formatThaiTime(chat.lastMessage.sentAt)}</span>
+            </div>
+            <div className="meta">{chat.shopName} · ออเดอร์ #{chat.number}</div>
+            <div className="meta" style={{ marginTop: 6 }}>
+              {chat.lastMessage.mine ? 'คุณ: ' : ''}{chat.lastMessage.text || (chat.lastMessage.photo ? '📷 ส่งรูปภาพ' : 'มีข้อความใหม่')}
+            </div>
+          </Link>
+        ))}
+        {chats.data?.length === 0 && <div className="empty">ยังไม่มีบทสนทนาในออเดอร์</div>}
+      </div>
+    </>
+  );
+}

@@ -85,8 +85,8 @@ export function Avatar({ size = 44, name, src }: { size?: number; name?: string;
   );
 }
 
-/** Ratios offered by the cropper: menu and item photos can be 1:1, 4:3 or 3:4; shop, service and profile photos are square. */
-export type CropKind = 'square' | 'free' | 'round';
+/** Photos are always cropped to 1:1; round is only a circular avatar mask. */
+export type CropKind = 'square' | 'round';
 
 /**
  * Pick a photo from the device, then drag and zoom to frame it (prototype `pickSheet` + `drawCrop`).
@@ -133,7 +133,7 @@ export function PhotoCrop({ open, onClose, kind, onDone }: { open: boolean; onCl
       {open && src && (
         <Cropper
           src={src}
-          ratios={kind === 'free' ? [[1, '1:1'], [4 / 3, '4:3'], [3 / 4, '3:4']] : [[1, '1:1']]}
+          ratios={[[1, '1:1']]}
           round={kind === 'round'}
           onCancel={close}
           onDone={(b, u) => {
@@ -154,6 +154,12 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<[number, number] | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const distance = () => {
+    const pts = [...pointers.current.values()];
+    return pts.length >= 2 ? Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y) : 0;
+  };
   const clamp = (x: number, y: number, zoom = z) => {
     const el = box.current;
     if (!el) return { x, y };
@@ -188,19 +194,33 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
     <Sheet open onClose={onCancel}>
       <h2>{L('ครอปรูป', 'Crop photo')}</h2>
       <p className="hint" style={{ margin: 0 }}>
-        {L('ลากเพื่อเลื่อน ใช้แถบด้านล่างเพื่อซูม', 'Drag to move, use the slider to zoom')}
+        {L('ลากเพื่อเลื่อน ใช้นิ้วสองนิ้วบีบเข้า-ออกเพื่อซูม', 'Drag to move, pinch in or out with two fingers to zoom')}
       </p>
       <div
         ref={box}
         className={`crop ${round ? 'round' : ''}`}
         style={{ aspectRatio: String(r) }}
         onPointerDown={(e) => {
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.current.size === 2) pinch.current = { distance: distance(), zoom: z };
           drag.current = [e.clientX - pos.x, e.clientY - pos.y];
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
-        onPointerMove={(e) => drag.current && setPos(clamp(e.clientX - drag.current[0], e.clientY - drag.current[1]))}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerMove={(e) => {
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pinch.current && pointers.current.size === 2) {
+            const d = distance();
+            if (d > 0) {
+              const nz = Math.max(1, Math.min(3, pinch.current.zoom * d / pinch.current.distance));
+              setZ(nz);
+              setPos((p) => clamp(p.x, p.y, nz));
+            }
+          } else if (drag.current) {
+            setPos(clamp(e.clientX - drag.current[0], e.clientY - drag.current[1]));
+          }
+        }}
+        onPointerUp={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
+        onPointerCancel={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
       >
         <img src={src} alt="" style={{ transform: `translate(${pos.x}px,${pos.y}px) scale(${z})` }} />
         <div className="g" />
@@ -221,24 +241,6 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
           ))}
         </div>
       )}
-      <label className="l" htmlFor="cz" style={{ marginTop: 4 }}>
-        {L('ซูม', 'Zoom')}
-      </label>
-      <input
-        type="range"
-        id="cz"
-        min="1"
-        max="3"
-        step="0.01"
-        value={z}
-        onChange={(e) => {
-          const nz = +e.target.value;
-          setZ(nz);
-          setPos((p) => clamp(p.x, p.y, nz));
-        }}
-      />
-      <br />
-      <br />
       <div className="btns">
         <button className="btn g" onClick={onCancel}>
           {L('ยกเลิก', 'Cancel')}

@@ -2,10 +2,10 @@ import type { OrderDto, Zone } from '@sunnymart/shared';
 import type { Prisma, User } from '../db.js';
 
 export const orderInclude = {
-  shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true, room: true } } } },
-  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true, room: true } } } },
+  shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true } } } },
+  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true } } } },
   round: { select: { id: true, name: true, deliverAt: true } },
-  buyer: { select: { id: true, nickname: true, room: true, building: true } },
+  buyer: { select: { id: true, nickname: true, building: true, room: true } },
   items: true,
   deliveryPhoto: true,
   payment: true,
@@ -22,8 +22,8 @@ export function viewerRole(o: OrderFull, user: Pick<User, 'id' | 'role'>): Order
   return null;
 }
 
-export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date()): OrderDto {
-  const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '', room: '' };
+export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new Date(), decrypt?: (value: string) => string): OrderDto {
+  const seller = o.shop?.owner ?? o.listing?.seller ?? { id: '', nickname: '' };
   const chatOpen = !o.endedAt || o.endedAt.getTime() + 12 * 3600_000 > now.getTime();
   return {
     id: o.id,
@@ -63,11 +63,17 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
           status: o.payment.status,
           amountSatang: o.payment.amountSatang,
           qrPayload: o.payment.qrPayload,
+          method: o.payment.method === 'bank' ? 'bank_transfer' : o.payment.method,
+          instructions: o.payment.instructions?.startsWith('v1:') && decrypt
+            ? decrypt(o.payment.instructions)
+            : o.payment.instructions ?? (o.payment.method === 'bank'
+              ? `โอนเข้าธนาคาร ${o.payment.bankName ?? ''}\nชื่อบัญชี ${o.payment.bankAccountName ?? ''}\nเลขที่บัญชี ${o.payment.bankAccountNo ?? ''}`.trim()
+              : null),
           hasSlip: !!o.payment.slipKeyEnc,
           confirmedAt: o.payment.confirmedAt?.toISOString() ?? null,
         }
       : null,
-    review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply } : null,
+    review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply, photoUrls: o.review.photoUrls } : null,
     chatOpen,
     viewerRole: role,
   };

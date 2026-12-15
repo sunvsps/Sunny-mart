@@ -6,6 +6,7 @@ import {
   emailOtpRequestBody,
   emailOtpVerifyBody,
   maskPhone,
+  promptpaySchema,
   otpRequestBody,
   otpVerifyBody,
   type Me,
@@ -59,6 +60,25 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   const reload = (id: string) => db.user.findUniqueOrThrow({ where: { id }, include: { condo: true } });
 
   app.get('/me', { preHandler: app.authenticate }, async (req) => toMe(await reload(req.user!.id)));
+  app.get('/me/payment-settings', { preHandler: app.authenticate }, async (req) => {
+    const user = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+    return { promptpayId: user.promptpayId, bankName: user.bankName, bankAccountName: user.bankAccountName, bankAccountNumber: user.bankAccountEnc ? cipher.decrypt(user.bankAccountEnc) : '' };
+  });
+  app.put('/me/payment-settings', { preHandler: app.authenticate }, async (req) => {
+    const body = z.object({
+      promptpayId: promptpaySchema.nullable().optional(),
+      bankName: z.string().trim().max(80).nullable().optional(),
+      bankAccountName: z.string().trim().max(100).nullable().optional(),
+      bankAccountNumber: z.string().trim().max(40).nullable().optional(),
+    }).parse(req.body);
+    const data: Record<string, unknown> = {};
+    if (body.promptpayId !== undefined) data.promptpayId = body.promptpayId;
+    if (body.bankName !== undefined) data.bankName = body.bankName || null;
+    if (body.bankAccountName !== undefined) data.bankAccountName = body.bankAccountName || null;
+    if (body.bankAccountNumber !== undefined) data.bankAccountEnc = body.bankAccountNumber ? cipher.encrypt(body.bankAccountNumber) : null;
+    const user = await db.user.update({ where: { id: req.user!.id }, data });
+    return { promptpayId: user.promptpayId, bankName: user.bankName, bankAccountName: user.bankAccountName, bankAccountNumber: user.bankAccountEnc ? cipher.decrypt(user.bankAccountEnc) : '' };
+  });
   app.get('/me/trust', { preHandler: app.authenticate }, async (req) => {
     const userId = req.user!.id;
     const [completedOrders, completedBookings, reviews, reports] = await Promise.all([
@@ -80,7 +100,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       action: 'user.update_profile',
       targetType: 'user',
       targetId: user.id,
-      before: { nickname: before.nickname, room: before.room, building: before.building, avatarUrl: before.avatarUrl },
+      before: { nickname: before.nickname, building: before.building, avatarUrl: before.avatarUrl },
       after: body,
       ip: req.ip,
     });

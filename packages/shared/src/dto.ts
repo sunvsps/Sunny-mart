@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Building, OrderStatus, ShopMode, ShopStatus } from './enums.js';
+import type { Building, OrderStatus, ShopAvailabilityMode, ShopMode, ShopStatus } from './enums.js';
 import { normalizePromptPayId } from './promptpay.js';
 
 // ───────── inputs (validated on both sides) ─────────
@@ -30,7 +30,12 @@ export const shopKinds = (category: string) => category.split(CATEGORY_SEP).filt
 export const shopUpsertBody = z.object({
   name: z.string().trim().min(1, 'กรุณาตั้งชื่อร้าน').max(40),
   category: z.string().trim().min(1, 'เลือกประเภทร้านอย่างน้อย 1 อย่าง').max(60),
+  paymentMethod: z.enum(['promptpay', 'bank']),
   promptpayId: promptpaySchema,
+  promptpayName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankName: z.string().trim().max(40).nullish().transform((v) => v || null),
+  bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
+  bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
   photoUrl: z.string().max(300).nullish(),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
@@ -87,11 +92,15 @@ export const checkoutBody = z.object({
 });
 export type CheckoutBody = z.input<typeof checkoutBody>;
 
+export const LISTING_CONDITIONS = ['new', 'like_new', 'good', 'fair'] as const;
+export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
+
 export const listingBody = z.object({
   kind: z.enum(['used', 'preorder']),
   title: z.string().trim().min(1, 'กรุณาใส่ชื่อสินค้า').max(60),
   description: z.string().trim().max(500).nullish(),
   category: z.string().trim().min(1).max(30),
+  condition: z.enum(LISTING_CONDITIONS).nullish(),
   priceSatang: z.number().int().min(0).max(100_000_000),
   qty: z.number().int().min(1).max(999),
   photoUrls: z.array(z.string().max(300)).min(1, 'ใส่รูปอย่างน้อย 1 รูป').max(4),
@@ -101,6 +110,8 @@ export const listingBody = z.object({
   confirmNotBanned: z.boolean().optional(),
 });
 export type ListingBody = z.input<typeof listingBody>;
+export const listingBatchBody = z.object({ listings: z.array(listingBody).min(1, 'เพิ่มสินค้าอย่างน้อย 1 รายการ').max(20, 'ลงขายได้สูงสุด 20 รายการต่อครั้ง') });
+export type ListingBatchBody = z.input<typeof listingBatchBody>;
 
 export const REPORT_REASONS = {
   banned_item: 'เป็นของห้ามขาย',
@@ -123,7 +134,7 @@ export type MenuItemDto = {
   priceSatang: number;
   photoUrl: string;
   recommended: boolean;
-  soldOut: 'no' | 'today' | 'indefinite';
+  soldOut: 'no' | 'indefinite';
   optionGroups: OptionGroupDto[];
   /** Pre-order rounds only: remaining quantity, null = unlimited */
   remaining?: number | null;
@@ -146,11 +157,11 @@ export type ShopCardDto = {
   photoUrl: string | null;
   mode: ShopMode;
   status: ShopStatus;
+  availabilityMode: ShopAvailabilityMode;
   /** Can a buyer order right now (open, within hours, or a round still taking orders) */
   orderable: boolean;
   zones: Zone[];
   ownerId: string;
-  ownerRoom: string;
   ownerNickname: string;
   menuCount: number;
   /** Up to 3 dishes for the card preview, recommended first */
@@ -164,11 +175,16 @@ export type ShopDetailDto = ShopCardDto & {
   busyUntil: string | null;
   payFirst: boolean;
   menu: MenuItemDto[];
-  reviews: { rating: number; text: string | null; reply: string | null; createdAt: string; reviewer: string }[];
+  reviews: { rating: number; text: string | null; reply: string | null; photoUrls: string[]; createdAt: string; reviewer: string }[];
 };
 
 export type MyShopDto = ShopDetailDto & {
-  promptpayId: string;
+  paymentMethod: 'promptpay' | 'bank';
+  promptpayId: string | null;
+  promptpayName: string | null;
+  bankName: string | null;
+  bankAccountName: string | null;
+  bankAccountNo: string | null;
   gpBps: number;
   rounds: RoundDto[];
   /** Pending orders in an unfinished round lock the switch back to normal mode */
@@ -200,18 +216,28 @@ export type OrderDto = {
   shop: { id: string; name: string; mode: ShopMode } | null;
   listing: { id: string; title: string } | null;
   round: { id: string; name: string; deliverAt: string } | null;
-  buyer: { id: string; nickname: string; room: string; building: Building };
-  seller: { id: string; nickname: string; room: string };
+  buyer: { id: string; nickname: string; building: Building; room: string };
+  seller: { id: string; nickname: string };
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
-  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string; hasSlip: boolean; confirmedAt: string | null } | null;
-  review: { rating: number; text: string | null; reply: string | null } | null;
+  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string | null; method: string; instructions: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
+  review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */
   viewerRole: 'buyer' | 'seller' | 'admin';
 };
 
-export type ChatMessageDto = { id: string; senderId: string; text: string; sentAt: string; mine: boolean };
+export type ChatMessageDto = { id: string; senderId: string; text: string; photoUrl: string | null; sentAt: string; readAt: string | null; mine: boolean };
+export type FoodOrderChatDto = {
+  id: string;
+  number: number;
+  shopName: string;
+  otherName: string;
+  viewerRole: 'buyer' | 'seller';
+  status: OrderStatus;
+  itemSummary: string;
+  lastMessage: { text: string; photo: boolean; sentAt: string; mine: boolean };
+};
 
 export type ListingDto = {
   id: string;
@@ -219,14 +245,17 @@ export type ListingDto = {
   title: string;
   description: string | null;
   category: string;
+  condition: ListingCondition | null;
   priceSatang: number;
   qty: number;
   photoUrls: string[];
   pickup: Zone[];
   closeAt: string | null;
   deliverAt: string | null;
-  status: 'active' | 'sold' | 'closed' | 'hidden';
-  seller: { id: string; nickname: string; room: string };
+  status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden';
+  interestCount: number;
+  isFavorited: boolean;
+  seller: { id: string; nickname: string };
   createdAt: string;
 };
 
@@ -234,7 +263,7 @@ export type SalesSummaryDto = {
   range: 'today' | '7d' | 'all';
   totals: { orders: number; paidSatang: number; outstandingSatang: number; gpSatang: number; netSatang: number };
   topItems: { name: string; qty: number; salesSatang: number }[];
-  chase: { orderId: string; number: number; buyer: string; room: string; totalSatang: number; paymentStatus: string; droppedAt: string | null }[];
+  chase: { orderId: string; number: number; buyer: string; totalSatang: number; paymentStatus: string; droppedAt: string | null }[];
   orders: { items: OrderDto[]; page: number; pageSize: number; total: number };
 };
 
@@ -267,7 +296,7 @@ export type ProviderCardDto = {
   category: ServiceCategory;
   photoUrl: string | null;
   description: string | null;
-  owner: { id: string; nickname: string; room: string };
+  owner: { id: string; nickname: string };
   rating: { avg: number; count: number } | null;
   packages: ServicePackageDto[];
 };
@@ -291,7 +320,7 @@ export type BookingDto = {
   packageName: string;
   note: string | null;
   provider: { id: string; name: string; ownerId: string };
-  buyer: { id: string; nickname: string; room: string };
+  buyer: { id: string; nickname: string };
   createdAt: string;
 };
 
@@ -302,22 +331,24 @@ export const postBody = z.object({
   tag: z.enum(POST_TAGS),
   title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
   body: z.string().trim().max(5000).default(''),
+  photoUrls: z.array(z.string().max(300)).max(4).default([]),
 });
-export const commentBody = z.object({ body: z.string().trim().min(1).max(2000) });
+export const commentBody = z.object({ parentId: z.uuid().optional(), body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
 
 export type PostCardDto = {
   id: string;
   tag: PostTag;
   title: string;
   body: string;
-  author: { id: string; nickname: string; room: string };
+  photoUrls: string[];
+  author: { id: string; nickname: string };
   createdAt: string;
   likes: number;
   liked: boolean;
   comments: number;
 };
-export type CommentDto = { id: string; n: number; body: string; author: { nickname: string; room: string }; createdAt: string };
-export type PostDetailDto = PostCardDto & { commentList: CommentDto[] };
+export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string }; createdAt: string };
+export type PostDetailDto = PostCardDto & { commentList: (CommentDto & { replies: CommentDto[] })[] };
 
 // ───────── marketplace chat ─────────
 
@@ -325,7 +356,7 @@ export type ThreadDto = {
   id: string;
   kind: 'market' | 'service';
   about: string;
-  other: { id: string; nickname: string; room: string };
+  other: { id: string; nickname: string };
   last: { body: string; at: string } | null;
 };
 export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };

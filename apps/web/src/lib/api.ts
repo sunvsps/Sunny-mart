@@ -2,6 +2,18 @@ import type { ApiError, TokenPair } from '@sunnymart/shared';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
 let currentTokens: TokenPair | null = null;
+const REFRESH_KEY = 'sunnymart.refreshToken';
+
+function storedRefreshToken(): string | null {
+  try { return localStorage.getItem(REFRESH_KEY); } catch { return null; }
+}
+
+function storeRefreshToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(REFRESH_KEY, token);
+    else localStorage.removeItem(REFRESH_KEY);
+  } catch { /* Cookie-based sessions still work when storage is unavailable. */ }
+}
 
 export class ApiFailure extends Error {
   constructor(
@@ -19,6 +31,8 @@ export const tokenStore = {
   },
   set(pair: TokenPair | null) {
     currentTokens = pair;
+    if (pair?.refreshToken) storeRefreshToken(pair.refreshToken);
+    else if (!pair) storeRefreshToken(null);
   },
 };
 
@@ -28,13 +42,18 @@ export async function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     const res = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       credentials: 'include',
+      body: JSON.stringify(storedRefreshToken() ? { refreshToken: storedRefreshToken() } : {}),
     });
     if (!res.ok) {
       tokenStore.set(null);
       return false;
     }
-    tokenStore.set((await res.json()) as TokenPair);
+    const pair = (await res.json()) as TokenPair;
+    // The API rotates the refresh token in its HttpOnly cookie. Keep the body
+    // fallback in sync for iOS Home Screen installs where cookie persistence varies.
+    tokenStore.set(pair);
     return true;
   })().finally(() => {
     refreshing = null;
@@ -71,7 +90,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 }
 
 /** Absolute URL for an API path (images, downloads). */
-export const apiUrl = (path: string) => (path.startsWith('http') ? path : `${BASE}${path}`);
+export const apiUrl = (path: string) => ((path.startsWith('http') || path.startsWith('/demo-images/')) ? path : `${BASE}${path}`);
 
 /** multipart upload with one image under "photo" plus text fields. */
 export async function upload<T>(path: string, file: Blob, fields: Record<string, string> = {}, retry = true): Promise<T> {

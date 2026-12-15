@@ -12,7 +12,7 @@ afterAll(async () => {
   await ctx.db.$disconnect();
 });
 
-const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', promptpayId: '0812345678', zones: ['A', 'B'], hours: null, photoUrl: '/files/public/shop.jpg' };
+const shopBody = { name: 'ครัวป้าแดง', category: 'อาหาร', paymentMethod: 'promptpay', promptpayId: '0812345678', promptpayName: 'ป้าแดง', zones: ['A', 'B'], hours: null, photoUrl: '/files/public/shop.jpg' };
 const kaprao = {
   name: 'กะเพราหมูสับ',
   priceSatang: 6500,
@@ -102,10 +102,14 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     const msg = await ctx.db.chatMessage.findFirstOrThrow();
     expect(msg.expiresAt!.getTime() - Date.now()).toBeGreaterThan(11.9 * 3600_000);
 
-    // Review once, shop replies once.
+    // Review once, shop replies once, and the buyer-facing full review feed is separate from the shop detail preview.
     expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 5, text: 'อร่อยมาก' })).statusCode).toBe(201);
     expect((await buyer.call('POST', `/orders/${order.id}/review`, { rating: 4 })).statusCode).toBe(409);
     const [review] = (await seller.call('GET', '/my/reviews')).json();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    expect((await buyer.call('GET', `/shops/${shopId}/reviews`)).json()).toEqual([
+      expect.objectContaining({ rating: 5, text: 'อร่อยมาก', reviewer: 'ซันนี่' }),
+    ]);
     expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'ขอบคุณค่า' })).statusCode).toBe(200);
     expect((await seller.call('POST', `/reviews/${review.id}/reply`, { reply: 'อีกที' })).statusCode).toBe(409);
 
@@ -163,13 +167,13 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect((await buyer.call('GET', path)).json().status).toBe(results[0].statusCode === 200 ? 'cancelled' : 'accepted');
   });
 
-  it('auto-cancels orders the shop did not accept within 15 minutes', async () => {
+  it('keeps waiting orders open after 15 minutes until the shop responds', async () => {
     const { seller, item } = await sellerWithMenu();
     const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
     const shopId = (await seller.call('GET', '/my/shop')).json().id;
     const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
     await runJobs({ db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log }, new Date(Date.now() + 16 * 60_000));
-    expect((await buyer.call('GET', `/orders/${order.id}`)).json()).toMatchObject({ status: 'cancelled' });
+    expect((await buyer.call('GET', `/orders/${order.id}`)).json()).toMatchObject({ status: 'pending' });
   });
 
   it('deletes chat 12h after the order ends', async () => {
@@ -244,17 +248,66 @@ describe('admin and privacy', () => {
     expect(u).toMatchObject({ status: 'suspended', unpaidStrikes: 2 });
   });
 
-  it('second-hand listing: needs PromptPay, ordering decrements stock and marks sold', async () => {
+  it('second-hand listing: can publish without payment setup; ordering decrements stock and marks sold', async () => {
     const seller = await resident(ctx.app, '0811111111', 'เจ');
     const body = { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] };
-    expect((await seller.call('POST', '/my/listings', body)).json().error.code).toBe('no_promptpay');
-    await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });
-    const listing = (await seller.call('POST', '/my/listings', body)).json();
+    const created = await seller.call('POST', '/my/listings', body);
+    expect(created.statusCode).toBe(201);
+    const listing = created.json();
     const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
     const order = (await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' })).json();
     await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
     expect((await seller.call('GET', `/listings/${listing.id}`)).json()).toMatchObject({ qty: 0, status: 'sold' });
     const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: 'ล็อบบี้' })).json();
     expect(dropped.payment.amountSatang).toBe(30000);
+  });
+
+  it('publishes multiple market listings as separate records in one batch', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });
+    const future = new Date(Date.now() + 48 * 3600_000);
+    const rows = [
+      { kind: 'used', title: 'เก้าอี้ไม้', category: 'เฟอร์นิเจอร์', condition: 'good', priceSatang: 15000, qty: 1, photoUrls: ['/files/public/chair.jpg'], pickup: ['A'] },
+      { kind: 'used', title: 'โต๊ะพับ', category: 'เฟอร์นิเจอร์', condition: 'fair', priceSatang: 25000, qty: 1, photoUrls: ['/files/public/table.jpg'], pickup: ['B'] },
+      { kind: 'preorder', title: 'กล่องจัดระเบียบ', category: 'ของใช้ในบ้าน', priceSatang: 9900, qty: 5, photoUrls: ['/files/public/box.jpg'], pickup: ['A', 'door'], closeAt: future.toISOString() },
+    ];
+    const res = await seller.call('POST', '/my/listings/batch', { listings: rows });
+    expect(res.statusCode).toBe(201);
+    const { listings } = res.json();
+    expect(listings).toHaveLength(3);
+    expect(new Set(listings.map((l: { id: string }) => l.id)).size).toBe(3);
+    expect(listings.map((l: { title: string; condition: string | null }) => [l.title, l.condition])).toEqual([
+      ['เก้าอี้ไม้', 'good'],
+      ['โต๊ะพับ', 'fair'],
+      ['กล่องจัดระเบียบ', null],
+    ]);
+    expect((await seller.call('GET', '/my/listings')).json()).toHaveLength(3);
+  });
+
+  it('does not create any listings when one batch item is invalid', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });
+    const rows = [
+      { kind: 'used', title: 'เก้าอี้ไม้', category: 'เฟอร์นิเจอร์', condition: 'good', priceSatang: 15000, qty: 1, photoUrls: ['/files/public/chair.jpg'], pickup: ['A'] },
+      { kind: 'used', title: 'โต๊ะพับ', category: 'เฟอร์นิเจอร์', priceSatang: 25000, qty: 1, photoUrls: ['/files/public/table.jpg'], pickup: ['B'] },
+    ];
+    expect((await seller.call('POST', '/my/listings/batch', { listings: rows })).statusCode).toBe(400);
+    expect((await seller.call('GET', '/my/listings')).json()).toHaveLength(0);
+  });
+
+  it('edits one active listing independently and locks edits while it has an open order', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });
+    const body = { kind: 'used', title: 'เก้าอี้เดิม', category: 'เฟอร์นิเจอร์', condition: 'good', priceSatang: 15000, qty: 2, photoUrls: ['/files/public/chair.jpg'], pickup: ['A'] };
+    const listing = (await seller.call('POST', '/my/listings', body)).json();
+    const edited = await seller.call('PUT', `/my/listings/${listing.id}`, { ...body, title: 'เก้าอี้ทำงาน', condition: 'like_new', priceSatang: 18000 });
+    expect(edited.statusCode).toBe(200);
+    expect(edited.json()).toMatchObject({ title: 'เก้าอี้ทำงาน', condition: 'like_new', priceSatang: 18000 });
+
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' });
+    const locked = await seller.call('PUT', `/my/listings/${listing.id}`, { ...body, title: 'แก้ระหว่างมีออเดอร์' });
+    expect(locked.statusCode).toBe(409);
+    expect(locked.json().error.code).toBe('listing_has_orders');
   });
 });

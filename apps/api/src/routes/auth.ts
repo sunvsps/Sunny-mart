@@ -20,10 +20,10 @@ import { toMe } from './me.js';
 
 const REFRESH_COOKIE = 'sm_refresh';
 const cookieOptions = (production: boolean) =>
-  `${REFRESH_COOKIE}=TOKEN; HttpOnly; SameSite=${production ? 'None; Secure' : 'Lax'}; Max-Age=${60 * 24 * 60 * 60}`;
+  `${REFRESH_COOKIE}=TOKEN; Path=/; HttpOnly; SameSite=${production ? 'None; Secure' : 'Lax'}; Max-Age=${60 * 24 * 60 * 60}`;
 const cookieValue = (header?: string) => header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${REFRESH_COOKIE}=`))?.slice(REFRESH_COOKIE.length + 1);
 // Default cookie path follows both /auth and the web proxy's /api/auth.
-const publicSession = ({ accessToken, accessExpiresInSeconds }: TokenPair) => ({ accessToken, accessExpiresInSeconds });
+const publicSession = ({ accessToken, accessExpiresInSeconds, refreshToken }: TokenPair & { refreshToken: string }) => ({ accessToken, accessExpiresInSeconds, refreshToken });
 const setRefreshCookie = (reply: { header: (name: string, value: string) => unknown }, token: string, production: boolean) =>
   reply.header('set-cookie', cookieOptions(production).replace('TOKEN', encodeURIComponent(token)));
 
@@ -102,7 +102,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         action: 'user.register',
         targetType: 'user',
         targetId: u.id,
-        after: { nickname: u.nickname, room: u.room, building: u.building },
+        after: { nickname: u.nickname, building: u.building },
         ip: req.ip,
       });
       return u;
@@ -116,7 +116,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/refresh', async (req, reply) => {
     assertBrowserOrigin(req.headers.origin);
-    const bodyToken = env.NODE_ENV === 'production' ? undefined : refreshBody.safeParse(req.body).data?.refreshToken;
+    const bodyToken = refreshBody.safeParse(req.body).data?.refreshToken;
     const refreshToken = cookieValue(req.headers.cookie) ?? bodyToken;
     if (!refreshToken) throw unauthorized();
     const pair = await rotateSession(app.deps, refreshToken);
@@ -126,10 +126,10 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/logout', async (req, reply) => {
     assertBrowserOrigin(req.headers.origin);
-    const bodyToken = env.NODE_ENV === 'production' ? undefined : refreshBody.safeParse(req.body).data?.refreshToken;
+    const bodyToken = refreshBody.safeParse(req.body).data?.refreshToken;
     const refreshToken = cookieValue(req.headers.cookie) ?? bodyToken;
     if (refreshToken) await revokeSession(app.deps, refreshToken);
-    reply.header('set-cookie', `${REFRESH_COOKIE}=; HttpOnly; SameSite=${env.NODE_ENV === 'production' ? 'None; Secure' : 'Lax'}; Max-Age=0`);
+    reply.header('set-cookie', `${REFRESH_COOKIE}=; Path=/; HttpOnly; SameSite=${env.NODE_ENV === 'production' ? 'None; Secure' : 'Lax'}; Max-Age=0`);
     return reply.status(204).send();
   });
 };

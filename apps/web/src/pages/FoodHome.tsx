@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ModeList, ShopResults } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
-import { ErrorBox, Loading } from '../components/ui';
+import { ErrorBox, ShopGridSkeleton } from '../components/ui';
 import { useApi } from '../lib/hooks';
 import { ActiveBanner } from './Home';
 
@@ -32,17 +32,17 @@ export function FoodHomePage() {
   const ss = (shops.data ?? []).filter((s) => k === 'all' || shopKinds(s.category).includes(KIND_TH[k]));
   return (
     <>
-      <div className="bar">
+      <div className="bar foodbar">
         <Link className="ib" to="/" aria-label="กลับหน้าแรกของแอป">
           <IconBack />
         </Link>
         <h2>{L('อาหาร', 'Food')}</h2>
+        <div className="fsearch">
+          <IconSearch />
+          <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
+        </div>
       </div>
       <ActiveBanner orders={active.data?.items ?? []} />
-      <div className="fsearch">
-        <IconSearch />
-        <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
-      </div>
       <div className="chips" style={{ paddingTop: 2 }}>
         {KINDS.map(([v, t]) => (
           <button key={v} className={`chip ${k === v ? 'on' : ''}`} onClick={() => setK(v)}>
@@ -52,7 +52,7 @@ export function FoodHomePage() {
       </div>
       <div className="sec">
         {shops.error && <ErrorBox message={shops.error} onRetry={shops.reload} />}
-        {shops.loading && !shops.data ? <Loading /> : dq ? <ShopResults q={dq} shops={ss} /> : ss.length ? <ModeList shops={ss} /> : <div className="empty">{L('ยังไม่มีร้านในหมวดนี้', 'No shops in this category')}</div>}
+        {shops.loading ? <ShopGridSkeleton /> : shops.error ? null : dq ? <ShopResults q={dq} shops={ss} /> : ss.length ? <ModeList shops={ss} /> : <div className="empty">{L('ยังไม่มีร้านในหมวดนี้', 'No shops in this category')}</div>}
       </div>
     </>
   );

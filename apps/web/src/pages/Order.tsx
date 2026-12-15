@@ -22,7 +22,7 @@ function buyerHead(o: OrderDto): [string, string] {
     return o.round
       ? ['จองรอบส่งแล้ว', `ส่ง${dayLabel(o.round.deliverAt)} ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]
       : ['ร้านกำลังเตรียมของ', o.readyBy ? `วางของประมาณ ${formatThaiTime(o.readyBy)}` : 'ร้านรับออเดอร์แล้ว'];
-  return ['รอร้านยืนยันออเดอร์', 'ยังไม่ต้องจ่ายเงิน ถ้าร้านไม่รับใน 15 นาที ระบบยกเลิกให้'];
+  return ['รอร้านยืนยันออเดอร์', 'ยังไม่ต้องจ่ายเงิน รอร้านตรวจสอบและกดรับออเดอร์'];
 }
 
 function sellerHead(o: OrderDto) {
@@ -40,7 +40,7 @@ export function OrderPage() {
   if (!o) return <Loading />;
   const seller = o.viewerRole === 'seller';
   const ended = o.status === 'cancelled' || o.status === 'rejected';
-  const other = seller ? { name: o.buyer.nickname, room: o.buyer.room } : { name: o.seller.nickname, room: o.seller.room };
+  const other = { name: seller ? o.buyer.nickname : o.seller.nickname };
   const [h1, h2] = buyerHead(o);
 
   return (
@@ -80,7 +80,7 @@ export function OrderPage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>{other.name}</b>
             <div className="meta">
-              {seller ? 'ลูกค้า' : 'ร้าน'} · ห้อง {other.room}
+              {seller ? `ลูกค้า · ห้อง ${o.buyer.room}` : 'ร้าน'}
             </div>
           </div>
           {o.viewerRole !== 'admin' && (
@@ -208,16 +208,17 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
         <>
           <div className="box" style={{ textAlign: 'center' }}>
             <b>{o.status === 'dropped' ? 'รับของแล้ว สแกนจ่ายได้เลย' : 'สแกนจ่ายได้เลย'}</b>
-            <div className="meta">PromptPay ของ {o.seller.nickname}</div>
-            <QrCode payload={p.qrPayload} size={200} />
+            <div className="meta">วิธีชำระเงิน · {p.method === 'promptpay' ? 'PromptPay' : p.method === 'bank_transfer' ? 'โอนบัญชีธนาคาร' : 'นัดโอนกันเอง'}</div>
+            {p.qrPayload && <QrCode payload={p.qrPayload} size={200} />}
+            {p.instructions && <p className="note" style={{ whiteSpace: 'pre-line' }}>{p.instructions}</p>}
             <div className="price" style={{ fontSize: 24 }}>
               {formatBaht(p.amountSatang)}
             </div>
-            <p className="note">สแกนด้วยแอปธนาคาร หรือกดค้างที่รูปเพื่อบันทึก เงินเข้าบัญชีร้านโดยตรง แอปไม่เก็บเงิน</p>
+            <p className="note">โอนเงินให้ผู้ขายโดยตรง แอปไม่เก็บเงิน</p>
           </div>
-          <button className="btn y" disabled={busy} onClick={() => file.current?.click()}>
+          {p.method !== 'external' && <button className="btn y" disabled={busy} onClick={() => file.current?.click()}>
             {busy ? 'กำลังส่งสลิป…' : 'แนบสลิปการโอน'}
-          </button>
+          </button>}
           <input
             ref={file}
             type="file"
@@ -252,6 +253,7 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
   const [rating, setRating] = useState(5);
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState('');
+  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   const { busy, run } = useAction();
   return (
     <div className="box">
@@ -268,14 +270,26 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
       </div>
       <div className="tags">
         {REVIEW_TAGS.map((t) => (
-          <button key={t} className={`tg ${tags.includes(t) ? 'on' : ''}`} aria-pressed={tags.includes(t)} onClick={() => setTags((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]))}>
+          <button key={t} className={`tg ${tags.includes(t) ? 'on' : ''}`} aria-pressed={tags.includes(t)} disabled={!tags.includes(t) && tags.length >= 5} onClick={() => setTags((x) => (x.includes(t) ? x.filter((y) => y !== t) : x.length >= 5 ? x : [...x, t]))}>
             {t}
           </button>
         ))}
       </div>
       <input placeholder="เล่าเพิ่มได้ (ไม่บังคับ)" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+      <label className="review-upload">📷 เพิ่มรูปรีวิว (ไม่เกิน 4 รูป)
+        <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+          const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
+          const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
+          setPhotos((x) => [...x, ...next]); e.target.value = '';
+        }} />
+      </label>
+      {!!photos.length && <div className="review-photos">{photos.map((p, i) => <img key={p.url} src={p.url} alt={`รูปรีวิว ${i + 1}`} />)}</div>}
       <div style={{ height: 10 }} />
-      <button className="btn y" disabled={busy} onClick={() => run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/review`, { body: { rating, tags, text: text || null } })), 'ขอบคุณสำหรับรีวิว').catch(() => undefined)}>
+      <button className="btn y" disabled={busy} onClick={() => run(async () => {
+        const photoUrls = [];
+        for (const p of photos) photoUrls.push((await upload<{ url: string }>('/uploads', p.blob)).url);
+        onChange(await api<OrderDto>(`/orders/${o.id}/review`, { body: { rating, tags, text: text || null, photoUrls } }));
+      }, 'ขอบคุณสำหรับรีวิว').catch(() => undefined)}>
         ส่งรีวิว
       </button>
       <p className="note">รีวิวจะขึ้นป้าย “ซื้อแล้ว” เพราะมาจากออเดอร์จริง</p>
