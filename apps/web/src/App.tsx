@@ -36,7 +36,7 @@ import { ShopSettingsPage } from './pages/seller/Settings';
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
 const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
-const IX = /^\/($|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
+const IX = /^\/($|login$|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
 
 function Shell() {
   const loc = useLocation();

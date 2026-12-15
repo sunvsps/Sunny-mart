@@ -466,3 +466,37 @@
 .ix .thread-child header{flex-wrap:wrap;font-size:14px}
 .ix .thread-child p{white-space:pre-wrap;margin:6px 0 0}
 .ix .thread-target{font-size:13px;justify-content:space-between}
+
+/* Account access uses the marketplace header, form controls and buttons. */
+.ix .account-header{padding:14px 16px;border-radius:0 0 24px 24px}
+.ix .account-brand{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ix .account-brand .logo{font-size:22px}
+.ix .account-brand small{font-size:12px;color:#554512}
+.ix .account-content{padding:20px 16px 28px}
+.ix .account-intro{margin-bottom:16px}
+.ix .account-intro h1{font-size:24px}
+.ix .account-intro p{font-size:15px;color:var(--mut);margin:5px 0 0}
+.ix .login-panel{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:16px}
+.ix .login-panel label:not(.radio){display:block;font:600 15px/1.5 Prompt,Sarabun,sans-serif;margin:12px 0 6px}
+.ix .login-panel form>label:first-child{margin-top:0}
+.ix .login-panel input:not([type=checkbox]):not([type=radio]){min-height:48px}
+.ix .login-password{position:relative}
+.ix .login-password input{padding-right:65px!important}
+.ix .login-password button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mut);font-size:13px;cursor:pointer;padding:6px}
+.ix .login-primary{margin-top:14px}
+.ix .login-text-link{display:block;margin:8px 0 0 auto;background:none;border:0;color:var(--ink);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ix .login-divider{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px;margin:18px 0 12px}
+.ix .login-divider::before,.ix .login-divider::after{content:"";height:1px;background:var(--line);flex:1}
+.ix .login-providers{display:grid;gap:10px}
+.ix .login-social{min-height:46px;font-size:15px}
+.ix .login-social b{color:#16883e}
+.ix .login-primary:disabled,.ix .login-social:disabled{opacity:.5;cursor:not-allowed}
+.ix .google-mark{font-size:20px;font-weight:800;color:#4285f4}
+.ix .login-hint{font-size:12px;color:var(--mut);margin:8px 0}
+.ix .login-signup{text-align:center;margin:18px 0 8px;font-size:15px}
+.ix .login-signup button,.ix .login-back{color:var(--ink);font-weight:700;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ix .login-back{display:block;text-align:center;font-size:14px}
+.ix .login-panel .radio{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:0 0 8px;cursor:pointer;font-weight:400}
+.ix .login-panel .radio input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
+.ix .login-panel .chips2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.ix .login-panel .ban{border:1.5px solid #f0b3b3;background:#fff3f3;border-radius:14px;padding:12px 14px;margin:12px 0}

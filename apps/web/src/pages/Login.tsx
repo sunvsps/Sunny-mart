@@ -7,7 +7,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CONDO_NAME } from '../components/Logo';
-import { IconSun } from '../components/icons';
+import { Ix } from '../ix/kit';
 import { ApiFailure, api, apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
@@ -97,7 +97,7 @@ function GoogleButton({ onCredential }: { onCredential: (credential: string) => 
       script?.removeEventListener('error', fail);
     };
   }, []);
-  if (!googleClientId) return <button type="button" className="login-social" disabled title="Set VITE_GOOGLE_CLIENT_ID"><span className="google-mark">G</span> Sign in with Google</button>;
+  if (!googleClientId) return <button type="button" className="btn g login-social" disabled title="Set VITE_GOOGLE_CLIENT_ID"><span className="google-mark">G</span> Sign in with Google</button>;
   return <div><div ref={element} />{failed && <p className="note">โหลด Google Login ไม่สำเร็จ กรุณาลองอีกครั้ง</p>}</div>;
 }
 
@@ -184,18 +184,27 @@ export function LoginPage() {
     step === 'reset' || step === 'resetCode' ? (en ? 'Reset password' : 'ตั้งรหัสผ่านใหม่') :
     step === 'otp' ? (en ? 'Verify email' : 'ยืนยันอีเมล') : (en ? 'Your profile' : 'ข้อมูลลูกบ้าน');
   return (
-    <div className="login-screen">
-      <header className="login-intro">
-        <div className="login-language" role="group" aria-label="Language">
-          <button onClick={() => setLang(lang === 'th' ? 'en' : 'th')}>{lang === 'th' ? 'TH / EN' : 'EN / TH'}</button>
+    <Ix>
+    <div className="account-page">
+      <header className="top account-header">
+        <div className="r">
+          <div className="account-brand">
+            <div className="logo">{en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}</div>
+            <small>{en ? CONDO_NAME : 'Life Sathorn Sierra Condo'}</small>
+          </div>
+          <div className="lang" role="group" aria-label="Language">
+            <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>TH</button>
+            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+          </div>
         </div>
-        <div className="login-brand"><IconSun /></div>
-        <div className="login-brand-name">{en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}</div>
+      </header>
+      <div className="account-content">
+      <div className="account-intro">
         <h1>{title}</h1>
-        <p>{step === 'login' ? (en ? 'Your neighbourhood marketplace is here.' : 'ตลาดของลูกบ้านในคอนโดเรา') :
+        <p>{step === 'login' ? (en ? 'Sign in to your neighbourhood marketplace.' : 'เข้าสู่ตลาดของลูกบ้านในคอนโดเรา') :
           step === 'otp' || step === 'resetCode' ? (en ? `Enter the code sent to ${email}` : `กรอกรหัสที่ส่งไปยัง ${email}`) :
           (en ? 'Continue to Talad Luk Baan' : 'ดำเนินการต่อที่ตลาดลูกบ้าน')}</p>
-      </header>
+      </div>
       <section className="login-panel">
         {step === 'login' && <>
           <form onSubmit={submitLogin}>
@@ -204,12 +213,12 @@ export function LoginPage() {
             <label htmlFor="login-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
             <PasswordInput id="login-password" value={password} onChange={setPassword} />
             <button type="button" className="login-text-link" onClick={() => switchStep('reset')}>{en ? 'Forgot password?' : 'ลืมรหัสผ่าน?'}</button>
-            <button className="login-primary" disabled={busy}>{en ? 'Log in' : 'เข้าสู่ระบบ'}</button>
+            <button className="btn y login-primary" disabled={busy}>{en ? 'Log in' : 'เข้าสู่ระบบ'}</button>
           </form>
           <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
           <div className="login-providers">
             <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
-            <button type="button" className="login-social line" disabled={!lineEnabled || busy} onClick={startLine}><b>LINE</b> {en ? 'Sign in with LINE' : 'เข้าสู่ระบบด้วย LINE'}</button>
+            <button type="button" className="btn g login-social line" disabled={!lineEnabled || busy} onClick={startLine}><b>LINE</b> {en ? 'Sign in with LINE' : 'เข้าสู่ระบบด้วย LINE'}</button>
           </div>
           {(!googleClientId || !lineEnabled) && <p className="login-hint">{en ? 'Social login requires provider configuration.' : 'Google / LINE จะแสดงให้ใช้งานเมื่อตั้งค่า Provider แล้ว'}</p>}
           <p className="login-signup">{en ? 'New here?' : 'ยังไม่มีบัญชี?'} <button type="button" onClick={() => switchStep('signup')}>{en ? 'Sign up' : 'สมัครสมาชิก'}</button></p>
@@ -221,12 +230,12 @@ export function LoginPage() {
           <label htmlFor="signup-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
           <PasswordInput id="signup-password" value={password} onChange={setPassword} autoComplete="new-password" />
           <p className="login-hint">{en ? 'Use 12–128 characters.' : 'ใช้รหัสผ่าน 12–128 ตัวอักษร'}</p>
-          <button className="login-primary" disabled={busy || password.length < 12}>{en ? 'Send verification code' : 'ส่งรหัสยืนยันอีเมล'}</button>
+          <button className="btn y login-primary" disabled={busy || password.length < 12}>{en ? 'Send verification code' : 'ส่งรหัสยืนยันอีเมล'}</button>
         </form>}
         {step === 'reset' && <form onSubmit={(e) => { e.preventDefault(); void sendCode(true); }}>
           <label htmlFor="reset-email">Email</label>
           <input id="reset-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={120} />
-          <button className="login-primary" disabled={busy}>{en ? 'Send reset code' : 'ส่งรหัสตั้งรหัสผ่านใหม่'}</button>
+          <button className="btn y login-primary" disabled={busy}>{en ? 'Send reset code' : 'ส่งรหัสตั้งรหัสผ่านใหม่'}</button>
         </form>}
         {(step === 'otp' || step === 'resetCode') && <form onSubmit={(e) => {
           e.preventDefault();
@@ -240,7 +249,7 @@ export function LoginPage() {
           <input id="email-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
           {step === 'resetCode' && <><label htmlFor="reset-password">{en ? 'New password' : 'รหัสผ่านใหม่'}</label><PasswordInput id="reset-password" value={password} onChange={setPassword} autoComplete="new-password" /></>}
           {devCode && <p className="login-hint">Dev OTP: {devCode}</p>}
-          <button className="login-primary" disabled={busy || code.length !== 6 || (step === 'resetCode' && password.length < 12)}>{en ? 'Confirm' : 'ยืนยัน'}</button>
+          <button className="btn y login-primary" disabled={busy || code.length !== 6 || (step === 'resetCode' && password.length < 12)}>{en ? 'Confirm' : 'ยืนยัน'}</button>
           <button type="button" className="login-text-link" disabled={busy || resendIn > 0} onClick={() => void sendCode(step === 'resetCode')}>{resendIn ? `${resendIn}s` : en ? 'Resend code' : 'ส่งรหัสอีกครั้ง'}</button>
         </form>}
         {step === 'profile' && <ProfileStep busy={busy} lang={lang} onSubmit={(profile) => void run(async () => {
@@ -251,6 +260,8 @@ export function LoginPage() {
         {step !== 'login' && <button type="button" className="login-text-link" onClick={() => switchStep('login')}>{en ? 'Back to log in' : 'กลับเข้าสู่ระบบ'}</button>}
         {(error || lineStatus === 'error') && <div className="ban" role="alert">{error || (en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่')}</div>}
       </section>
+      </div>
     </div>
+    </Ix>
   );
 }
