@@ -10,12 +10,9 @@ const bookingInclude = { buyer: person, provider: { select: { id: true, name: tr
 const channel = z.enum(['service', 'market']);
 export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
-  app.addHook('preHandler', async (req) => {
-    if (req.method === 'GET' && ['/services', '/posts', '/posts/:id'].includes(req.routeOptions.url ?? '')) await app.browseAuthenticate(req);
-    else await app.authenticate(req);
-  });
+  app.addHook('preHandler', app.authenticate);
   app.get('/services', async (req) => {
-    const rows = await db.provider.findMany({ where: { owner: { condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, status: 'active' } }, include: { owner: person, packages: true } });
+    const rows = await db.provider.findMany({ where: { owner: { condoId: req.user!.condoId, status: 'active' } }, include: { owner: person, packages: true } });
     return rows.map((p) => ({ ...p, owner: { id: p.owner.id, nickname: p.owner.nickname }, rating: null }));
   });
   app.get('/notifications', async (req) => {
@@ -86,9 +83,9 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/posts', async (req) => db.post.create({ data: { ...postBody.parse(req.body), authorId: req.user!.id } }));
-  const postInclude = (userId?: string) => ({
+  const postInclude = (userId: string) => ({
     author: person,
-    likes: { where: { userId: userId ?? '00000000-0000-0000-0000-000000000000' }, select: { userId: true } },
+    likes: { where: { userId }, select: { userId: true } },
     _count: { select: { likes: true, comments: true } },
   });
   const counts = (p: { likes: unknown[]; _count: { likes: number; comments: number } }) => ({
@@ -102,8 +99,8 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       .object({ sort: z.enum(['hot', 'new']).default('new'), limit: z.coerce.number().int().min(1).max(100).default(100) })
       .parse(req.query);
     const rows = await db.post.findMany({
-      where: visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID),
-      include: postInclude(req.user?.id),
+      where: visible(req.user!.condoId),
+      include: postInclude(req.user!.id),
       orderBy: sort === 'hot' ? [{ likes: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }] : { createdAt: 'desc' },
       take: limit,
     });
@@ -111,8 +108,8 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
-      where: { id: idOf(req.params), ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
-      include: { ...postInclude(req.user?.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      where: { id: idOf(req.params), ...visible(req.user!.condoId) },
+      include: { ...postInclude(req.user!.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
     return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1, replies: c.replies.map((reply, index) => ({ ...reply, n: index + 1 })) })) };

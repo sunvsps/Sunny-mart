@@ -1,19 +1,229 @@
 import {
-  PASSWORD_MIN_LENGTH,
-  PASSWORD_MAX_LENGTH,
+  OTP_LENGTH,
+  maskPhone,
+  normalizeThaiPhone,
   type Building,
   type OtpRequestResponse,
   type OtpVerifyResponse,
   type RegisterResponse,
 } from '@sunnymart/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import { CONDO_NAME } from '../components/Logo';
-import { InstallApp } from '../components/InstallApp';
-import { Ix } from '../ix/kit';
-import { ApiFailure, api, apiUrl } from '../lib/api';
+import { IconSun } from '../components/icons';
+import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
+
+type Step = { kind: 'phone' } | { kind: 'otp'; phone: string; devCode?: string } | { kind: 'profile'; signupToken: string };
+
+export function LoginPage() {
+  const { signIn } = useAuth();
+  const { lang, setLang } = useLang();
+  const en = lang === 'en';
+  const [step, setStep] = useState<Step>({ kind: 'phone' });
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof ApiFailure ? e.message : en ? 'Something went wrong. Please try again.' : 'ระบบขัดข้อง ลองใหม่อีกครั้ง');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const requestOtp = (target: string) =>
+    run(async () => {
+      const res = await api<OtpRequestResponse>('/auth/otp/request', { body: { phone: target } });
+      setResendIn(res.resendInSeconds);
+      setStep({ kind: 'otp', phone: target, devCode: res.devCode });
+    });
+
+  const head =
+    step.kind === 'otp'
+      ? { h: en ? 'Enter your OTP' : 'ใส่รหัส OTP', p: en ? `A 6-digit code was sent by SMS to ${maskPhone(step.phone)}` : `ส่ง SMS รหัส 6 หลักไปที่ ${maskPhone(step.phone)}` }
+      : step.kind === 'profile'
+        ? { h: en ? 'Welcome!' : 'ยินดีต้อนรับ!', p: en ? 'Your room number is used for membership and private order handling; it is not shown to other members.' : 'เลขห้องใช้ยืนยันลูกบ้านและจัดการออเดอร์ส่วนตัว ระบบจะไม่แสดงให้สมาชิกคนอื่นเห็น' }
+        : { h: en ? 'Your neighbourhood marketplace' : 'ตลาดของลูกบ้าน ในคอนโดเรา', p: en ? 'Order food from neighbours, buy and sell household items, and pick up in Building A or B.' : 'สั่งอาหารจากครัวเพื่อนบ้าน ซื้อขายเฟอร์นิเจอร์และของใช้ รับของที่ตึก A หรือ B ไม่มีค่าส่ง' };
+
+  return (
+    <div className="onb">
+      <div className="top">
+        <div className="lang" role="group" aria-label="Language">
+          <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>TH</button>
+          <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+        </div>
+        <div className="logo">
+          <IconSun />
+          {en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}
+        </div>
+        <div className="condo">{en ? CONDO_NAME : 'Life Sathorn Sierra คอนโด'}</div>
+        <h1>{head.h}</h1>
+        <div>{head.p}</div>
+      </div>
+      <div className="pad">
+        {step.kind === 'phone' && (
+          <PhoneStep
+            phone={phone}
+            setPhone={setPhone}
+            busy={busy}
+            lang={lang}
+            onSubmit={() => {
+              const n = normalizeThaiPhone(phone);
+              if (!n) return setError('เบอร์มือถือไม่ถูกต้อง');
+              void requestOtp(n);
+            }}
+          />
+        )}
+
+        {step.kind === 'otp' && (
+          <OtpStep
+            phone={step.phone}
+            devCode={step.devCode}
+            busy={busy}
+            lang={lang}
+            resendIn={resendIn}
+            onResend={() => void requestOtp(step.phone)}
+            onBack={() => setStep({ kind: 'phone' })}
+            onSubmit={(code) =>
+              run(async () => {
+                const res = await api<OtpVerifyResponse>('/auth/otp/verify', { body: { phone: step.phone, code } });
+                if (res.status === 'logged_in') signIn(res, res.me);
+                else setStep({ kind: 'profile', signupToken: res.signupToken });
+              })
+            }
+          />
+        )}
+
+        {step.kind === 'profile' && (
+          <ProfileStep
+            busy={busy}
+            lang={lang}
+            onSubmit={(p) =>
+              run(async () => {
+                const res = await api<RegisterResponse>('/auth/register', { body: { ...p, signupToken: step.signupToken } });
+                signIn(res, res.me);
+              })
+            }
+          />
+        )}
+
+        {error && (
+          <div className="ban" role="alert">
+            <b>{error}</b>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PhoneStep(props: { phone: string; setPhone: (v: string) => void; busy: boolean; lang: 'th' | 'en'; onSubmit: () => void }) {
+  const en = props.lang === 'en';
+  return (
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        props.onSubmit();
+      }}
+    >
+      <label htmlFor="phone" style={{ marginTop: 0 }}>{en ? 'Phone number' : 'เบอร์โทร'}</label>
+      <input
+        id="phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="08x-xxx-xxxx"
+        value={props.phone}
+        onChange={(e) => props.setPhone(e.target.value)}
+        required
+        autoFocus
+      />
+      <p className="note">{en ? 'Your phone number is used for sign-in verification and is never shown to others.' : 'เบอร์โทรใช้รับรหัส OTP เพื่อเข้าสู่ระบบ ไม่แสดงให้คนอื่นเห็น'}</p>
+      <button className="btn y" disabled={props.busy} style={{ marginTop: 14 }}>
+        {props.busy ? (en ? 'Sending code…' : 'กำลังส่งรหัส…') : (en ? 'Get OTP' : 'ขอรหัส OTP')}
+      </button>
+      <p className="note" style={{ textAlign: 'center' }}>{en ? 'Verify your phone with an OTP and start using Talad Luk Baan right away.' : 'ยืนยันเบอร์ด้วย OTP แล้วใช้ได้ทันที ไม่ต้องรอแอดมินอนุมัติ'}</p>
+    </form>
+  );
+}
+
+function OtpStep(props: {
+  phone: string;
+  devCode?: string;
+  busy: boolean;
+  lang: 'th' | 'en';
+  resendIn: number;
+  onSubmit: (code: string) => void;
+  onResend: () => void;
+  onBack: () => void;
+}) {
+  const en = props.lang === 'en';
+  const [code, setCode] = useState('');
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+
+  function change(v: string) {
+    const digits = v.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    setCode(digits);
+    if (digits.length === OTP_LENGTH && !props.busy) props.onSubmit(digits);
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.onSubmit(code);
+      }}
+    >
+      <label htmlFor="otp" style={{ marginTop: 0 }}>{en ? 'OTP code' : 'รหัส OTP'}</label>
+      <input
+        id="otp"
+        ref={ref}
+        className="otpin"
+        placeholder="••••••"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="\d{6}"
+        maxLength={OTP_LENGTH}
+        value={code}
+        onChange={(e) => change(e.target.value)}
+        required
+      />
+      <button className="btn y" style={{ marginTop: 14 }} disabled={props.busy || code.length !== OTP_LENGTH}>
+        {props.busy ? (en ? 'Verifying…' : 'กำลังตรวจสอบ…') : (en ? 'Verify and continue' : 'ยืนยันและเข้าตลาด')}
+      </button>
+      {props.devCode && (
+        <button type="button" className="btn sim" style={{ marginTop: 8 }} onClick={() => change(props.devCode!)}>
+          {en ? `Test mode: use code ${props.devCode}` : `โหมดทดสอบ: ใส่รหัส ${props.devCode} ให้`}
+        </button>
+      )}
+      <div className="two" style={{ marginTop: 10 }}>
+        <button type="button" className="btn g" disabled={props.resendIn > 0 || props.busy} onClick={props.onResend}>
+          {props.resendIn > 0 ? (en ? `Resend in ${props.resendIn}s` : `ส่งใหม่ใน ${props.resendIn} วิ`) : (en ? 'Resend code' : 'ส่งรหัสอีกครั้ง')}
+        </button>
+        <button type="button" className="btn g" onClick={props.onBack}>
+          {en ? 'Change phone number' : 'แก้เบอร์โทร'}
+        </button>
+      </div>
+      <p className="note">{en ? 'The code expires in 5 minutes.' : 'รหัสใช้ได้ 5 นาที ไม่ต้องรอแอดมินอนุมัติ ยืนยันเบอร์แล้วใช้ได้ทันที'}</p>
+    </form>
+  );
+}
 
 function ProfileStep(props: {
   busy: boolean;
@@ -50,223 +260,12 @@ function ProfileStep(props: {
       <label className="radio" style={{ alignItems: 'flex-start', marginTop: 14 }}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ marginTop: 3 }} />
         <span style={{ fontSize: 14 }}>
-          {en ? 'I agree to the privacy policy and the retention of payment slips for up to one year for dispute or fraud investigations.' : 'ยอมรับนโยบายความเป็นส่วนตัว และยินยอมให้เก็บสลิปโอนเงินไว้ 1 ปีเพื่อใช้ตรวจสอบข้อพิพาทหรือการโกง'}
+          {en ? 'I agree to retain my phone number and payment slips for one year for dispute or fraud investigations. Only condo administrators can access them, under the privacy policy.' : 'ยินยอมให้เก็บเบอร์โทรและสลิปโอนเงินไว้ 1 ปี เพื่อใช้ตรวจสอบเมื่อมีข้อพิพาทหรือการโกง เฉพาะแอดมินดูได้ ตามนโยบายความเป็นส่วนตัว'}
         </span>
       </label>
       <button className="btn y" disabled={props.busy || !consent}>
         {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using Talad Luk Baan' : 'เริ่มใช้ ตลาดลูกบ้าน')}
       </button>
     </form>
-  );
-}
-
-type GoogleIdentity = {
-  initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void;
-  renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number }) => void;
-};
-type GoogleWindow = Window & { google?: { accounts: { id: GoogleIdentity } } };
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-
-function GoogleButton({ onCredential }: { onCredential: (credential: string) => void }) {
-  const element = useRef<HTMLDivElement>(null);
-  const callback = useRef(onCredential);
-  callback.current = onCredential;
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!googleClientId) return;
-    let active = true;
-    const render = () => {
-      const identity = (window as GoogleWindow).google?.accounts.id;
-      if (!active || !identity || !element.current) return;
-      identity.initialize({ client_id: googleClientId!, callback: (response) => callback.current(response.credential) });
-      element.current.replaceChildren();
-      identity.renderButton(element.current, { theme: 'outline', size: 'large', width: Math.min(element.current.clientWidth || 280, 360) });
-    };
-    let script = document.getElementById('google-identity-services') as HTMLScriptElement | null;
-    if (!script) {
-      script = document.createElement('script');
-      script.id = 'google-identity-services';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      document.head.appendChild(script);
-    }
-    const fail = () => { if (active) setFailed(true); };
-    script.addEventListener('load', render);
-    script.addEventListener('error', fail);
-    render();
-    return () => {
-      active = false;
-      script?.removeEventListener('load', render);
-      script?.removeEventListener('error', fail);
-    };
-  }, []);
-  if (!googleClientId) return <button type="button" className="btn g login-social" disabled title="Set VITE_GOOGLE_CLIENT_ID"><span className="google-mark">G</span> Sign in with Google</button>;
-  return <div><div ref={element} />{failed && <p className="note">โหลด Google Login ไม่สำเร็จ กรุณาลองอีกครั้ง</p>}</div>;
-}
-
-let lineCompletion: Promise<OtpVerifyResponse> | null = null;
-
-function PasswordInput({ value, onChange, id, autoComplete = 'current-password' }: {
-  value: string; onChange: (value: string) => void; id: string; autoComplete?: string;
-}) {
-  const [visible, setVisible] = useState(false);
-  const { lang } = useLang();
-  return <div className="login-password">
-    <input id={id} type={visible ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)}
-      autoComplete={autoComplete} maxLength={PASSWORD_MAX_LENGTH} required placeholder={lang === 'en' ? 'Enter your password' : 'กรอกรหัสผ่าน'} />
-    <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? 'ซ่อน' : 'แสดง'}</button>
-  </div>;
-}
-
-export function LoginPage() {
-  const { signIn } = useAuth();
-  const { lang, setLang } = useLang();
-  const location = useLocation();
-  const en = lang === 'en';
-  const [step, setStep] = useState<'login' | 'signup' | 'otp' | 'profile' | 'reset' | 'resetCode'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [signupToken, setSignupToken] = useState('');
-  const [signupKind, setSignupKind] = useState<'email' | 'line'>('email');
-  const [devCode, setDevCode] = useState<string>();
-  const [resendIn, setResendIn] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [lineEnabled, setLineEnabled] = useState(false);
-  const params = new URLSearchParams(location.search);
-  const lineStatus = params.get('line');
-  useEffect(() => {
-    api<{ line: boolean }>('/auth/providers', {}, false).then((p) => setLineEnabled(p.line)).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
-  const complete = (res: OtpVerifyResponse, kind: 'email' | 'line' = 'email') => {
-    if (res.status === 'logged_in') signIn(res, res.me);
-    else { setSignupToken(res.signupToken); setSignupKind(kind); setStep('profile'); }
-  };
-  const completionRef = useRef(complete);
-  completionRef.current = complete;
-  useEffect(() => {
-    if (lineStatus !== 'ready') return;
-    let active = true;
-    setBusy(true);
-    lineCompletion ??= api<OtpVerifyResponse>('/auth/line/complete', { body: {} }, false);
-    lineCompletion.then((res) => { if (active) completionRef.current(res, 'line'); })
-      .catch((e) => { if (active) setError(e instanceof ApiFailure ? e.message : 'LINE Login failed'); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
-  }, [lineStatus]);
-  const run = async (fn: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true); setError('');
-    try { await fn(); }
-    catch (e) { setError(e instanceof ApiFailure ? e.message : en ? 'Something went wrong. Please try again.' : 'ระบบขัดข้อง กรุณาลองใหม่'); }
-    finally { setBusy(false); }
-  };
-  const sendCode = (reset: boolean) => run(async () => {
-    const target = email.trim().toLowerCase();
-    const res = await api<OtpRequestResponse>(reset ? '/auth/password/reset/request' : '/auth/email/request', { body: { email: target } }, false);
-    setEmail(target); setCode(''); setDevCode(res.devCode); setResendIn(res.resendInSeconds);
-    setStep(reset ? 'resetCode' : 'otp');
-  });
-  const switchStep = (next: typeof step) => { setError(''); setCode(''); setDevCode(undefined); setPassword(''); setStep(next); };
-  const startLine = () => {
-    const from = (location.state as { from?: string } | null)?.from ?? params.get('returnTo') ?? '/';
-    window.location.assign(apiUrl('/auth/line/start') + '?' + new URLSearchParams({ returnTo: from }));
-  };
-  const submitLogin = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => complete(await api<OtpVerifyResponse>('/auth/password/login', { body: { email, password } }, false)));
-  };
-  const title = step === 'login' ? (en ? 'Log in' : 'เข้าสู่ระบบ') :
-    step === 'signup' ? (en ? 'Create account' : 'สมัครสมาชิก') :
-    step === 'reset' || step === 'resetCode' ? (en ? 'Reset password' : 'ตั้งรหัสผ่านใหม่') :
-    step === 'otp' ? (en ? 'Verify email' : 'ยืนยันอีเมล') : (en ? 'Your profile' : 'ข้อมูลลูกบ้าน');
-  return (
-    <Ix>
-    <div className="account-page">
-      <header className="top account-header">
-        <div className="r">
-          <div className="account-brand">
-            <div className="logo">{en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}</div>
-            <small>{en ? CONDO_NAME : 'Life Sathorn Sierra Condo'}</small>
-          </div>
-          <div className="lang" role="group" aria-label="Language">
-            <button className={lang === 'th' ? 'on' : ''} onClick={() => setLang('th')}>TH</button>
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
-          </div>
-        </div>
-      </header>
-      <div className="account-content">
-      <div className="account-intro">
-        {step === 'login' && <InstallApp lang={lang} />}
-        <h1>{title}</h1>
-        <p>{step === 'login' ? (en ? 'Sign in to your neighbourhood marketplace.' : 'เข้าสู่ตลาดของลูกบ้านในคอนโดเรา') :
-          step === 'otp' || step === 'resetCode' ? (en ? `Enter the code sent to ${email}` : `กรอกรหัสที่ส่งไปยัง ${email}`) :
-          (en ? 'Continue to Talad Luk Baan' : 'ดำเนินการต่อที่ตลาดลูกบ้าน')}</p>
-      </div>
-      <section className="login-panel">
-        {step === 'login' && <>
-          <form onSubmit={submitLogin}>
-            <label htmlFor="login-email">Email</label>
-            <input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={en ? 'Enter your email' : 'กรอกอีเมล'} maxLength={120} />
-            <label htmlFor="login-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
-            <PasswordInput id="login-password" value={password} onChange={setPassword} />
-            <button type="button" className="login-text-link" onClick={() => switchStep('reset')}>{en ? 'Forgot password?' : 'ลืมรหัสผ่าน?'}</button>
-            <button className="btn y login-primary" disabled={busy}>{en ? 'Log in' : 'เข้าสู่ระบบ'}</button>
-          </form>
-          <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
-          <div className="login-providers">
-            <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
-            <button type="button" className="btn g login-social line" disabled={!lineEnabled || busy} onClick={startLine}><b>LINE</b> {en ? 'Sign in with LINE' : 'เข้าสู่ระบบด้วย LINE'}</button>
-          </div>
-          {(!googleClientId || !lineEnabled) && <p className="login-hint">{en ? 'Social login requires provider configuration.' : 'Google / LINE จะแสดงให้ใช้งานเมื่อตั้งค่า Provider แล้ว'}</p>}
-          <p className="login-signup">{en ? 'New here?' : 'ยังไม่มีบัญชี?'} <button type="button" onClick={() => switchStep('signup')}>{en ? 'Sign up' : 'สมัครสมาชิก'}</button></p>
-          <Link className="login-back" to="/">{en ? 'Browse as guest' : 'เข้าชมก่อน'}</Link>
-        </>}
-        {step === 'signup' && <form onSubmit={(e) => { e.preventDefault(); void sendCode(false); }}>
-          <label htmlFor="signup-email">Email</label>
-          <input id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={120} />
-          <label htmlFor="signup-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
-          <PasswordInput id="signup-password" value={password} onChange={setPassword} autoComplete="new-password" />
-          <p className="login-hint">{en ? `Use ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters.` : `ใช้รหัสผ่าน ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ตัวอักษร`}</p>
-          <button className="btn y login-primary" disabled={busy || password.length < PASSWORD_MIN_LENGTH}>{en ? 'Send verification code' : 'ส่งรหัสยืนยันอีเมล'}</button>
-        </form>}
-        {step === 'reset' && <form onSubmit={(e) => { e.preventDefault(); void sendCode(true); }}>
-          <label htmlFor="reset-email">Email</label>
-          <input id="reset-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={120} />
-          <button className="btn y login-primary" disabled={busy}>{en ? 'Send reset code' : 'ส่งรหัสตั้งรหัสผ่านใหม่'}</button>
-        </form>}
-        {(step === 'otp' || step === 'resetCode') && <form onSubmit={(e) => {
-          e.preventDefault();
-          if (step === 'otp') void run(async () => complete(await api<OtpVerifyResponse>('/auth/email/verify', { body: { email, code } }, false)));
-          else void run(async () => {
-            await api('/auth/password/reset/verify', { body: { email, code, password } }, false);
-            switchStep('login');
-          });
-        }}>
-          <label htmlFor="email-otp">OTP</label>
-          <input id="email-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
-          {step === 'resetCode' && <><label htmlFor="reset-password">{en ? 'New password' : 'รหัสผ่านใหม่'}</label><PasswordInput id="reset-password" value={password} onChange={setPassword} autoComplete="new-password" />
-            <p className="login-hint">{en ? `Use ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters.` : `ใช้รหัสผ่าน ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ตัวอักษร`}</p></>}
-          {devCode && <p className="login-hint">Dev OTP: {devCode}</p>}
-          <button className="btn y login-primary" disabled={busy || code.length !== 6 || (step === 'resetCode' && password.length < PASSWORD_MIN_LENGTH)}>{en ? 'Confirm' : 'ยืนยัน'}</button>
-          <button type="button" className="login-text-link" disabled={busy || resendIn > 0} onClick={() => void sendCode(step === 'resetCode')}>{resendIn ? `${resendIn}s` : en ? 'Resend code' : 'ส่งรหัสอีกครั้ง'}</button>
-        </form>}
-        {step === 'profile' && <ProfileStep busy={busy} lang={lang} onSubmit={(profile) => void run(async () => {
-          const res = await api<RegisterResponse>(signupKind === 'line' ? '/auth/line/register' : '/auth/email/register',
-            { body: { ...profile, signupToken, ...(signupKind === 'email' && password ? { password } : {}) } }, false);
-          signIn(res, res.me);
-        })} />}
-        {step !== 'login' && <button type="button" className="login-text-link" onClick={() => switchStep('login')}>{en ? 'Back to log in' : 'กลับเข้าสู่ระบบ'}</button>}
-        {(error || lineStatus === 'error') && <div className="ban" role="alert">{error || (en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่')}</div>}
-      </section>
-      </div>
-    </div>
-    </Ix>
   );
 }

@@ -28,12 +28,6 @@ export default defineConfig({
       workbox: {
         // Never cache API calls; only the app shell.
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{html,css,ico,png,svg,woff2}', 'assets/index-*.js'],
-        runtimeCaching: [{
-          urlPattern: /\/assets\/.*\.js$/,
-          handler: 'CacheFirst',
-          options: { cacheName: 'page-javascript', expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 } },
-        }],
       },
     }),
   ],
