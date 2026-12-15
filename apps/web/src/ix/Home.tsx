@@ -7,7 +7,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic, TileArt, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
-import { PostRow, type PostCardDto } from './cards';
+import type { PostCardDto } from './cards';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -65,7 +65,7 @@ export function HomePage() {
   const [q, setQ] = useState('');
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
-  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
+  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=2');
   const notifications = useApi<{ id: string; readAt: string | null }[]>('/notifications', { pollMs: 30_000 });
 
   const all = shops.data ?? [];
@@ -159,13 +159,16 @@ export function HomePage() {
       </section>
 
       <section className="sec">
-        <h2>
-          {L('กระทู้มาแรงในคอนโด', 'Trending posts')}
-          {more('/board')}
+        <h2 className="home-trending-heading">
+          <Link to="/board">{L('กระทู้มาแรงในคอนโด', 'Trending posts')} <Ic n="chev" /></Link>
         </h2>
-        <div className="strip hp">
+        <div className="home-trending-list">
           {(posts.data ?? []).map((p) => (
-            <PostRow key={p.id} p={p} />
+            <Link className="home-trending-post" key={p.id} to={`/board/${p.id}`}>
+              <span aria-hidden="true">🔥</span>
+              <span className="home-trending-title">{p.title}</span>
+              <span className="home-trending-comments" aria-label={`${p.comments} ${L('ความคิดเห็น', 'comments')}`}><Ic n="cmt" /> {p.comments}</span>
+            </Link>
           ))}
           {posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
         </div>
