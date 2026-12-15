@@ -11,7 +11,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { CONDO_NAME } from '../components/Logo';
 import { InstallApp } from '../components/InstallApp';
 import { Ix } from '../ix/kit';
-import { ApiFailure, api, apiUrl } from '../lib/api';
+import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
 
@@ -133,12 +133,8 @@ export function LoginPage() {
   const [resendIn, setResendIn] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [lineEnabled, setLineEnabled] = useState(false);
   const params = new URLSearchParams(location.search);
   const lineStatus = params.get('line');
-  useEffect(() => {
-    api<{ line: boolean }>('/auth/providers', {}, false).then((p) => setLineEnabled(p.line)).catch(() => {});
-  }, []);
   useEffect(() => {
     if (resendIn <= 0) return;
     const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
@@ -174,10 +170,6 @@ export function LoginPage() {
     setStep(reset ? 'resetCode' : 'otp');
   });
   const switchStep = (next: typeof step) => { setError(''); setCode(''); setDevCode(undefined); setPassword(''); setStep(next); };
-  const startLine = () => {
-    const from = (location.state as { from?: string } | null)?.from ?? params.get('returnTo') ?? '/';
-    window.location.assign(apiUrl('/auth/line/start') + '?' + new URLSearchParams({ returnTo: from }));
-  };
   const submitLogin = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => complete(await api<OtpVerifyResponse>('/auth/password/login', { body: { email, password } }, false)));
@@ -222,9 +214,8 @@ export function LoginPage() {
           <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
           <div className="login-providers">
             <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
-            <button type="button" className="btn g login-social line" disabled={!lineEnabled || busy} onClick={startLine}><b>LINE</b> {en ? 'Sign in with LINE' : 'เข้าสู่ระบบด้วย LINE'}</button>
           </div>
-          {(!googleClientId || !lineEnabled) && <p className="login-hint">{en ? 'Social login requires provider configuration.' : 'Google / LINE จะแสดงให้ใช้งานเมื่อตั้งค่า Provider แล้ว'}</p>}
+          {!googleClientId && <p className="login-hint">{en ? 'Google login requires configuration.' : 'Google Login จะแสดงให้ใช้งานเมื่อตั้งค่าแล้ว'}</p>}
           <p className="login-signup">{en ? 'New here?' : 'ยังไม่มีบัญชี?'} <button type="button" onClick={() => switchStep('signup')}>{en ? 'Sign up' : 'สมัครสมาชิก'}</button></p>
           <Link className="login-back" to="/">{en ? 'Browse as guest' : 'เข้าชมก่อน'}</Link>
         </>}
