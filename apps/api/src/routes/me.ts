@@ -30,7 +30,7 @@ export const toMe = (u: User & { condo: Condo }): Me => ({
   building: u.building,
   role: u.role,
   status: u.status,
-  phoneMasked: u.phoneLast4 ? maskPhone(u.phoneLast4) : '—',
+  phoneMasked: maskPhone(u.phoneLast4),
   email: u.emailVerifiedAt ? u.email : null,
   avatarUrl: u.avatarUrl,
 });
@@ -87,7 +87,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       db.review.count({ where: { reviewerId: userId } }),
       db.report.count({ where: { reporterId: userId, status: { in: ['open', 'reviewing'] } } }),
     ]);
-    return { phoneVerified: Boolean(req.user!.phoneHash), completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
+    return { phoneVerified: true, completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
   });
 
   app.patch('/me', { preHandler: app.authenticate }, async (req) => {
@@ -193,9 +193,6 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
           nickname: 'ผู้ใช้ที่ลบแล้ว',
           email: null,
           emailVerifiedAt: null,
-          googleSubject: null,
-          lineSubject: null,
-          passwordHash: null,
           avatarUrl: null,
           lineId: null,
           promptpayId: null,

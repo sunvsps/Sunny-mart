@@ -5,7 +5,6 @@ import { api, apiUrl, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
-import { useLoginGate } from '../lib/login-gate';
 import { Avatar, Bar, Ix, useAgo } from './kit';
 import { PostRow, TAGS, TagChip } from './cards';
 
@@ -95,7 +94,6 @@ export function NewPost() {
   );
 }
 export function Topic() {
-  const requireLogin = useLoginGate();
   const { id } = useParams(),
     { L } = useLang(),
     ago = useAgo(),
@@ -109,7 +107,6 @@ export function Topic() {
   const input = useRef<HTMLTextAreaElement>(null);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!requireLogin()) return;
     run(async () => {
       const photoUrls = [];
       for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
@@ -140,7 +137,7 @@ export function Topic() {
               <button
                 disabled={busy}
                 className={'topic-like ' + (p.liked ? 'on' : '')}
-                onClick={() => requireLogin() && run(async () => {
+                onClick={() => run(async () => {
                   await api(path + '/like', { method: 'PUT', body: { liked: !p.liked } });
                   await reload();
                 }).catch(() => {})}

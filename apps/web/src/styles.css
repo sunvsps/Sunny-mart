@@ -1,7 +1,7 @@
 /* Food module look (อาหาร): ported 1:1 from the approved prototype food.html
    (the Grab-style design). Every rule is scoped under .fx so it cannot clash with the
    main screens in main.css (.ix). */
-:root{color-scheme:only light;--bg:#f5f8f6;--out:#f5f8f6;--card:#ffffff;--ink:#202c27;--mut:#596960;--sun:#ffc61a;--brand:#16a36a;--brand-deep:#08734f;--mint:#d8f3e6;--aqua:#dceff2;--line:#dce6df;--acc:#d93a22;--ok:#08734f;--soft:#d8f3e6}
+:root{color-scheme:only light;--bg:#ffffff;--out:#fff;--card:#fff;--ink:#1d1a10;--mut:#6b6b6b;--sun:#ffc61a;--line:#e8e8e8;--acc:#d93a22;--ok:#17804a;--soft:#fff5d1}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
@@ -9,9 +9,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 #app{max-width:460px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .fx button,.fx input,.fx select,.fx textarea{font:inherit;color:inherit}
 .fx input,.fx select,.fx textarea{font-size:16px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
-.fx input:focus-visible,.fx select:focus-visible,.fx textarea:focus-visible,.fx button:focus-visible,.fx .card:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fx input:focus-visible,.fx select:focus-visible,.fx textarea:focus-visible,.fx button:focus-visible,.fx .card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .fx label{display:block;font-weight:600;margin:14px 0 6px}
-.fx .top{background:var(--brand);color:#10251b;padding:18px 16px 16px}
+.fx .top{background:var(--sun);color:#1d1a10;padding:18px 16px 16px}
 .fx .top .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .fx .logo{font-weight:700;font-size:26px;letter-spacing:-.5px;display:flex;align-items:center;gap:8px}
 .fx .top small{display:block;font-size:14px;opacity:.8}
@@ -19,7 +19,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .onb .condo{margin-top:2px}
 .fx .bld{display:flex;gap:8px;margin:-2px 0 10px 34px}.fx .bld .chip{flex:1;justify-content:center;min-height:42px;font-size:15px}
 .fx .top input{margin-top:12px;border:0;background:#fff;color:#1d1a10}
-.fx .who{background:#1d1a10;color:var(--brand);border-radius:999px;padding:6px 12px;font-size:14px;font-family:Prompt}
+.fx .who{background:#1d1a10;color:var(--sun);border-radius:999px;padding:6px 12px;font-size:14px;font-family:Prompt}
 .fx .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none}
 .fx .chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;cursor:pointer}
 .fx .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -40,7 +40,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .nav button{border:0;background:none;padding:6px 0;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;cursor:pointer;color:var(--mut)}
 .fx .nav button.on{color:var(--ink);font-weight:600}
 .fx .nav svg{width:24px;height:24px}
-.fx .nav .sell{color:#1d1a10}.fx .nav .sell span.i{background:var(--brand);border-radius:12px;padding:3px 14px}
+.fx .nav .sell{color:#1d1a10}.fx .nav .sell span.i{background:var(--sun);border-radius:12px;padding:3px 14px}
 .fx .bar{display:flex;align-items:center;gap:8px;padding:12px 10px;position:sticky;top:0;background:var(--bg);z-index:4;border-bottom:1px solid var(--line)}
 .fx .bar h2{font-size:18px;margin:0}
 .fx .foodbar{gap:8px;padding:8px 12px}
@@ -54,14 +54,14 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .pad{padding:16px}
 .fx .big{font-size:24px;margin:0 0 4px;line-height:1.25}
 .fx .btn{display:block;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px;cursor:pointer;padding:12px}
-.fx .btn.y{background:var(--brand);color:#10251b}
+.fx .btn.y{background:var(--sun);color:#1d1a10}
 .fx .btn.g{background:none;border:1.5px solid var(--line);color:var(--ink)}
 .fx .btn.sim{background:none;border:1.5px dashed var(--mut);color:var(--mut);font-size:15px;min-height:44px}
 .fx .btn[disabled]{opacity:.45;cursor:default}
 .fx .foot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:460px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:6}
 .fx .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 .fx .seller{display:flex;align-items:center;gap:12px;cursor:pointer;width:100%;text-align:start;font:inherit}
-.fx .av{width:44px;height:44px;border-radius:50%;background:var(--brand);color:#10251b;display:grid;place-items:center;font-family:Prompt;font-weight:700;flex:none}
+.fx .av{width:44px;height:44px;border-radius:50%;background:var(--sun);color:#1d1a10;display:grid;place-items:center;font-family:Prompt;font-weight:700;flex:none}
 .fx .ok{color:var(--ok);font-size:13px;font-weight:600}
 .fx .stars{color:#e8a200;letter-spacing:1px}
 .fx .rev{border-top:1px solid var(--line);padding:10px 0}
@@ -103,7 +103,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .pill.cancel{background:#f2e3e0;color:var(--acc)}
 .fx .steps{display:flex;gap:4px;margin:8px 0 6px}
 .fx .steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}
-.fx .steps i.on{background:var(--brand)}
+.fx .steps i.on{background:var(--sun)}
 .fx .kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
 .fx .kv.t{font-weight:700;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
 .fx .qr{width:200px;height:200px;margin:8px auto;display:block;background:#fff;padding:10px;border-radius:12px}
@@ -168,7 +168,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .onb .lang{position:absolute;right:20px;top:40px}
 .fx .onb .lang{display:flex;background:#1d1a10;border-radius:999px;padding:3px;z-index:1}
 .fx .onb .lang button{border:0;background:none;color:#fff;font:600 13px Prompt;border-radius:999px;padding:5px 10px;cursor:pointer;min-height:32px}
-.fx .onb .lang button.on{background:var(--brand);color:#10251b}
+.fx .onb .lang button.on{background:var(--sun);color:#1d1a10}
 .fx .onb .top h1{font-size:38px;line-height:1.05;margin:16px 0 8px}
 .fx .onb form{padding:8px 20px 30px}
 .fx .hidden{display:none}
@@ -197,9 +197,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .mg .mi .im{width:78%}
 .fx .mi svg.d{width:100%;aspect-ratio:1;border-radius:14px;display:block}
 .fx .mi .nm{font-size:15px;margin-top:6px;line-height:1.35}
-.fx .add{position:absolute;width:36px;height:36px;border-radius:50%;background:var(--brand);color:#10251b;display:grid;place-items:center;font-size:24px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0003;font-family:Prompt}
+.fx .add{position:absolute;width:36px;height:36px;border-radius:50%;background:var(--sun);color:#1d1a10;display:grid;place-items:center;font-size:24px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0003;font-family:Prompt}
 .fx .im{position:relative}.fx .im .add{right:8px;bottom:8px}
-.fx .add svg{width:20px;height:20px}.fx .add.n{background:#1d1a10;color:var(--brand);font-size:16px}
+.fx .add svg{width:20px;height:20px}.fx .add.n{background:#1d1a10;color:var(--sun);font-size:16px}
 .fx .mr{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:start}
 .fx .mr svg.d,.fx .mr img.d{width:84px;height:84px;border-radius:14px;flex:none}
 .fx .mi img.d,.fx .srm img.d{width:100%;aspect-ratio:1;border-radius:14px;display:block}.fx .rc .im img{width:100%;height:100%;object-fit:cover}.fx img.hero{object-fit:cover}
@@ -212,12 +212,12 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .addg{width:100%;border:1.5px dashed #1f4fd1;background:#f4f7ff;color:#1f4fd1;border-radius:14px;padding:12px;font:700 15px Prompt;margin-top:12px;cursor:pointer}
 .fx .tpl{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fx .tpl button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
 .fx .reqt{color:#d93a22;font-weight:700}.fx .reqp{background:#fde8e4;color:#b8321c;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
-.fx .qrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 16px 0}.fx .qrow button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12.5px Sarabun;color:var(--ink);cursor:pointer;line-height:1.2;text-align:center}.fx .qrow i{font-style:normal;width:52px;height:52px;border-radius:16px;background:#e8eefc;display:grid;place-items:center;font-size:24px}.fx .qrow button.hi i{background:var(--brand)}
+.fx .qrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 16px 0}.fx .qrow button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12.5px Sarabun;color:var(--ink);cursor:pointer;line-height:1.2;text-align:center}.fx .qrow i{font-style:normal;width:52px;height:52px;border-radius:16px;background:#e8eefc;display:grid;place-items:center;font-size:24px}.fx .qrow button.hi i{background:var(--sun)}
 .fx .todo{border:1.5px solid #f2c94c;background:#fffbea;border-radius:14px;padding:12px;margin-top:12px}.fx .todo h3{margin:0 0 6px;font:700 16px Prompt}.fx .todo .tr{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1e6b8}.fx .todo .tr:first-of-type{border-top:0}.fx .todo .tr span{flex:1;min-width:0;font-size:14px}.fx .todo .tr button{flex:none;border:0;border-radius:999px;padding:7px 12px;font:700 13px Prompt;cursor:pointer;background:#fff3c4;color:#7a5a00}.fx .todo .tr button.b{background:#1f4fd1;color:#fff}
 .fx .sharepv{white-space:pre-wrap;background:#f4f6fb;border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin:10px 0;border:1px solid var(--line)}
 .fx .improw{display:flex;gap:6px;align-items:center;margin-top:6px}.fx .improw input[type=checkbox]{width:22px;height:22px;flex:none}.fx .improw .pr{width:90px;flex:none}
 .fx .impc{border:1.5px dashed #1f4fd1;background:#f4f7ff;border-radius:14px;padding:12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}.fx .impc b{font-family:Prompt;display:block;color:#1f4fd1}
-.fx .addm svg{width:22px;height:22px}.fx .addm{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;background:var(--brand);color:#10251b;border-radius:14px;padding:14px;font:700 16px Prompt;cursor:pointer;margin-top:6px}
+.fx .addm svg{width:22px;height:22px}.fx .addm{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;background:var(--sun);color:#1d1a10;border-radius:14px;padding:14px;font:700 16px Prompt;cursor:pointer;margin-top:6px}
 .fx .lockbox{background:#fff;border-radius:12px;padding:12px;margin-top:8px;font-size:14px;color:#1d1a10;box-shadow:0 1px 4px #0002}.fx .lockbox b{font-family:Prompt}.fx .lockbox .row2{display:flex;gap:8px;margin-top:10px}.fx .lockbox .row2 button{flex:1;border-radius:10px;padding:9px;font:700 13px Prompt;cursor:pointer;border:1.5px solid #1f4fd1;background:#fff;color:#1f4fd1}.fx .lockbox .row2 button.p{background:#1f4fd1;color:#fff}
 .fx .hmode button.lk{opacity:.75}.fx .peekb{background:#1f4fd1;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:14px}.fx .peekb button{margin-left:auto;flex:none;border:0;border-radius:999px;background:#fff;color:#1f4fd1;font:700 13px Prompt;padding:6px 12px;cursor:pointer}
 .fx .mr .add{position:static;flex:none}
@@ -232,7 +232,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .opt span{flex:1}
 .fx .sfoot{position:sticky;bottom:0;background:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:12px;align-items:center}
 .fx .bcard{border:1px solid var(--line);border-radius:16px;background:var(--card);margin-top:12px;overflow:hidden}.fx .bh{display:flex;gap:10px;align-items:center;padding:12px 12px 8px}.fx .bh .logoimg{width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none;display:block}.fx .bh .logoimg svg{width:100%;height:100%}.fx .bh b{font-family:Prompt;display:block}.fx .bi{padding:0 12px 8px;font-size:14px}.fx .bf{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);background:var(--soft)}.fx .bf>span{flex:1}
-.fx .cfab{position:fixed;right:max(16px,calc(50% - 214px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:7;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--brand);color:#10251b;padding:10px 14px 10px 12px;box-shadow:0 4px 14px #0003;font:700 15px Prompt;cursor:pointer}.fx .cfab.low{bottom:calc(20px + env(safe-area-inset-bottom))}.fx .cfab svg{width:26px;height:26px}.fx .cfab i{font-style:normal;position:absolute;top:-4px;left:28px;background:#d93a22;color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:12px;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}
+.fx .cfab{position:fixed;right:max(16px,calc(50% - 214px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:7;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--sun);color:#1d1a10;padding:10px 14px 10px 12px;box-shadow:0 4px 14px #0003;font:700 15px Prompt;cursor:pointer}.fx .cfab.low{bottom:calc(20px + env(safe-area-inset-bottom))}.fx .cfab svg{width:26px;height:26px}.fx .cfab i{font-style:normal;position:absolute;top:-4px;left:28px;background:#d93a22;color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:12px;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}
 .fx .cartbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:460px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6;background:var(--bg)}
 .fx .cartbar button{display:flex;justify-content:space-between;align-items:center}
 .fx .ci{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -241,12 +241,12 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .ci .qty{gap:8px}
 .fx{--blue:var(--ink)}
 .fx .btn{background:var(--ink);color:var(--bg)}
-.fx .who{background:var(--ink);color:var(--brand)}
+.fx .who{background:var(--ink);color:var(--sun)}
 .fx .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .fx .nav button.on{color:var(--ink)}
 .fx .seg button.on{color:var(--ink)}
-.fx .add.n{background:var(--ink);color:var(--brand)}
-.fx .av{background:var(--brand);color:#10251b}
+.fx .add.n{background:var(--ink);color:var(--sun)}
+.fx .av{background:var(--sun);color:var(--ink)}
 .fx .price{color:var(--ink)}
 .fx .tile{background:#e8eefc}
 .fx .top .logo svg circle{fill:#1f4fd1}.fx .top .logo svg g{stroke:#1f4fd1}
@@ -277,7 +277,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .sw span{position:absolute;inset:0;background:var(--line);border-radius:999px;pointer-events:none}
 .fx .sw span::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003}
 .fx .sw input:checked+span{background:#1f4fd1}.fx .sw input:checked+span::after{left:25px}
-.fx .sw input:focus-visible+span{outline:3px solid var(--brand);outline-offset:2px}
+.fx .sw input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
 .fx .off{opacity:.45}
 .fx .tl{list-style:none;margin:12px 0;padding:0}
 .fx .tl li{position:relative;padding:0 0 16px 30px;color:var(--mut)}
@@ -306,7 +306,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .sbox{flex:1;position:relative;display:flex;align-items:center}
 .fx .sbox svg{position:absolute;left:14px;width:20px;height:20px;color:#1f4fd1;pointer-events:none}
 .fx .sbox input{padding-left:42px;border:0;background:#eef0f4;border-radius:999px}
-.fx{--bg:#f5f8f6;--out:#f5f8f6;--card:#fff;--ink:#202c27;--mut:#596960;--line:#dce6df;--soft:#d8f3e6}
+.fx{--bg:#fff;--out:#fff;--card:#fff;--ink:#1a1d24;--mut:#6b7080;--line:#eceef2;--soft:#fff4cc}
 .fx .ab{display:flex;align-items:center;gap:10px;margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:#1f4fd1;color:#fff;border:0;width:calc(100% - 32px);text-align:left;font:inherit;cursor:pointer}
 .fx .ab b{font-family:Prompt;display:block}.fx .ab small{opacity:.9}.fx .ab>svg{width:28px;height:28px;flex:none}.fx .ab .go{margin-left:auto;font-size:20px}
 .fx .rail{display:flex;gap:10px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
@@ -417,7 +417,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 
 /* ---- App additions: pieces the prototype fakes with SVG or doesn't have ---- */
 .fx #root{min-height:100vh}
-.splash{position:fixed;inset:0;z-index:1000;min-height:100vh;min-height:100dvh;width:100vw;display:grid;place-items:center;background:var(--brand);color:#10251b;font-family:Prompt,Sarabun,sans-serif;font-size:32px;font-weight:700;letter-spacing:-.4px;animation:splash-in .28s ease-out both}
+.splash{position:fixed;inset:0;z-index:1000;min-height:100vh;min-height:100dvh;width:100vw;display:grid;place-items:center;background:var(--sun);color:var(--ink);font-family:Prompt,Sarabun,sans-serif;font-size:32px;font-weight:700;letter-spacing:-.4px;animation:splash-in .28s ease-out both}
 @keyframes splash-in{from{opacity:.72}to{opacity:1}}
 .fx img.d,.fx img.art,.fx img.hero,.fx img.logoimg{object-fit:cover;background:var(--soft)}
 .fx .ph-img{display:grid;place-items:center;background:var(--soft);color:#b08a00;font-size:28px}
@@ -436,9 +436,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx a.btn{text-align:center;display:flex;align-items:center;justify-content:center}
 .fx a.btn.y,.fx a.btn.g{color:#1d1a10}.fx a.btn.g{color:var(--ink)}
 .fx .qrow a{display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12.5px Sarabun;color:var(--ink);line-height:1.2;text-align:center}
-.fx .qrow a i{font-style:normal;width:52px;height:52px;border-radius:16px;background:#e8eefc;display:grid;place-items:center;font-size:24px}.fx .qrow a.hi i{background:var(--brand)}
+.fx .qrow a i{font-style:normal;width:52px;height:52px;border-radius:16px;background:#e8eefc;display:grid;place-items:center;font-size:24px}.fx .qrow a.hi i{background:var(--sun)}
 .fx .nav a{min-width:0;white-space:nowrap;border:0;background:none;padding:6px 0;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;color:var(--mut);font-family:Prompt,Sarabun,sans-serif;position:relative}
-.fx .nav a.on{color:var(--ink);font-weight:600}.fx .nav a.on .i{background:var(--brand);color:#10251b;border-radius:12px;padding:3px 14px}.fx .nav a svg{width:24px;height:24px}
+.fx .nav a.on{color:var(--ink);font-weight:600}.fx .nav a.on .i{background:var(--sun);color:var(--ink);border-radius:12px;padding:3px 14px}.fx .nav a svg{width:24px;height:24px}
 .fx .nav .nb{position:absolute;top:0;left:calc(50% + 6px);background:#d93a22;color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 5px}
 .fx .loading{text-align:center;color:var(--mut);padding:30px}
 .fx .err{margin:12px 16px;border:1.5px solid #f0b3b3;background:#fff3f3;border-radius:14px;padding:12px 14px;color:#b8321c}
@@ -461,7 +461,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .hb{display:inline-flex;align-items:center;gap:4px;border:0;background:#fff;color:#1d1a10;border-radius:999px;padding:0 12px;height:40px;font:600 13px Prompt;cursor:pointer;flex:none}.fx .hb svg{width:18px;height:18px}.fx .hb.i{width:40px;padding:0;justify-content:center}
 .fx .qrow small{display:block;font:400 11.5px Sarabun;color:var(--mut);margin-top:2px}.fx .qrow button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;border-radius:0;font:600 12.5px Sarabun;color:var(--ink);cursor:pointer;line-height:1.2;text-align:center}.fx .qrow button i{font-style:normal;width:52px;height:52px;border-radius:16px;background:#e8eefc;display:grid;place-items:center;font-size:24px}
 .fx .qas{display:inline-flex;gap:6px}.fx .qa.g{background:none;border:1.5px solid var(--line);color:var(--ink)}
-.fx .flash{animation:fl 1.2s}@keyframes fl{0%,40%{background:var(--brand)}}
+.fx .flash{animation:fl 1.2s}@keyframes fl{0%,40%{background:var(--sun)}}
 .fx .legend{display:flex;gap:10px;align-items:flex-start;background:#eef3ff;border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0}.fx .legend .sw{pointer-events:none;flex:none}
 .fx .swl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.fx .swl small{font-size:12px;color:var(--ok);font-weight:600}.fx .swl small.no{color:var(--acc)}
 .fx .phs{display:flex;gap:14px;align-items:center}.fx .ph.sm{width:76px;height:76px;aspect-ratio:auto;flex:none}.fx .ph.sm img,.fx .ph.sm svg{width:100%;height:100%;object-fit:cover}
@@ -469,11 +469,11 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .dchk{display:flex;gap:12px;align-items:center;width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;text-align:left;color:var(--ink)}.fx .dchk.on{border-color:var(--ink)}.fx .dchk i{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;flex:none}.fx .dchk.on i{background:var(--ink);color:var(--bg);border-color:var(--ink)}.fx .dchk small{display:block;color:var(--mut);font-size:13px}
 .fx .round-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .fx .round-item .tx{flex:1;display:flex;gap:10px;align-items:center;margin:0}
-.fx .round-item input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--brand)}
+.fx .round-item input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--sun)}
 .fx .round-item input.limit{width:90px;padding:8px}
 .fx .rth img{object-fit:cover}
 .fx .rth{width:44px;height:44px;border-radius:10px;overflow:hidden;flex:none;display:block}.fx .rth svg,.fx .rth img{width:100%;height:100%;display:block}
-.fx .shade.c{align-items:center;padding:20px}.fx .cdbox{border-radius:22px;padding:20px;text-align:center}.fx .cdr{width:150px;height:150px;border-radius:50%;margin:16px auto;display:grid;place-items:center;background:conic-gradient(var(--brand) var(--p,100%),var(--line) 0)}.fx .cdr b{width:118px;height:118px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:700 52px Prompt}
+.fx .shade.c{align-items:center;padding:20px}.fx .cdbox{border-radius:22px;padding:20px;text-align:center}.fx .cdr{width:150px;height:150px;border-radius:50%;margin:16px auto;display:grid;place-items:center;background:conic-gradient(var(--sun) var(--p,100%),var(--line) 0)}.fx .cdr b{width:118px;height:118px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:700 52px Prompt}
 .fx .ycan{background:var(--soft);border-color:transparent}
 .fx .crop{position:relative;width:100%;overflow:hidden;border-radius:14px;background:#000;touch-action:none;cursor:grab;margin:10px 0}.fx .crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;pointer-events:none;user-select:none}.fx .crop .g{position:absolute;inset:0;pointer-events:none;border:2px solid #fff;border-radius:14px;background:linear-gradient(90deg,transparent 33%,#fff6 33%,#fff6 calc(33% + 1px),transparent 0,transparent 66%,#fff6 66%,#fff6 calc(66% + 1px),transparent 0),linear-gradient(transparent 33%,#fff6 33%,#fff6 calc(33% + 1px),transparent 0,transparent 66%,#fff6 66%,#fff6 calc(66% + 1px),transparent 0)}
 .fx input[type=range]{padding:0;border:0;accent-color:var(--ink)}
@@ -492,87 +492,6 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .delivery-photo-preview,.fx .delivery-photo-view img{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:12px}
 .fx .order-evidence{flex:0 0 100%}
 .fx .order-evidence .btn{width:100%;margin-top:0}
-
-/* Fresh Neighbourhood controls and surfaces */
-.fx .top{color:#10251b}
-.fx .btn.y:active,.fx .addm:active,.fx .cfab:active{background:var(--brand-deep);color:#fff}
-.fx .chip.on,.fx .mseg button.on{background:var(--mint);border-color:var(--brand-deep);color:var(--brand-deep)}
-.fx .price,.fx .reply{color:var(--brand-deep)}
-.fx .guide,.fx .alert{background:var(--mint);border-color:var(--brand)}
-.fx .stp .cur .ic,.fx .cdpill{background:var(--brand);color:#10251b}
-
-/* PWA install controls, shared by Login and other app screens. */
-:is(.fx,.ix) .install-app{margin:0 20px 24px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-:is(.fx,.ix) .install-app-trigger{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;padding:9px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);font:600 16px Prompt,Sarabun,sans-serif;color:var(--ink);cursor:pointer}
-:is(.fx,.ix) .install-app-trigger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-:is(.fx,.ix) .install-app>p{margin:7px 0 0;text-align:center;font-size:13px;color:var(--mut)}
-:is(.fx,.ix) .install-app-help{display:block;margin:4px auto 0;min-height:36px;padding:4px 8px;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
-:is(.fx,.ix) .install-app-dialog{width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);padding:0;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
-:is(.fx,.ix) .install-app-dialog::backdrop{background:rgba(0,0,0,.48)}
-:is(.fx,.ix) .install-app-content{padding:20px}
-:is(.fx,.ix) .install-app-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-:is(.fx,.ix) .install-app-heading h2{font-size:21px;margin:0}
-:is(.fx,.ix) .install-app-close{border:0;background:var(--soft);border-radius:50%;width:44px;height:44px;font-size:24px;cursor:pointer}
-:is(.fx,.ix) .install-app-content ol{padding-inline-start:24px;line-height:1.65}
-:is(.fx,.ix) .install-app-content li{padding:4px 0}
-:is(.fx,.ix) .install-app-done{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:12px;background:var(--brand-deep);color:#fff;font-weight:700;cursor:pointer}
-:is(.fx,.ix) .install-app-link{display:block;margin-top:10px}
-:is(.fx,.ix) .safari-illustration{height:210px;border-radius:16px;background:linear-gradient(145deg,#bdebd3 0 45%,#eef8f1 45%);display:flex;align-items:center;justify-content:center;overflow:hidden;margin:14px 0;color:#f5f5f7;font-family:system-ui,Sarabun,sans-serif}
-:is(.fx,.ix) .safari-illustration svg{width:20px;height:20px;flex:none}
-:is(.fx,.ix) .safari-app-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#d2f1dd;color:#08734f;flex:none}
-:is(.fx,.ix) .safari-screen-crop{width:92%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:14px 10px 8px;color:#1d1a10}
-:is(.fx,.ix) .safari-crop-page{display:flex;align-items:center;gap:8px;font:700 18px Prompt,Sarabun,sans-serif}
-:is(.fx,.ix) .safari-crop-toolbar{display:flex;align-items:center;gap:5px;color:white}
-:is(.fx,.ix) .safari-crop-toolbar>span,:is(.fx,.ix) .safari-crop-toolbar>div{background:#666a70;border-radius:30px;padding:8px 10px}
-:is(.fx,.ix) .safari-crop-toolbar>div{display:flex;align-items:center;gap:8px;flex:1;font-size:13px}
-:is(.fx,.ix) .safari-target{background:#c9f1d9!important;color:#124b34!important;box-shadow:0 0 0 2px #27a66d;border-radius:8px;font-weight:700}
-:is(.fx,.ix) .safari-crop-toolbar .safari-target{padding:4px;display:grid;place-items:center}
-:is(.fx,.ix) .safari-dark-menu,:is(.fx,.ix) .safari-share-sheet,:is(.fx,.ix) .safari-confirm{background:#252628;color:#f5f5f7;border:1px solid #55565a;border-radius:16px;box-shadow:0 5px 12px #0004;font-size:12px;overflow:hidden}
-:is(.fx,.ix) .safari-dark-menu{width:60%;padding:7px 9px}
-:is(.fx,.ix) .safari-dark-menu>div,:is(.fx,.ix) .safari-expanded>div{display:flex;align-items:center;gap:9px;padding:9px 7px}
-:is(.fx,.ix) .safari-share-sheet,:is(.fx,.ix) .safari-confirm{width:90%;padding:9px}
-:is(.fx,.ix) .safari-share-header{display:flex;align-items:center;gap:8px;padding:3px 2px 8px;border-bottom:1px solid #515154}
-:is(.fx,.ix) .safari-share-header span:last-child:not(.safari-app-mark){margin-left:auto;font-size:20px}
-:is(.fx,.ix) .safari-share-apps,:is(.fx,.ix) .safari-share-actions{display:flex;justify-content:space-around;gap:3px;padding:8px 0;border-bottom:1px solid #515154}
-:is(.fx,.ix) .safari-share-apps>div,:is(.fx,.ix) .safari-share-actions>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
-:is(.fx,.ix) .safari-share-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#3687ef;color:white}
-:is(.fx,.ix) .safari-share-icon.message,:is(.fx,.ix) .safari-share-icon.line{background:#3bbd60}
-:is(.fx,.ix) .safari-share-sheet small{font-size:10px}
-:is(.fx,.ix) .safari-share-actions{border:0;padding-bottom:0}
-:is(.fx,.ix) .safari-share-actions>div{padding:4px 7px}
-:is(.fx,.ix) .safari-expanded{padding-top:3px}
-:is(.fx,.ix) .safari-confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;margin-bottom:8px}
-:is(.fx,.ix) .safari-confirm-bar .safari-target{padding:4px 8px}
-:is(.fx,.ix) .safari-confirm-toggle{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
-:is(.fx,.ix) .safari-confirm-toggle i{width:28px;height:16px;background:#48bd60;border-radius:20px;position:relative}
-:is(.fx,.ix) .safari-confirm-toggle i:after{content:'';position:absolute;right:2px;top:2px;width:12px;height:12px;background:white;border-radius:50%}
-:is(.fx,.ix) .safari-guide-count{font-size:13px;font-weight:700;color:var(--brand-deep)}
-:is(.fx,.ix) .safari-guide h3{font-size:19px;margin:2px 0 4px}
-:is(.fx,.ix) .safari-guide p{margin:0;line-height:1.55}
-:is(.fx,.ix) .safari-guide-dots{display:flex;gap:6px;margin:14px 0}
-:is(.fx,.ix) .safari-guide-dots span{width:8px;height:8px;border-radius:50%;background:#d5d5d5}
-:is(.fx,.ix) .safari-guide-dots .active{width:22px;border-radius:8px;background:var(--brand-deep)}
-:is(.fx,.ix) .safari-guide-nav{display:flex;gap:8px;margin-bottom:10px}
-:is(.fx,.ix) .safari-guide-nav button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;cursor:pointer}
-:is(.fx,.ix) .safari-guide-nav .safari-guide-next{flex:1;background:var(--brand-deep);border-color:var(--brand-deep);color:#fff}
-
-.ix .install-app-banner{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;margin:10px 16px 0;padding:12px 14px;background:var(--mint);border-color:var(--brand);border-radius:16px}
-.ix .install-app-banner-copy{grid-column:1;grid-row:1}
-.ix .install-app-banner-copy b,.ix .install-app-banner-copy small,.ix .install-app-row-copy small{display:block}
-.ix .install-app-banner-copy small,.ix .install-app-row-copy small{font-size:13px;color:var(--mut);font-weight:400}
-.ix .install-app-banner .install-app-trigger{grid-column:1;grid-row:2;width:max-content;min-height:38px;padding:6px 14px;background:var(--brand-deep);color:white;border-color:var(--brand-deep);font-size:14px}
-.ix .install-app-dismiss{grid-column:2;grid-row:1;align-self:start;border:0;background:transparent;color:var(--mut);font-size:23px;width:36px;height:36px;cursor:pointer}
-.ix .install-app-row{display:contents}
-.ix .install-app-row-trigger{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
-.ix .install-app-row-trigger svg{fill:none;stroke:var(--brand-deep);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ix .install-app-row-copy{flex:1}
-.ix section.install-app-link{margin:0 0 16px;padding:0;border:0;background:transparent}
-.ix .install-app-card{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:12px;width:100%;min-height:78px;padding:12px 14px;border:1px solid #b5dec9;border-radius:18px;background:linear-gradient(115deg,#f2fff7 0%,#e0f5e9 68%,#ccebdc 100%);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 3px 9px #08734f12}
-.ix .install-app-card:after{content:"";position:absolute;z-index:-1;right:-25px;top:-43px;width:120px;height:120px;border:1px solid #16a36a30;border-radius:50%;box-shadow:0 0 0 13px #16a36a0b,0 0 0 26px #16a36a0a;pointer-events:none}
-.ix .install-card-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#20ad73,#08734f);color:white;box-shadow:0 3px 7px #08734f32}
-.ix .install-card-icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ix .install-card-copy{flex:1;display:flex;flex-direction:column;gap:2px}
-.ix .install-card-copy b{font:700 17px Prompt,Sarabun,sans-serif;color:#125c41}
-.ix .install-card-copy small{font-size:13px;line-height:1.4;color:#436957}
-.ix .install-card-arrow{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#ffffffb8;border:1px solid #b5dec9;color:#08734f;font:25px/1 system-ui,sans-serif}
-.ix .install-app-card:active{background:#d6efdf}
+/* Order cards with a full-width evidence row: wrap so the summary keeps its width. */
+.fx .oc.oc-wrap{flex-wrap:wrap}
+.fx .oc.oc-wrap .qa{flex:none;white-space:nowrap}

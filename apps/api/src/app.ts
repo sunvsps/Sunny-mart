@@ -7,7 +7,7 @@ import type { Db, User } from './db.js';
 import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
-import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, type EmailSender, type SmsSender } from './lib/sms.js';
+import { ConsoleEmail, ConsoleSms, type EmailSender, type SmsSender } from './lib/sms.js';
 import { LocalStorage, MAX_UPLOAD_BYTES, R2Storage, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
@@ -26,7 +26,6 @@ declare module 'fastify' {
   interface FastifyInstance {
     deps: AppDeps;
     authenticate: (req: FastifyRequest) => Promise<void>;
-    browseAuthenticate: (req: FastifyRequest) => Promise<void>;
   }
   interface FastifyRequest {
     user?: User;
@@ -52,7 +51,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
             level: opts.env.NODE_ENV === 'production' ? 'info' : 'debug',
             // PDPA: request logs carry user ids only — never phones, OTP codes, tokens or chat text.
             redact: {
-              paths: ['req.url', 'req.headers.authorization', 'req.headers.cookie', '*.phone', '*.email', '*.password', '*.code', '*.credential', '*.refreshToken', '*.signupToken', 'otpDev'],
+              paths: ['req.headers.authorization', '*.phone', '*.code', '*.refreshToken', '*.signupToken', 'otpDev'],
               censor: '[redacted]',
             },
           },
@@ -62,11 +61,9 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   const deps: AppDeps = {
     env: opts.env,
     db: opts.db,
-    sms: opts.sms ?? (opts.env.SMS_PROVIDER === 'disabled' ? new DisabledSms() : new ConsoleSms(app.log)),
-    mail: opts.mail ?? (opts.env.BREVO_API_KEY && opts.env.BREVO_SENDER_EMAIL
-      ? new BrevoEmail(opts.env.BREVO_API_KEY, opts.env.BREVO_SENDER_EMAIL, opts.env.BREVO_SENDER_NAME)
-      : opts.env.NODE_ENV === 'production' ? new DisabledEmail() : new ConsoleEmail(app.log)),
-    storage: opts.storage ?? (opts.env.STORAGE_PROVIDER !== 'local' && opts.env.R2_BUCKET_NAME && opts.env.R2_ENDPOINT && opts.env.R2_ACCESS_KEY_ID && opts.env.R2_SECRET_ACCESS_KEY
+    sms: opts.sms ?? new ConsoleSms(app.log),
+    mail: opts.mail ?? new ConsoleEmail(app.log),
+    storage: opts.storage ?? (opts.env.R2_BUCKET_NAME && opts.env.R2_ENDPOINT && opts.env.R2_ACCESS_KEY_ID && opts.env.R2_SECRET_ACCESS_KEY
       ? new R2Storage(opts.env.R2_BUCKET_NAME, opts.env.R2_ENDPOINT, opts.env.R2_ACCESS_KEY_ID, opts.env.R2_SECRET_ACCESS_KEY)
       : new LocalStorage(opts.env.UPLOAD_DIR)),
     cipher: new FieldCipher(opts.env.DATA_ENCRYPTION_KEY),
@@ -111,9 +108,6 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     if (!user || user.status === 'deleted') throw unauthorized();
     if (user.status === 'suspended') throw forbidden('suspended', 'บัญชีนี้ถูกพักการใช้งาน ติดต่อแอดมินคอนโด');
     req.user = user;
-  });
-  app.decorate('browseAuthenticate', async (req) => {
-    if (req.headers.authorization) await app.authenticate(req);
   });
 
   app.setErrorHandler((err, req, reply) => {

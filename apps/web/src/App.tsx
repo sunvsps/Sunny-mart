@@ -36,15 +36,14 @@ import { ShopSettingsPage } from './pages/seller/Settings';
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
 const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
-const IX = /^\/($|login$|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
+const IX = /^\/($|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
 
 function Shell() {
   const loc = useLocation();
-  const { me } = useAuth();
   const ix = IX.test(loc.pathname);
   const showNav = FOOD_TABS.includes(loc.pathname);
-  const toPay = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&kind=food&pageSize=20' : null, { pollMs: 30_000 });
-  const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(me ? '/orders/seller-counts' : null, { pollMs: 30_000 });
+  const toPay = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=active&kind=food&pageSize=20', { pollMs: 30_000 });
+  const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>('/orders/seller-counts', { pollMs: 30_000 });
   const buyerBadge = toPay.data?.items.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded').length ?? 0;
   const sellerBadge = counts.data ? counts.data.new : 0;
   const previousNew = useRef<number | null>(null);
@@ -57,18 +56,11 @@ function Shell() {
     }
     previousNew.current = next;
   }, [counts.data?.new]);
-  const publicPage = /^(\/|\/login|\/food|\/shop\/[^/]+(?:\/reviews)?|\/cart(?:\/[^/]+)?|\/market|\/market\/cart|\/market\/item\/[^/]+|\/board|\/board\/[^/]+|\/search|\/browse\/[^/]+)$/.test(loc.pathname)
-    && loc.pathname !== '/board/new';
-  if (!me && !publicPage) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
-  if (me && loc.pathname === '/login') {
-    return <Navigate to="/" replace />;
-  }
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
           <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
@@ -125,7 +117,7 @@ function Shell() {
 }
 
 export function App() {
-  const { loading } = useAuth();
+  const { me, loading } = useAuth();
   if (loading)
     return (
       <div id="app">
@@ -135,11 +127,19 @@ export function App() {
   return (
     <>
       <Toaster />
-      <HashRouter>
-        <CartProvider>
-          <Shell />
-        </CartProvider>
-      </HashRouter>
+      {me ? (
+        <HashRouter>
+          <CartProvider>
+            <Shell />
+          </CartProvider>
+        </HashRouter>
+      ) : (
+        <div id="app" style={{ paddingBottom: 0 }}>
+          <div className="fx">
+            <LoginPage />
+          </div>
+        </div>
+      )}
     </>
   );
 }

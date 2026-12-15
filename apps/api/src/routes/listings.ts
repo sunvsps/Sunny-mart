@@ -35,10 +35,7 @@ const toDto = (l: Row, isFavorited = false): ListingDto => ({
 /** UC-12 second-hand and UC-13 pre-order / ฝากหิ้ว one-off listings. */
 export const listingRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
-  app.addHook('preHandler', async (req) => {
-    if (req.method === 'GET' && ['/listings', '/listings/:id'].includes(req.routeOptions.url ?? '')) await app.browseAuthenticate(req);
-    else await app.authenticate(req);
-  });
+  app.addHook('preHandler', app.authenticate);
   const withFavoriteState = async (rows: Row[], userId: string) => {
     if (!rows.length) return [];
     const favorites = await db.listingFavorite.findMany({
@@ -53,7 +50,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
     const { kind, q } = z.object({ kind: z.enum(['used', 'preorder']).optional(), q: z.string().trim().max(50).optional() }).parse(req.query);
     const rows = await db.listing.findMany({
       where: {
-        condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID,
+        condoId: req.user!.condoId,
         status: 'active',
         seller: { status: 'active' },
         ...(kind ? { kind } : {}),
@@ -64,13 +61,13 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    return req.user ? withFavoriteState(rows, req.user.id) : rows.map((row) => toDto(row));
+    return withFavoriteState(rows, req.user!.id);
   });
 
   app.get('/listings/:id', async (req) => {
-    const l = await db.listing.findFirst({ where: { id: (req.params as { id: string }).id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, ...(!req.user ? { status: 'active' as const, seller: { status: 'active' as const } } : {}) }, include });
-    if (!l || (l.status === 'hidden' && l.sellerId !== req.user?.id)) throw notFound('ไม่พบประกาศนี้');
-    const favorite = req.user ? await db.listingFavorite.findUnique({ where: { listingId_userId: { listingId: l.id, userId: req.user.id } }, select: { listingId: true } }) : null;
+    const l = await db.listing.findFirst({ where: { id: (req.params as { id: string }).id, condoId: req.user!.condoId }, include });
+    if (!l || (l.status === 'hidden' && l.sellerId !== req.user!.id)) throw notFound('ไม่พบประกาศนี้');
+    const favorite = await db.listingFavorite.findUnique({ where: { listingId_userId: { listingId: l.id, userId: req.user!.id } }, select: { listingId: true } });
     return toDto(l, !!favorite);
   });
 

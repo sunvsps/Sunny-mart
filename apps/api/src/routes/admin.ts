@@ -81,7 +81,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       building: u.building,
       status: u.status,
       role: u.role,
-      phoneMasked: u.phoneLast4 ? maskPhone(u.phoneLast4) : '—',
+      phoneMasked: maskPhone(u.phoneLast4),
       unpaidStrikes: u.unpaidStrikes,
       shops: u.shops,
       createdAt: u.createdAt.toISOString(),
@@ -106,7 +106,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const { reason } = reasonSchema.parse(req.body);
     const u = await db.user.findFirst({ where: { id, condoId: condo(req) } });
     if (!u) throw notFound();
-    if (!u.phoneEnc) throw notFound('บัญชีนี้ไม่มีเบอร์โทร');
     await audit(db, { condoId: condo(req), actorId: req.user!.id, action: 'admin.view_phone', targetType: 'user', targetId: id, reason, ip: req.ip });
     const e164 = cipher.decrypt(u.phoneEnc);
     return { phone: `0${e164.slice(3)}` };

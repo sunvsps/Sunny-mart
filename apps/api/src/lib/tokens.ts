@@ -39,29 +39,4 @@ export class TokenService {
     if (payload.typ !== 'signup') throw new Error('not a signup token');
     return { phoneHash: String(payload.ph), phoneEnc: String(payload.pe), phoneLast4: String(payload.l4) };
   }
-
-  signEmailSignup(email: string, googleSubject?: string) {
-    return new SignJWT({ typ: 'email_signup', email, googleSubject })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime(`${SIGNUP_TTL_SECONDS}s`)
-      .sign(this.key);
-  }
-
-  async verifyEmailSignup(token: string) {
-    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
-    if (payload.typ !== 'email_signup' || typeof payload.email !== 'string') throw new Error('not an email signup token');
-    return { email: payload.email, googleSubject: typeof payload.googleSubject === 'string' ? payload.googleSubject : undefined };
-  }
-
-  signLineData(kind: 'line_state' | 'line_pending' | 'line_signup', data: Record<string, string>) {
-    return new SignJWT({ ...data, typ: kind }).setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt().setExpirationTime('5m').sign(this.key);
-  }
-
-  async verifyLineData(token: string, kind: 'line_state' | 'line_pending' | 'line_signup') {
-    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
-    if (payload.typ !== kind) throw new Error('invalid LINE token');
-    return payload;
-  }
 }

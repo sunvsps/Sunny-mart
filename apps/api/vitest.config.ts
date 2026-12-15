@@ -11,7 +11,6 @@ export default defineConfig({
       DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
       PHONE_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
       SMS_PROVIDER: 'console',
-      ENABLE_LEGACY_PHONE_LOGIN: 'true',
       DEFAULT_CONDO_ID: '00000000-0000-4000-8000-000000000002',
     },
   },

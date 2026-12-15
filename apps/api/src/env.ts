@@ -4,7 +4,6 @@ import { z } from 'zod';
 const key32 = z
   .string()
   .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded');
-const optionalSetting = <T extends z.ZodType>(schema: T) => z.preprocess((value) => value === '' ? undefined : value, schema.optional());
 
 // Match the legacy seed identifier mapped by the UUID migration.
 export const defaultCondoId = z.preprocess(
@@ -20,21 +19,12 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32),
   DATA_ENCRYPTION_KEY: key32,
   PHONE_HASH_KEY: key32,
-  GOOGLE_CLIENT_ID: optionalSetting(z.string().min(1)),
-  LINE_CHANNEL_ID: optionalSetting(z.string().min(1)),
-  LINE_CHANNEL_SECRET: optionalSetting(z.string().min(1)),
-  LINE_REDIRECT_URI: optionalSetting(z.string().url()),
-  BREVO_API_KEY: optionalSetting(z.string().min(1)),
-  BREVO_SENDER_EMAIL: optionalSetting(z.string().email()),
-  BREVO_SENDER_NAME: z.string().default('ตลาดลูกบ้าน'),
-  SMS_PROVIDER: z.enum(['console', 'disabled']).default('console'),
-  ENABLE_LEGACY_PHONE_LOGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SMS_PROVIDER: z.enum(['console']).default('console'),
   // Explicit opt-in for QA only. Keeps production cookie/CORS behavior while
   // allowing the console sender to return a test OTP before a real SMS gateway exists.
   QA_ALLOW_CONSOLE_SMS: z.string().default('false').transform((value) => value === 'true'),
   DEFAULT_CONDO_ID: defaultCondoId,
   UPLOAD_DIR: z.string().default('./uploads-dev'),
-  STORAGE_PROVIDER: z.enum(['auto', 'local', 'r2']).default('auto'),
   R2_ACCOUNT_ID: z.string().optional(),
   R2_BUCKET_NAME: z.string().optional(),
   R2_ENDPOINT: z.string().url().optional(),
@@ -58,10 +48,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');
   }
   const r2 = [parsed.data.R2_BUCKET_NAME, parsed.data.R2_ENDPOINT, parsed.data.R2_ACCESS_KEY_ID, parsed.data.R2_SECRET_ACCESS_KEY];
-  const line = [parsed.data.LINE_CHANNEL_ID, parsed.data.LINE_CHANNEL_SECRET, parsed.data.LINE_REDIRECT_URI];
-  if (line.some(Boolean) && line.some((value) => !value)) throw new Error('LINE Login requires channel ID, secret and redirect URI');
-  if (!!parsed.data.BREVO_API_KEY !== !!parsed.data.BREVO_SENDER_EMAIL) throw new Error('Brevo requires both BREVO_API_KEY and BREVO_SENDER_EMAIL');
-  if (parsed.data.STORAGE_PROVIDER !== 'local' && r2.some(Boolean) && r2.some((value) => !value)) throw new Error('R2 configuration must include all R2_* variables');
-  if (parsed.data.STORAGE_PROVIDER === 'r2' && r2.some((value) => !value)) throw new Error('STORAGE_PROVIDER=r2 requires all R2 storage variables');
+  if (r2.some(Boolean) && r2.some((value) => !value)) throw new Error('R2 configuration must include all R2_* variables');
   return parsed.data;
 }
