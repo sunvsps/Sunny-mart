@@ -38,3 +38,22 @@ LINE_REDIRECT_URI=https://your-web-host/api/auth/line/callback
 Register the exact callback URL in the channel's LINE Login settings. LINE recommends HTTPS for the callback. For local testing, use an HTTPS tunnel to the web proxy and set WEB_ORIGIN to that origin first. For production use the deployed HTTPS API/proxy callback and ensure WEB_ORIGIN starts with the web app's origin. The channel secret stays on the server. LINE uses an authorization code, state, nonce and PKCE. LINE accounts may add a verified email in the profile for password recovery.
 
 After changing the API environment, restart the API. Apply new migrations with `pnpm --filter @sunnymart/api db:deploy`. Google requires the same client ID in the API and web environments as described above.
+
+## Google button blocked by Content Security Policy
+
+The web build copies `public/_headers` into `dist/_headers`. Cloudflare Pages
+applies this file automatically. For a Node/Railway web service, build with
+`pnpm --filter @sunnymart/web build` and start with
+`pnpm --filter @sunnymart/web start`. The included static server applies
+the same global headers and revalidates the app shell and service worker.
+Vite preview does not apply the `_headers` file.
+
+If a reverse proxy or CDN sets its own CSP, update that policy as well.
+Multiple CSP headers are enforced together. The document response should
+allow `https://accounts.google.com/gsi/client` in `script-src`,
+`https://accounts.google.com/gsi/` in `frame-src`, and
+`https://accounts.google.com/gsi/style` in `style-src`.
+Register `https://talad-lukbaan.inzeniths.com` as an authorized JavaScript
+origin for the web client. Set the public `VITE_GOOGLE_CLIENT_ID` before
+building the web app and redeploy it. Verify the login page in DevTools
+after deployment.

@@ -17,7 +17,7 @@ import { Inbox, Conversation } from './ix/Sections';
 import { Market, MarketItem, MarketCart } from './ix/Market';
 import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
-import { MePage, PaymentSettingsPage } from './ix/Me';
+import { AccountSettingsPage, MePage, PaymentSettingsPage } from './ix/Me';
 import { NotificationsPage } from './ix/Notifications';
 import { MainOrdersPage } from './ix/Orders';
 import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
@@ -71,6 +71,7 @@ function Shell() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
+          <Route path="/me/account-settings" element={<AccountSettingsPage />} />
           <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
