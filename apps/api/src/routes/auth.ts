@@ -1,6 +1,8 @@
 import {
   OTP_RESEND_SECONDS,
   OTP_TTL_SECONDS,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
   otpRequestBody,
   otpVerifyBody,
   emailOtpRequestBody,
@@ -50,7 +52,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   };
   const emailKey = (email: string) => hmac(env.PHONE_HASH_KEY, `login-email:${email}`);
   const resetKey = (email: string) => hmac(env.PHONE_HASH_KEY, `password-reset:${email}`);
-  const passwordSchema = z.string().refine(validPassword, 'รหัสผ่านต้องมี 12–128 ตัวอักษร');
+  const passwordSchema = z.string().refine(validPassword, `รหัสผ่านต้องมี ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ตัวอักษร`);
   const lineCookie = (name: string, value: string, age: number) =>
     `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${env.NODE_ENV === 'production' ? '; Secure' : ''}`;
   const lineConfig = () => {
@@ -122,7 +124,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/password/login', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
     assertBrowserOrigin(req.headers.origin);
-    const { email, password } = emailOtpRequestBody.extend({ password: z.string().max(128) }).parse(req.body);
+    const { email, password } = emailOtpRequestBody.extend({ password: z.string().max(PASSWORD_MAX_LENGTH) }).parse(req.body);
     const user = await db.user.findUnique({ where: { email }, include: { condo: true } });
     if (!(await verifyPassword(password, user?.passwordHash ?? null)) || !user || user.status !== 'active' || !user.emailVerifiedAt)
       throw unauthorized('อีเมลหรือรหัสผ่านไม่ถูกต้อง');

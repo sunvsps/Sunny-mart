@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { InstallApp } from '../components/InstallApp';
 import { Ic, TileArt, art } from './icons';
 import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
 import type { PostCardDto } from './cards';
@@ -61,7 +62,15 @@ function FoodShopCard({ s }: { s: ShopCardDto }) {
 /** หน้าแรกของแอป: four small category buttons, then one side-swipe row per category. */
 export function HomePage() {
   const { me } = useAuth();
-  const { L } = useLang();
+  const { L, lang } = useLang();
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(() => {
+    try { return localStorage.getItem('install-banner-dismissed') === '1'; }
+    catch { return false; }
+  });
+  function dismissInstallBanner() {
+    setInstallBannerDismissed(true);
+    try { localStorage.setItem('install-banner-dismissed', '1'); } catch { /* Storage may be unavailable. */ }
+  }
   const nav = useNavigate();
   const [hm, setHm] = useState<'now' | 'round'>('now');
   const [q, setQ] = useState('');
@@ -112,6 +121,7 @@ export function HomePage() {
           {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
+      {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
           <button key={to} className={c} disabled={k === 'svc'} onClick={() => nav(to)}>

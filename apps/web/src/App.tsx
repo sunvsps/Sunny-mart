@@ -61,8 +61,7 @@ function Shell() {
     && loc.pathname !== '/board/new';
   if (!me && !publicPage) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   if (me && loc.pathname === '/login') {
-    const from = (loc.state as { from?: string } | null)?.from ?? new URLSearchParams(loc.search).get('returnTo') ?? undefined;
-    return <Navigate to={from?.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') ? from : '/'} replace />;
+    return <Navigate to="/" replace />;
   }
   return (
     <div id="app" style={showNav || ix ? undefined : { paddingBottom: 0 }}>

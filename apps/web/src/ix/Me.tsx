@@ -5,6 +5,7 @@ import { api, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { InstallApp } from '../components/InstallApp';
 import { Ic } from './icons';
 import { Avatar, Bar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
 
@@ -126,6 +127,7 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </Link>
+        <InstallApp lang={lang} variant="row" />
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />

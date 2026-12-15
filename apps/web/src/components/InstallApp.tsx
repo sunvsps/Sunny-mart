@@ -39,18 +39,18 @@ function isStandalone() {
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-export function InstallApp({ lang }: { lang: 'th' | 'en' }) {
+export function InstallApp({ lang, variant = 'link', onDismiss }: {
+  lang: 'th' | 'en'; variant?: 'link' | 'banner' | 'row'; onDismiss?: () => void;
+}) {
   const installState = useSyncExternalStore(subscribe, snapshot);
   const prompt = installState === true ? null : installState;
   const [standalone, setStandalone] = useState(isStandalone);
   const [open, setOpen] = useState(false);
-  const [shareUnavailable, setShareUnavailable] = useState(false);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'select'>('idle');
   const dialog = useRef<HTMLDialogElement>(null);
   const device = deviceKind();
   const en = lang === 'en';
   const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
-  const canOpenShare = device === 'ios' && !inApp && window.isSecureContext && typeof navigator.share === 'function';
   const url = window.location.origin + window.location.pathname;
 
   useEffect(() => {
@@ -66,27 +66,12 @@ export function InstallApp({ lang }: { lang: 'th' | 'en' }) {
     if (!open && el?.open) el.close();
   }, [open]);
 
-  function openGuide(unavailable = false) {
-    setShareUnavailable(unavailable);
+  function openGuide() {
     setCopyStatus('idle');
     setOpen(true);
   }
 
   async function install() {
-    if (canOpenShare) {
-      if (typeof navigator.share === 'function') {
-        try {
-          // Must run directly from the user's tap to retain user activation.
-          await navigator.share({ title: 'ตลาดลูกบ้าน', url });
-          return;
-        } catch (error) {
-          // Closing the native sheet is a normal user action.
-          if (error instanceof Error && error.name === 'AbortError') return;
-        }
-      }
-      openGuide(true);
-      return;
-    }
     if (device === 'ios') {
       openGuide();
       return;
@@ -125,21 +110,32 @@ export function InstallApp({ lang }: { lang: 'th' | 'en' }) {
         : ['เปิดหน้านี้บนมือถือ', 'iPhone ใช้ Safari → แชร์ ส่วน Android ใช้ Chrome → เมนู', 'เลือกเพิ่มไปยังหน้าจอโฮมหรือติดตั้งแอป']);
 
   return (
-    <section className="install-app">
-      <button type="button" className="install-app-trigger" onClick={() => void install()}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M12 6v8m-3-3 3 3 3-3M10 18h4" /></svg>
-        {canOpenShare ? (en ? 'Open share menu' : 'เปิดเมนูแชร์') : device === 'ios'
-          ? (en ? 'View home screen steps' : 'ดูวิธีเพิ่มไอคอนหน้าจอโฮม')
-          : (en ? 'Install app' : 'ติดตั้งแอป')}
+    <section className={'install-app install-app-' + variant}>
+      {variant === 'banner' && <>
+        <div className="install-app-banner-copy">
+          <b>{en ? 'Talad Luk Baan on your home screen' : 'ตลาดลูกบ้านบนหน้าจอมือถือ'}</b>
+          <small>{en ? 'Open the marketplace from your home screen anytime.' : 'เปิดใช้งานได้สะดวกจากหน้าจอหลัก'}</small>
+        </div>
+        {onDismiss && <button type="button" className="install-app-dismiss" aria-label={en ? 'Dismiss install banner' : 'ปิดแบนเนอร์ติดตั้ง'} onClick={onDismiss}>×</button>}
+      </>}
+      <button type="button" className={variant === 'link' ? 'install-app-card' : variant === 'row' ? 'li install-app-row-trigger' : 'install-app-trigger'} onClick={() => void install()}>
+        {variant === 'link' && <>
+          <span className="install-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M12 6v8m-3-3 3 3 3-3M10 18h4" /></svg>
+          </span>
+          <span className="install-card-copy">
+            <b>{en ? 'Install web app' : 'ติดตั้งเว็บแอป'}</b>
+            <small>{en ? 'Add Talad Luk Baan to your home screen' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ'}</small>
+          </span>
+          <span className="install-card-arrow" aria-hidden="true">›</span>
+        </>}
+        {variant === 'row' && <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M12 6v8m-3-3 3 3 3-3M10 18h4" /></svg>}
+        {variant === 'row' ? <span className="install-app-row-copy">
+          <b>{en ? 'Install web app' : 'ติดตั้งเว็บแอป'}</b>
+          <small>{en ? 'View home screen instructions' : 'ดูวิธีเพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ'}</small>
+        </span> : variant === 'banner' ? (en ? 'Install web app' : 'ติดตั้งเว็บแอป') : null}
+        {variant === 'row' && <span aria-hidden="true">›</span>}
       </button>
-      <p>{canOpenShare
-        ? (en ? 'Look for Add to Home Screen in the share sheet if available.' : 'มองหา Add to Home Screen ในเมนูแชร์ หากมีตัวเลือกนี้')
-        : device === 'ios' && !window.isSecureContext
-          ? (en ? 'Direct sharing requires HTTPS. Follow the Safari steps to add the icon.' : 'การเปิดเมนูแชร์จากเว็บต้องใช้ HTTPS ตอนนี้สามารถเพิ่มไอคอนผ่านเมนู Safari ได้')
-        : (en ? 'Add Talad Luk Baan to your home screen for quick access.' : 'เพิ่มตลาดลูกบ้านไว้หน้าจอมือถือ เพื่อเข้าใช้งานได้ง่ายขึ้น')}</p>
-      {canOpenShare && <button type="button" className="install-app-help" onClick={() => openGuide()}>
-        {en ? 'View Safari installation steps' : 'ดูวิธีเพิ่มลงหน้าจอโฮมใน Safari'}
-      </button>}
       <dialog ref={dialog} className="install-app-dialog" onClose={() => setOpen(false)}
         onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
         aria-labelledby="install-app-title">
@@ -149,7 +145,6 @@ export function InstallApp({ lang }: { lang: 'th' | 'en' }) {
             <button type="button" className="install-app-close" aria-label={en ? 'Close' : 'ปิด'} onClick={() => setOpen(false)}>×</button>
           </div>
           {inApp && <p>{en ? 'Open this link in Safari or Chrome using your browser menu.' : 'กรุณาเปิดลิงก์นี้ใน Safari หรือ Chrome จากเมนูของแอปที่ใช้อยู่'}</p>}
-          {shareUnavailable && <p role="status">{en ? 'The share menu could not be opened. Use these Safari steps instead.' : 'เปิดเมนูแชร์ไม่ได้ กรุณาทำตามขั้นตอนใน Safari ด้านล่าง'}</p>}
           {device === 'ios' ? <SafariInstallGuide en={en} onDone={() => setOpen(false)} /> : <ol>{steps.map((item) => <li key={item}>{item}</li>)}</ol>}
           {(device !== 'ios' || inApp) && <button type="button" className="install-app-trigger" onClick={() => void copyLink()}>
             {copyStatus === 'copied' ? (en ? 'Link copied' : 'คัดลอกลิงก์แล้ว') : (en ? 'Copy link' : 'คัดลอกลิงก์')}

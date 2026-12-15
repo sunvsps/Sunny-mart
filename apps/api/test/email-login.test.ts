@@ -43,7 +43,7 @@ describe('guest browsing and email login', () => {
   });
   it('registers a password, logs in, and resets it using email OTP', async () => {
     const email = 'password@example.com';
-    const password = 'a long test password';
+    const password = 'abc123';
     const request = await ctx.app.inject({ method: 'POST', url: '/auth/email/request', payload: { email } });
     const verified = await ctx.app.inject({ method: 'POST', url: '/auth/email/verify', payload: { email, code: request.json().devCode } });
     const registered = await ctx.app.inject({ method: 'POST', url: '/auth/email/register', payload: {
@@ -57,10 +57,12 @@ describe('guest browsing and email login', () => {
     expect((await login('incorrect password')).statusCode).toBe(401);
     expect((await login(password)).json().me.id).toBe(user.id);
     const reset = await ctx.app.inject({ method: 'POST', url: '/auth/password/reset/request', payload: { email } });
-    const changed = await ctx.app.inject({ method: 'POST', url: '/auth/password/reset/verify', payload: { email, code: reset.json().devCode, password: 'another long password' } });
+    const tooShort = await ctx.app.inject({ method: 'POST', url: '/auth/password/reset/verify', payload: { email, code: reset.json().devCode, password: 'abc12' } });
+    expect(tooShort.statusCode).toBe(400);
+    const changed = await ctx.app.inject({ method: 'POST', url: '/auth/password/reset/verify', payload: { email, code: reset.json().devCode, password: 'xyz789' } });
     expect(changed.statusCode).toBe(200);
     expect((await login(password)).statusCode).toBe(401);
-    expect((await login('another long password')).statusCode).toBe(200);
+    expect((await login('xyz789')).statusCode).toBe(200);
   });
 
   it('validates LINE state and creates a LINE account after token verification', async () => {

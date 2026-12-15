@@ -25,7 +25,7 @@ Google sign-in requires a Google-authoritative email for automatic linking. Othe
 
 ## Password and LINE login
 
-The login screen supports email/password, Google and LINE. Email signup verifies ownership with an OTP before completing the resident profile. Passwords must be 12–128 characters. Password recovery uses an email OTP and revokes refresh sessions. Existing Google accounts can set a password using Forgot password after email verification.
+The login screen supports email/password, Google and LINE. Email signup verifies ownership with an OTP before completing the resident profile. Passwords must be 6–128 characters. Password recovery uses an email OTP and revokes refresh sessions. Existing Google accounts can set a password using Forgot password after email verification.
 
 For LINE Login, create a LINE Login channel in the LINE Developers Console. Configure the API environment:
 
