@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { REPORT_REASONS, checkoutBody, type OrderDto } from '@sunnymart/shared';
+import { REPORT_REASONS, checkoutBody, promptPayPayload, type OrderDto } from '@sunnymart/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '../db.js';
@@ -51,15 +51,13 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   };
   const dto = async (req: FastifyRequest, id: string) => {
     const { o, role } = await loadOrder(req, id);
-    return toOrderDto(o, role);
+    return toOrderDto(o, role, new Date(), (value) => cipher.decrypt(value));
   };
   const paymentInfoOf = async (o: OrderFull) => {
     if (o.shopId) {
-      const shop = await db.shop.findUniqueOrThrow({
-        where: { id: o.shopId },
-        select: { paymentMethod: true, promptpayId: true, promptpayName: true, bankName: true, bankAccountName: true, bankAccountNo: true },
-      });
-      return { method: shop.paymentMethod, ...shop };
+      const shop = await db.shop.findUniqueOrThrow({ where: { id: o.shopId }, select: { paymentMethod: true, promptpayId: true, promptpayName: true, bankName: true, bankAccountName: true, bankAccountNo: true } });
+      if (shop.paymentMethod === 'external') throw badRequest('invalid_shop_payment', 'ร้านอาหารต้องตั้งค่า PromptPay หรือบัญชีธนาคาร');
+      return { ...shop, method: shop.paymentMethod };
     }
     const seller = await db.user.findUniqueOrThrow({ where: { id: sellerIdOf(o) } });
     if (!seller.promptpayId) throw badRequest('no_promptpay', 'ผู้ขายยังไม่ได้ตั้ง PromptPay');
@@ -139,6 +137,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
         const gpSatang = Math.round((subtotal * shop.gpBps) / 10_000);
         const payNow = !!round && shop.payFirst;
+        if (payNow && shop.paymentMethod === 'external') throw badRequest('invalid_shop_payment', 'ร้านอาหารต้องตั้งค่า PromptPay หรือบัญชีธนาคาร');
         const order = await tx.order.create({
           data: {
             condoId: buyer.condoId,
@@ -159,14 +158,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             items: { create: lines },
           },
         });
-        if (payNow) await ensurePayment(tx, order, {
-          method: shop.paymentMethod,
-          promptpayId: shop.promptpayId,
-          promptpayName: shop.promptpayName,
-          bankName: shop.bankName,
-          bankAccountName: shop.bankAccountName,
-          bankAccountNo: shop.bankAccountNo,
-        });
+        if (payNow) await ensurePayment(tx, order, { method: shop.paymentMethod === 'bank' ? 'bank' : 'promptpay', promptpayId: shop.promptpayId, promptpayName: shop.promptpayName, bankName: shop.bankName, bankAccountName: shop.bankAccountName, bankAccountNo: shop.bankAccountNo });
         await audit(tx, {
           condoId: buyer.condoId,
           actorId: buyer.id,
@@ -184,7 +176,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
     const orders = await db.order.findMany({ where: { id: { in: created } }, include: orderInclude, orderBy: { number: 'asc' } });
     reply.status(201);
-    return { checkoutId, orders: orders.map((o) => toOrderDto(o, 'buyer')) };
+    return { checkoutId, orders: orders.map((o) => toOrderDto(o, 'buyer', new Date(), (value) => cipher.decrypt(value))) };
   });
 
   // ───── lists ─────
@@ -225,7 +217,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       }),
       db.order.count({ where }),
     ]);
-    return { items: rows.map((o) => toOrderDto(o, q.scope)), page: q.page, pageSize: q.pageSize, total };
+    return { items: rows.map((o) => toOrderDto(o, q.scope, new Date(), (value) => cipher.decrypt(value))), page: q.page, pageSize: q.pageSize, total };
   });
 
   /** All food order conversations visible to this buyer or shop owner. */
@@ -299,7 +291,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         const qty = o.items.reduce((s, i) => s + i.qty, 0);
         const res = await tx.listing.updateMany({ where: { id: o.listingId, qty: { gte: qty } }, data: { qty: { decrement: qty } } });
         if (!res.count) throw conflict('out_of_stock', 'ของเหลือไม่พอ');
-        await tx.listing.updateMany({ where: { id: o.listingId, qty: 0, kind: 'used' }, data: { status: 'sold' } });
+        await tx.listing.updateMany({ where: { id: o.listingId, qty: 0 }, data: { status: 'sold' } });
       }
     });
     await logStatus(req, o, 'order.accept', { status: 'accepted', prepMinutes });
@@ -323,17 +315,50 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (o.status !== 'accepted') throw conflict('bad_state', 'ต้องรับออเดอร์ก่อนวางของ');
     const { file, fields } = await readImageUpload(req);
     const slot = z.string().trim().min(1, 'กรุณาใส่เลขช่อง').max(20).parse(fields.slot ?? '');
+    const marketPay = o.listingId ? z.object({
+      method: z.enum(['promptpay', 'bank_transfer', 'external']).optional(),
+      promptpayId: z.string().trim().max(40).optional(),
+      bankName: z.string().trim().max(80).optional(),
+      bankAccountName: z.string().trim().max(100).optional(),
+      bankAccountNumber: z.string().trim().max(40).optional(),
+      instructions: z.string().trim().max(300).optional(),
+    }).parse(Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'slot'))) : null;
     const key = await storage.put('private', file!.ext, file!.data);
     const now = new Date();
     const requestPay = !o.roundId; // rounds notify everyone in one tap later
-    const paymentInfo = await paymentInfoOf(o);
+    const paymentInfo = o.listingId ? null : await paymentInfoOf(o);
     await db.$transaction(async (tx) => {
       await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot } });
       await tx.order.update({
         where: { id: o.id },
         data: { status: 'dropped', slot, droppedAt: now, ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}) },
       });
-      await ensurePayment(tx, o, paymentInfo);
+      if (o.listingId && marketPay) {
+        const sellerId = sellerIdOf(o);
+        const saved = await tx.user.findUniqueOrThrow({ where: { id: sellerId } });
+        const method = marketPay.method ?? (saved.promptpayId ? 'promptpay' : saved.bankAccountEnc ? 'bank_transfer' : 'external');
+        const dbMethod = method === 'bank_transfer' ? 'bank' : method;
+        let qrPayload: string | null = null;
+        let instructions = marketPay.instructions ?? null;
+        if (method === 'promptpay') {
+          const id = marketPay.promptpayId || saved.promptpayId;
+          if (!id) throw badRequest('payment_details_required', 'กรุณากรอกพร้อมเพย์รับเงิน');
+          if (marketPay.promptpayId) await tx.user.update({ where: { id: sellerId }, data: { promptpayId: marketPay.promptpayId } });
+          qrPayload = promptPayPayload(id, o.totalSatang);
+          instructions = `PromptPay: ${id}`;
+        } else if (method === 'bank_transfer') {
+          const bankName = marketPay.bankName || saved.bankName;
+          const accountName = marketPay.bankAccountName || saved.bankAccountName;
+          const accountNumber = marketPay.bankAccountNumber || (saved.bankAccountEnc ? cipher.decrypt(saved.bankAccountEnc) : '');
+          if (!bankName || !accountName || !accountNumber) throw badRequest('payment_details_required', 'กรุณากรอกข้อมูลบัญชีธนาคารให้ครบ');
+          if (marketPay.bankName || marketPay.bankAccountName || marketPay.bankAccountNumber) await tx.user.update({ where: { id: sellerId }, data: { bankName, bankAccountName: accountName, bankAccountEnc: cipher.encrypt(accountNumber) } });
+          instructions = `โอนเข้าธนาคาร ${bankName}\nชื่อบัญชี ${accountName}\nเลขที่บัญชี ${accountNumber}`;
+        } else {
+          instructions = instructions || 'ผู้ซื้อและผู้ขายนัดหมายวิธีโอนเงินกันเอง';
+        }
+        const encryptedInstructions = instructions ? cipher.encrypt(instructions) : null;
+        await tx.payment.upsert({ where: { orderId: o.id }, create: { orderId: o.id, amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions }, update: { amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions } });
+      } else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
       await maybeComplete(tx, o.id);
     });
     await logStatus(req, o, 'order.drop', { status: 'dropped', slot });
@@ -422,7 +447,6 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get('/orders/:id/photo', async (req, reply) => {
     const { o, role } = await loadOrder(req, (req.params as { id: string }).id);
     if (role === 'admin') throw forbidden('use_admin', 'แอดมินดูผ่านหน้าแอดมิน');
-    if (o.status === 'completed' && o.endedAt && o.endedAt.getTime() + CHAT_TTL_MS <= Date.now()) throw notFound('รูปหลักฐานหมดอายุแล้ว');
     if (!o.deliveryPhoto) throw notFound('ยังไม่มีรูป');
     const data = await storage.get(o.deliveryPhoto.photoUrl);
     if (!data) throw notFound('ไม่พบรูป');

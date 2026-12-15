@@ -1,19 +1,26 @@
-import { ZONE_LABELS, formatBaht, formatThaiTime, type OrderDto } from '@sunnymart/shared';
-import { useState } from 'react';
+import { ZONE_LABELS, formatBaht, type OrderDto } from '@sunnymart/shared';
+import { useEffect, useState } from 'react';
 import { api, upload } from '../lib/api';
 import { useAction, useNow } from '../lib/hooks';
 import { dropText } from './OrderBits';
-import { AuthImage, DeliveryPhotoButton, PhotoPicker, Sheet } from './ui';
+import { AuthImage, PhotoPicker, Sheet } from './ui';
 
 const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
 export function SellerOrderActions({ order, onChange }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean }) {
   const { busy, run } = useAction();
-  const [viewPhoto, setViewPhoto] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [slot, setSlot] = useState(order.slot ?? '');
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [method, setMethod] = useState<'promptpay' | 'bank_transfer' | 'external'>('promptpay');
+  const [payment, setPayment] = useState({ promptpayId: '', bankName: '', bankAccountName: '', bankAccountNumber: '', instructions: '' });
+  useEffect(() => {
+    if (order.listing) void api<typeof payment & { promptpayId: string | null }>('/me/payment-settings').then((saved) => {
+      setPayment({ promptpayId: saved.promptpayId ?? '', bankName: saved.bankName ?? '', bankAccountName: saved.bankAccountName ?? '', bankAccountNumber: saved.bankAccountNumber ?? '', instructions: '' });
+      if (!saved.promptpayId && saved.bankAccountNumber) setMethod('bank_transfer');
+    }).catch(() => undefined);
+  }, [order.listing]);
   const now = useNow(1000);
   const act = (path: string, body?: object, ok?: string) => run(async () => onChange(await api<OrderDto>(`/orders/${order.id}/${path}`, { body: body ?? {} })), ok).catch(() => undefined);
 
@@ -58,19 +65,29 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           </>
         )}
         <label>รูปถ่ายของที่วาง</label>
-        <div className="delivery-photo-controls">
-          <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture compact label="ถ่ายรูป / เลือกรูป" />
-          {photo && <button type="button" className="btn g" onClick={() => setViewPhoto(true)}>ดูรูป</button>}
-        </div>
-        <Sheet open={viewPhoto} onClose={() => setViewPhoto(false)} title="รูปของที่วาง">
-          {photo && <img className="delivery-photo-preview" src={photo.url} alt="รูปของที่วางก่อนส่ง" />}
-        </Sheet>
+        <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture />
+        {order.listing && <>
+          <label htmlFor={`payment-${order.id}`}>แจ้งวิธีรับเงิน</label>
+          <select id={`payment-${order.id}`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <option value="promptpay">พร้อมเพย์</option>
+            <option value="bank_transfer">บัญชีธนาคาร</option>
+            <option value="external">นัดโอนกันเองนอกรอบ</option>
+          </select>
+          {method === 'promptpay' && <input inputMode="numeric" placeholder="เบอร์หรือเลขพร้อมเพย์" value={payment.promptpayId} onChange={(e) => setPayment({ ...payment, promptpayId: e.target.value })} />}
+          {method === 'bank_transfer' && <>
+            <input placeholder="ธนาคาร" value={payment.bankName} onChange={(e) => setPayment({ ...payment, bankName: e.target.value })} />
+            <input placeholder="ชื่อบัญชี" value={payment.bankAccountName} onChange={(e) => setPayment({ ...payment, bankAccountName: e.target.value })} />
+            <input inputMode="numeric" placeholder="เลขที่บัญชี" value={payment.bankAccountNumber} onChange={(e) => setPayment({ ...payment, bankAccountNumber: e.target.value })} />
+          </>}
+          {method === 'external' && <input placeholder="รายละเอียดนัดโอน (ถ้ามี)" value={payment.instructions} onChange={(e) => setPayment({ ...payment, instructions: e.target.value })} />}
+          <small className="meta">ข้อมูลที่กรอกจะบันทึกไว้ใน “ฉัน” เพื่อใช้ครั้งต่อไป</small>
+        </>}
         <div style={{ height: 10 }} />
         <button
           className="btn y"
           disabled={busy || !ready}
           onClick={() =>
-            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้' })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
+            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้', ...(order.listing ? { method, ...payment } : {}) })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
           }
         >
           {!ready ? 'ถ่ายรูปและใส่เลขช่องก่อน' : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}
@@ -106,7 +123,9 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
             <div className="box">
               <b>วางของไว้ที่ {dropText(order)}</b>
               {order.deliveryPhotoUrl && (
-                <DeliveryPhotoButton path={order.deliveryPhotoUrl} />
+                <div className="zph" style={{ marginTop: 8 }}>
+                  <AuthImage path={order.deliveryPhotoUrl} alt="รูปของที่วาง" />
+                </div>
               )}
               <p className="meta">
                 {!order.payRequestedAt
@@ -134,18 +153,6 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
       </>
     );
   }
-  if (order.status === 'completed')
-    return (
-      <>
-        {order.deliveryPhotoUrl && (
-          <div className="box">
-            <b>ของวางไว้ที่ {dropText(order)}</b>
-            <DeliveryPhotoButton path={order.deliveryPhotoUrl} />
-            {order.droppedAt && <div className="meta">วางเมื่อ {formatThaiTime(order.droppedAt)}</div>}
-          </div>
-        )}
-        <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว</p>
-      </>
-    );
+  if (order.status === 'completed') return <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว</p>;
   return null;
 }

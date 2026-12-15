@@ -88,7 +88,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
       })),
       promptpayId: shop.promptpayId,
       promptpayName: shop.promptpayName,
-      paymentMethod: shop.paymentMethod,
+      paymentMethod: shop.paymentMethod === 'bank' ? 'bank' : 'promptpay',
       bankName: shop.bankName,
       bankAccountName: shop.bankAccountName,
       bankAccountNo: shop.bankAccountNo,

@@ -1,16 +1,17 @@
 import type { Me, OtpRequestResponse } from '@sunnymart/shared';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic } from './icons';
-import { Avatar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
+import { Avatar, Bar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
 
 type Otp = { k: 'phone' | 'email'; step: 1 | 2; v: string; dev?: string };
 type ReportRow = { id: string; reason: string; detail: string | null; status: string; result: string | null; createdAt: string };
 type Trust = { phoneVerified: boolean; completedOrders: number; completedBookings: number; reviews: number; openReports: number };
+type PaymentSettings = { promptpayId: string | null; bankName: string | null; bankAccountName: string | null; bankAccountNumber: string };
 
 /** หน้า "ฉัน": name, photo (cropped), phone with SMS OTP, email with email OTP, language, delete profile. */
 export function MePage() {
@@ -26,6 +27,7 @@ export function MePage() {
   const [confirm, setConfirm] = useState('');
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
+  const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
   if (!me) return null;
 
   const sendOtp = () =>
@@ -116,6 +118,14 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
+        <Link className="li" to="/me/payment-settings">
+          <Ic n="bank" />
+          <div className="b">
+            {L('ข้อมูลรับเงินจากการซื้อขาย', 'Marketplace payment details')}
+            <small>{paymentSettings.data?.promptpayId || paymentSettings.data?.bankAccountNumber ? L('ตั้งค่าแล้ว · แตะเพื่อแก้ไข', 'Set up · Tap to edit') : L('ยังไม่ได้ตั้งค่า · แตะเพื่อตั้งค่า', 'Not set up · Tap to set up')}</small>
+          </div>
+          <Ic n="chev" />
+        </Link>
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />
@@ -264,4 +274,34 @@ export function MePage() {
       </Sheet>
     </Ix>
   );
+}
+
+export function PaymentSettingsPage() {
+  const nav = useNavigate();
+  const { L } = useLang();
+  const { busy, run } = useAction();
+  const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
+  const [pay, setPay] = useState<PaymentSettings>({ promptpayId: '', bankName: '', bankAccountName: '', bankAccountNumber: '' });
+  useEffect(() => { if (paymentSettings.data) setPay(paymentSettings.data); }, [paymentSettings.data]);
+
+  return <Ix>
+    <Bar title={L('ข้อมูลรับเงิน', 'Payment details')} back="/me" />
+    <div className="section-body payment-settings-page">
+      <p className="hint">{L('ใช้ตอนลงขายและส่งข้อมูลให้ผู้ซื้อในออเดอร์ ข้อมูลบัญชีเก็บแบบเข้ารหัส', 'Used for marketplace listings and shared with buyers in an order. Bank details are encrypted.')}</p>
+      {paymentSettings.error && <p className="err">{paymentSettings.error}</p>}
+      <label className="l" htmlFor="me-promptpay">{L('พร้อมเพย์', 'PromptPay')}</label>
+      <input id="me-promptpay" inputMode="numeric" placeholder={L('เบอร์มือถือหรือเลขพร้อมเพย์', 'Mobile number or PromptPay ID')} value={pay.promptpayId ?? ''} onChange={(e) => setPay({ ...pay, promptpayId: e.target.value })} />
+      <label className="l" htmlFor="me-bank">{L('ธนาคาร', 'Bank')}</label>
+      <input id="me-bank" placeholder={L('ชื่อธนาคาร', 'Bank name')} value={pay.bankName ?? ''} onChange={(e) => setPay({ ...pay, bankName: e.target.value })} />
+      <label className="l" htmlFor="me-account-name">{L('ชื่อบัญชี', 'Account name')}</label>
+      <input id="me-account-name" placeholder={L('ชื่อเจ้าของบัญชี', 'Account holder')} value={pay.bankAccountName ?? ''} onChange={(e) => setPay({ ...pay, bankAccountName: e.target.value })} />
+      <label className="l" htmlFor="me-account-number">{L('เลขที่บัญชี', 'Account number')}</label>
+      <input id="me-account-number" inputMode="numeric" placeholder={L('เลขที่บัญชี', 'Account number')} value={pay.bankAccountNumber} onChange={(e) => setPay({ ...pay, bankAccountNumber: e.target.value })} />
+      <button className="btn y" style={{ marginTop: 10 }} disabled={busy || paymentSettings.loading} onClick={() => run(async () => {
+        const saved = await api<PaymentSettings>('/me/payment-settings', { method: 'PUT', body: { ...pay, promptpayId: pay.promptpayId?.trim() || null, bankName: pay.bankName?.trim() || null, bankAccountName: pay.bankAccountName?.trim() || null, bankAccountNumber: pay.bankAccountNumber?.trim() || null } });
+        setPay(saved);
+        nav('/me');
+      }, L('บันทึกข้อมูลรับเงินแล้ว', 'Payment details saved')).catch(() => undefined)}>{L('บันทึกข้อมูลรับเงิน', 'Save payment details')}</button>
+    </div>
+  </Ix>;
 }

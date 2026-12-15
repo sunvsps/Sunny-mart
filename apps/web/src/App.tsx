@@ -17,10 +17,10 @@ import { Inbox, Conversation } from './ix/Sections';
 import { Market, MarketItem, MarketCart } from './ix/Market';
 import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
-import { MePage } from './ix/Me';
+import { MePage, PaymentSettingsPage } from './ix/Me';
 import { NotificationsPage } from './ix/Notifications';
 import { MainOrdersPage } from './ix/Orders';
-import { ListingPage, SellNewPage } from './pages/Listings';
+import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
 import { OrderPage } from './pages/Order';
 import { OrdersPage } from './pages/Orders';
@@ -36,7 +36,7 @@ import { ShopSettingsPage } from './pages/seller/Settings';
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
 const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
-const IX = /^\/($|orders$|me$|notifications$|market|svc|board)/;
+const IX = /^\/($|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
 
 function Shell() {
   const loc = useLocation();
@@ -63,6 +63,7 @@ function Shell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
+          <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
           <Route path="/market" element={<Market />} />
@@ -96,6 +97,7 @@ function Shell() {
           <Route path="/order/:id" element={<OrderPage />} />
           <Route path="/listing/:id" element={<ListingPage />} />
           <Route path="/sell/new" element={<SellNewPage />} />
+          <Route path="/sell/edit/:id" element={<SellEditPage />} />
           <Route path="/seller" element={<MyShopPage />} />
           <Route path="/seller/settings" element={<ShopSettingsPage />} />
           <Route path="/seller/menu" element={<MenuManagePage />} />

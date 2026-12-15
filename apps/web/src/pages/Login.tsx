@@ -67,7 +67,7 @@ export function LoginPage() {
         </div>
         <div className="logo">
           <IconSun />
-          {en ? 'SunnyMart' : 'ตลาดลูกบ้าน'}
+          {en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}
         </div>
         <div className="condo">{en ? CONDO_NAME : 'Life Sathorn Sierra คอนโด'}</div>
         <h1>{head.h}</h1>
@@ -155,7 +155,7 @@ function PhoneStep(props: { phone: string; setPhone: (v: string) => void; busy: 
       <button className="btn y" disabled={props.busy} style={{ marginTop: 14 }}>
         {props.busy ? (en ? 'Sending code…' : 'กำลังส่งรหัส…') : (en ? 'Get OTP' : 'ขอรหัส OTP')}
       </button>
-      <p className="note" style={{ textAlign: 'center' }}>{en ? 'Verify your phone with an OTP and start using SunnyMart right away.' : 'ยืนยันเบอร์ด้วย OTP แล้วใช้ได้ทันที ไม่ต้องรอแอดมินอนุมัติ'}</p>
+      <p className="note" style={{ textAlign: 'center' }}>{en ? 'Verify your phone with an OTP and start using Talad Luk Baan right away.' : 'ยืนยันเบอร์ด้วย OTP แล้วใช้ได้ทันที ไม่ต้องรอแอดมินอนุมัติ'}</p>
     </form>
   );
 }
@@ -264,7 +264,7 @@ function ProfileStep(props: {
         </span>
       </label>
       <button className="btn y" disabled={props.busy || !consent}>
-        {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using SunnyMart' : 'เริ่มใช้ ตลาดลูกบ้าน')}
+        {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using Talad Luk Baan' : 'เริ่มใช้ ตลาดลูกบ้าน')}
       </button>
     </form>
   );
