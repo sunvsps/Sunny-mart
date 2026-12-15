@@ -4,6 +4,7 @@ import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE
 import { api, apiUrl } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
+import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
 import { Bar, Ix } from './kit';
@@ -14,6 +15,7 @@ type Line = { id: string; title: string; price: number; qty: number; zone: Zone 
 const LISTING_STATUS_LABEL = { active: 'กำลังขาย', pending: 'มีคนจอง', sold: 'ขายแล้ว', closed: 'ไม่แสดง', hidden: 'ลบแล้ว' } as const;
 const CONDITION_LABEL = { new: 'ของใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ' } as const;
 export function Market({ mine = false }: { mine?: boolean }) {
+  const requireLogin = useLoginGate();
   const { L } = useLang(),
     { run, busy } = useAction();
   const [q, set] = useState(''),
@@ -55,7 +57,7 @@ export function Market({ mine = false }: { mine?: boolean }) {
             ['favorite', 'ถูกใจ', 'Favorites'],
           ] as const
         ).map(([k, t, en]) => (
-          <button key={k} className={'chip ' + (filter === k ? 'on' : '')} onClick={() => choose(k)}>
+            <button key={k} className={'chip ' + (filter === k ? 'on' : '')} onClick={() => { if (k !== 'favorite' || requireLogin()) choose(k); }}>
             {L(t, en)}
           </button>
         ))}
@@ -98,6 +100,7 @@ export function MarketItem() {
   const { id } = useParams(),
     location = useLocation(),
     { me } = useAuth(),
+    requireLogin = useLoginGate(),
     { L, lang } = useLang(),
     nav = useNavigate(),
     { busy, run } = useAction();
@@ -144,7 +147,7 @@ export function MarketItem() {
             <h2>{l.title}</h2>
             <b className="price">{formatBaht(l.priceSatang)}</b>
             <div className="listing-interest-row">
-              {l.seller.id !== me?.id && <button type="button" className={`favorite-action ${favorite ? 'on' : ''}`} aria-pressed={favorite} disabled={busy} onClick={toggleFavorite}><Ic n={favorite ? 'heartF' : 'heart'} />{favorite ? L('ถูกใจแล้ว', 'Saved') : L('เก็บไว้ดู', 'Save')}</button>}
+              {l.seller.id !== me?.id && <button type="button" className={`favorite-action ${favorite ? 'on' : ''}`} aria-pressed={favorite} disabled={busy} onClick={() => { if (requireLogin()) toggleFavorite(); }}><Ic n={favorite ? 'heartF' : 'heart'} />{favorite ? L('ถูกใจแล้ว', 'Saved') : L('เก็บไว้ดู', 'Save')}</button>}
               <span>{interestCount} {L('คนสนใจ', 'interested')}</span>
             </div>
             <span>
@@ -201,7 +204,7 @@ export function MarketItem() {
                   className="btn y"
                   disabled={busy || qty > l.qty || !l.pickup.includes(zone)}
                   onClick={() =>
-                    run(async () => {
+                    requireLogin() && run(async () => {
                       const o = await api<OrderDto>('/listings/' + id + '/order', { body: { qty, zone } });
                       remove(l.id);
                       nav('/order/' + o.id);

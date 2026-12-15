@@ -52,7 +52,7 @@ describe('phone OTP signup and login', () => {
     const user = await ctx.db.user.findFirstOrThrow();
     expect(user.phoneEnc).not.toContain('812345678');
     expect(user.phoneHash).toBe(hmac(ctx.env.PHONE_HASH_KEY, '+66812345678'));
-    expect(ctx.app.deps.cipher.decrypt(user.phoneEnc)).toBe('+66812345678');
+    expect(ctx.app.deps.cipher.decrypt(user.phoneEnc!)).toBe('+66812345678');
   });
 
   it('logs an existing resident straight in, whatever format the number is typed in', async () => {

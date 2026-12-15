@@ -5,6 +5,7 @@ import { api, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { InstallApp } from '../components/InstallApp';
 import { Ic } from './icons';
 import { Avatar, Bar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
 
@@ -101,9 +102,9 @@ export function MePage() {
         <button className="li" onClick={() => setOtp({ k: 'phone', step: 1, v: '' })}>
           <Ic n="phone" />
           <div className="b">
-            {L('เบอร์โทร', 'Phone')} <span className="pill ok">{L('ยืนยันแล้ว', 'Verified')}</span>
+            {L('เบอร์โทร', 'Phone')} {me.phoneMasked !== '—' && <span className="pill ok">{L('ยืนยันแล้ว', 'Verified')}</span>}
             <small>
-              {me.phoneMasked} · {L('แก้แล้วส่ง OTP ทาง SMS', 'Changes need an SMS OTP')}
+              {me.phoneMasked === '—' ? L('เพิ่มเบอร์โทร', 'Add a phone number') : me.phoneMasked} · {L('ยืนยันด้วย OTP ทาง SMS', 'Requires an SMS OTP')}
             </small>
           </div>
           <Ic n="chev" />
@@ -126,6 +127,7 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </Link>
+        <InstallApp lang={lang} variant="row" />
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />
