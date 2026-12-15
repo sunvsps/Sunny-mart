@@ -24,8 +24,6 @@ export function MePage() {
   const [name, setName] = useState('');
   const [otp, setOtp] = useState<Otp | null>(null);
   const [code, setCode] = useState('');
-  const [del, setDel] = useState(false);
-  const [confirm, setConfirm] = useState('');
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
@@ -127,7 +125,6 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </Link>
-        <InstallApp lang={lang} variant="row" />
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />
@@ -135,23 +132,20 @@ export function MePage() {
             <Ic n="chev" />
           </Link>
         )}
+        <Link className="li" to="/me/account-settings">
+          <Ic n="lock" />
+          <div className="b">
+            {L('ตั้งค่าบัญชี', 'Account settings')}
+            <small>{L('จัดการบัญชีของคุณ', 'Manage your account')}</small>
+          </div>
+          <Ic n="chev" />
+        </Link>
+        <InstallApp lang={lang} variant="row" />
         <button className="li" onClick={() => void signOut()}>
           <Ic n="back" />
           <div className="b">{L('ออกจากระบบ', 'Sign out')}</div>
         </button>
-        <button
-          className="li red"
-          onClick={() => {
-            setConfirm('');
-            setDel(true);
-          }}
-        >
-          <Ic n="trash" />
-          <div className="b">
-            {L('ลบโปรไฟล์', 'Delete profile')}
-            <small style={{ color: 'var(--mut)' }}>{L('ลบบัญชีและข้อมูลส่วนตัวถาวร', 'Permanently remove your account')}</small>
-          </div>
-        </button>
+
       </div>
       <Footer items={MAIN_NAV} />
 
@@ -237,43 +231,7 @@ export function MePage() {
         ) : null}
       </Sheet>
 
-      <Sheet open={del} onClose={() => setDel(false)}>
-        <h2 style={{ color: 'var(--acc)' }}>{L('ลบโปรไฟล์ถาวร?', 'Delete profile permanently?')}</h2>
-        <ul style={{ paddingLeft: 20, margin: '8px 0' }}>
-          <li>{L('ลบชื่อ รูป เบอร์ อีเมล และห้อง', 'Removes name, photo, phone, email, room')}</li>
-          <li>{L('ปิดร้านทุกหมวดของคุณ', 'Closes all your shops')}</li>
-          <li>{L('ออเดอร์ที่ค้างต้องจบก่อนถึงลบได้', 'Open orders must finish first')}</li>
-        </ul>
-        <label className="l" htmlFor="dc">
-          {L('พิมพ์คำว่า ลบ เพื่อยืนยัน', 'Type DELETE to confirm')}
-        </label>
-        <input id="dc" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        <br />
-        <br />
-        <div className="btns">
-          <button className="btn g" onClick={() => setDel(false)}>
-            {L('ไม่ลบ', 'Keep')}
-          </button>
-          <button
-            className="btn r"
-            disabled={busy}
-            onClick={() => {
-              const v = confirm.trim();
-              if (v !== 'ลบ' && v.toUpperCase() !== 'DELETE') {
-                toast(L('พิมพ์คำว่า ลบ ก่อน', 'Type DELETE first'), 'error');
-                return;
-              }
-              void run(async () => {
-                await api('/me/delete', { body: { confirm: v } });
-                setDel(false);
-                await signOut();
-              }, L('ลบโปรไฟล์แล้ว', 'Profile deleted')).catch(() => undefined);
-            }}
-          >
-            {L('ลบโปรไฟล์', 'Delete')}
-          </button>
-        </div>
-      </Sheet>
+
     </Ix>
   );
 }
@@ -305,5 +263,68 @@ export function PaymentSettingsPage() {
         nav('/me');
       }, L('บันทึกข้อมูลรับเงินแล้ว', 'Payment details saved')).catch(() => undefined)}>{L('บันทึกข้อมูลรับเงิน', 'Save payment details')}</button>
     </div>
+  </Ix>;
+}
+
+export function AccountSettingsPage() {
+  const { me, signOut } = useAuth();
+  const { L } = useLang();
+  const { busy, run } = useAction();
+  const [del, setDel] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  if (!me) return null;
+
+  return <Ix>
+    <Bar title={L('ตั้งค่าบัญชี', 'Account settings')} back="/me" />
+    <div className="section-body">
+      <p className="hint">{L('จัดการข้อมูลบัญชีของคุณ', 'Manage your account information')}</p>
+      <div className="lst">
+        <button className="li red" onClick={() => { setConfirm(''); setDel(true); }}>
+          <Ic n="trash" />
+          <div className="b">
+            {L('ลบโปรไฟล์', 'Delete profile')}
+            <small style={{ color: 'var(--mut)' }}>{L('ลบบัญชีและข้อมูลส่วนตัวถาวร', 'Permanently remove your account')}</small>
+          </div>
+          <Ic n="chev" />
+        </button>
+      </div>
+    </div>
+      <Sheet open={del} onClose={() => setDel(false)}>
+        <h2 style={{ color: 'var(--acc)' }}>{L('ลบโปรไฟล์ถาวร?', 'Delete profile permanently?')}</h2>
+        <ul style={{ paddingLeft: 20, margin: '8px 0' }}>
+          <li>{L('ลบชื่อ รูป เบอร์ อีเมล และห้อง', 'Removes name, photo, phone, email, room')}</li>
+          <li>{L('ปิดร้านทุกหมวดของคุณ', 'Closes all your shops')}</li>
+          <li>{L('ออเดอร์ที่ค้างต้องจบก่อนถึงลบได้', 'Open orders must finish first')}</li>
+        </ul>
+        <label className="l" htmlFor="dc">
+          {L('พิมพ์คำว่า ลบ เพื่อยืนยัน', 'Type DELETE to confirm')}
+        </label>
+        <input id="dc" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <br />
+        <br />
+        <div className="btns">
+          <button className="btn g" onClick={() => setDel(false)}>
+            {L('ไม่ลบ', 'Keep')}
+          </button>
+          <button
+            className="btn r"
+            disabled={busy || !(confirm.trim() === 'ลบ' || confirm.trim().toUpperCase() === 'DELETE')}
+            onClick={() => {
+              const v = confirm.trim();
+              if (v !== 'ลบ' && v.toUpperCase() !== 'DELETE') {
+                toast(L('พิมพ์คำว่า ลบ ก่อน', 'Type DELETE first'), 'error');
+                return;
+              }
+              void run(async () => {
+                await api('/me/delete', { body: { confirm: v } });
+                setDel(false);
+                await signOut();
+              }, L('ลบโปรไฟล์แล้ว', 'Profile deleted')).catch(() => undefined);
+            }}
+          >
+            {L('ลบโปรไฟล์', 'Delete')}
+          </button>
+        </div>
+      </Sheet>
   </Ix>;
 }
