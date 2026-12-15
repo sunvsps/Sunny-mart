@@ -492,3 +492,37 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .delivery-photo-preview,.fx .delivery-photo-view img{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:12px}
 .fx .order-evidence{flex:0 0 100%}
 .fx .order-evidence .btn{width:100%;margin-top:0}
+
+/* Account access */
+.fx .login-screen{min-height:100vh;padding:26px 16px 32px;background:
+  radial-gradient(circle at 0 0,#ccefdc 0,transparent 38%),
+  radial-gradient(circle at 100% 35%,#d4eef0 0,transparent 39%),
+  radial-gradient(circle at 50% 100%,#d5f1df 0,transparent 35%),#f4f6f4;color:#24322c}
+.fx .login-intro{position:relative;text-align:center;padding:14px 8px 20px}
+.fx .login-language{position:absolute;right:0;top:8px}
+.fx .login-language button{border:1px solid #d8e6dc;border-radius:999px;background:#ffffffb8;padding:6px 10px;font-size:12px;cursor:pointer}
+.fx .login-brand{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 4px;border-radius:20px;background:#05b962;color:white}
+.fx .login-brand svg{width:36px;height:36px}
+.fx .login-brand-name{font:600 15px Prompt,Sarabun,sans-serif;color:#276348}
+.fx .login-intro h1{font-size:34px;line-height:1.2;margin:12px 0 4px}
+.fx .login-intro p{margin:0;color:#53675b;font-size:16px}
+.fx .login-panel{background:#ffffffc9;border:1px solid #fff;border-radius:25px;padding:20px;box-shadow:0 8px 30px #315c4210}
+.fx .login-panel label{font-size:15px;font-weight:600;margin:8px 0 5px}
+.fx .login-panel input:not([type=checkbox]):not([type=radio]){border:1px solid #d6e1da;background:#fff;border-radius:13px;padding:12px 14px;min-height:48px}
+.fx .login-panel input:focus-visible,.fx .login-panel button:focus-visible{outline:2px solid #07874a;outline-offset:2px}
+.fx .login-password{position:relative}
+.fx .login-password input{padding-right:65px!important}
+.fx .login-password button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#46705a;font-size:13px;cursor:pointer}
+.fx .login-primary{width:100%;min-height:48px;border:0;border-radius:13px;background:#06ad58;color:#fff;font:600 17px Prompt,Sarabun,sans-serif;cursor:pointer;margin-top:14px}
+.fx .login-primary:disabled,.fx .login-social:disabled{opacity:.55;cursor:not-allowed}
+.fx .login-text-link{display:block;margin:8px 0 0 auto;background:none;border:0;color:#087744;font-size:14px;cursor:pointer}
+.fx .login-divider{display:flex;align-items:center;gap:10px;color:#68756d;font-size:14px;margin:18px 0 12px}
+.fx .login-divider::before,.fx .login-divider::after{content:"";height:1px;background:#d9e2dc;flex:1}
+.fx .login-providers{display:grid;gap:10px}
+.fx .login-social{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;border:1px solid #d6e1da;border-radius:13px;background:#fff;color:#26362c;font-size:15px;font-weight:600;cursor:pointer}
+.fx .login-social b{color:#06a951}
+.fx .google-mark{font-size:20px;font-weight:800;color:#4285f4}
+.fx .login-hint{font-size:12px;color:#65736b;margin:8px 0}
+.fx .login-signup{text-align:center;margin:18px 0 8px;font-size:15px}
+.fx .login-signup button,.fx .login-back{color:#087744;font-weight:700;background:none;border:0;cursor:pointer}
+.fx .login-back{display:block;text-align:center;font-size:14px;text-decoration:none}

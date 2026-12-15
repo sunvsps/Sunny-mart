@@ -1,3 +1,4 @@
+import { useLoginGate } from '../lib/login-gate';
 import { useState, useEffect, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ThreadDto, ThreadMessageDto } from '@sunnymart/shared';
@@ -52,6 +53,7 @@ export function useBasket<T extends { id: string }>(section: Section) {
   return { items, add, remove };
 }
 export function ChatButton({ section, id }: { section: Section; id: string }) {
+  const requireLogin = useLoginGate();
   const { L } = useLang(),
     nav = useNavigate(),
     { run, busy } = useAction();
@@ -60,7 +62,7 @@ export function ChatButton({ section, id }: { section: Section; id: string }) {
       className="btn g"
       disabled={busy}
       onClick={() =>
-        run(async () => {
+        requireLogin() && run(async () => {
           const t = await api<ThreadDto>('/threads', { body: { kind: section === 'svc' ? 'service' : 'market', subjectId: id } });
           nav('/' + section + '/chat/' + t.id);
         }).catch(() => {})

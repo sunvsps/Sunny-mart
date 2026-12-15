@@ -15,16 +15,16 @@ import {
 
 const listQuery = z.object({ mode: z.enum(['now', 'round']).optional(), q: z.string().trim().max(50).optional() });
 
-/** Buyer-facing browsing. Anyone logged in can browse shops in their condo. */
+/** Public shop browsing uses the configured condo for guests. */
 export const shopRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
-  app.addHook('preHandler', app.authenticate);
+  app.addHook('preHandler', app.browseAuthenticate);
 
   app.get('/shops', async (req) => {
     const { mode, q } = listQuery.parse(req.query);
     const shops = await db.shop.findMany({
       where: {
-        condoId: req.user!.condoId,
+        condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID,
         owner: { status: 'active' },
         ...(mode ? { mode } : {}),
         ...(q
@@ -44,7 +44,7 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
   app.get('/shops/:id', async (req): Promise<ShopDetailDto> => {
     const { id } = req.params as { id: string };
     const shop = await db.shop.findFirst({
-      where: { id, condoId: req.user!.condoId },
+      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' } },
       include: {
         ...shopCardInclude,
         menuItems: { where: { archivedAt: null }, include: menuInclude, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
@@ -90,7 +90,7 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
   app.get('/shops/:id/reviews', async (req) => {
     const { id } = req.params as { id: string };
     const shop = await db.shop.findFirst({
-      where: { id, condoId: req.user!.condoId },
+      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' } },
       select: { id: true },
     });
     if (!shop) throw notFound('ไม่พบร้านนี้');
