@@ -145,14 +145,14 @@
 .ix .market-favorite svg{width:20px;height:20px}
 .ix .market-favorite.on{color:#d93a22}
 .ix .market-favorite:disabled{opacity:.55;cursor:wait}
-.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .ix .grid .market-card-wrap>.card .b{padding:6px 8px 7px}
 .ix .sk{display:block;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:topic-shimmer 1.25s ease-in-out infinite}
 .ix .sk-line{height:13px;border-radius:7px;margin:6px 0 0;width:88%}
 .ix .sk-line.price{width:42%;height:15px;margin-top:2px}
 .ix .sk-line.short{width:55%;margin-bottom:8px}
 .ix .sk-img{width:100%;aspect-ratio:1.56}
-.ix .market-skeleton .sk-img{aspect-ratio:4/5}
+.ix .market-skeleton .sk-img{aspect-ratio:1}
 .ix .market-skeleton{max-height:calc(100dvh - 150px);overflow:hidden}
 .ix .home-page .strip.hi .card>.sk-img{aspect-ratio:1.28}
 .ix .sk-strip{overflow:hidden}
