@@ -22,7 +22,7 @@ import { badRequest, forbidden, unauthorized } from '../lib/errors.js';
 import { otpService } from '../lib/otp.js';
 import { verifyGoogleCredential } from '../lib/google.js';
 import { hashPassword, validPassword, verifyPassword } from '../lib/password.js';
-import { exchangeLineCode, lineAuthorizeUrl, newLineState } from '../lib/line.js';
+import { exchangeLineCode, LineLoginError, lineAuthorizeUrl, newLineState } from '../lib/line.js';
 import { issueSession, rotateSession, revokeSession } from '../lib/session.js';
 import { toMe } from './me.js';
 
@@ -74,20 +74,33 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get('/line/callback', async (req, reply) => {
-    const redirect = (status: string, returnTo = '/') => reply.redirect(`${webOrigin}/#/login?${new URLSearchParams({ line: status, returnTo })}`);
+    const redirect = (status: string, returnTo = '/', reason?: string) => reply.redirect(
+      `${webOrigin}/#/login?${new URLSearchParams({ line: status, returnTo, ...(reason ? { reason } : {}) })}`,
+    );
     const stateCookie = cookieValueFor(req.headers.cookie, 'sm_line_state');
     reply.header('set-cookie', lineCookie('sm_line_state', '', 0));
+    let stage = 'invalid_response';
     try {
+      if ((req.query as { error?: string }).error) {
+        req.log.info({ stage: 'authorization_denied' }, 'LINE login unsuccessful');
+        return redirect('error', '/', 'authorization_denied');
+      }
       const query = z.object({ code: z.string().min(1), state: z.string().min(1) }).parse(req.query);
+      stage = 'state_expired';
       const data = z.object({ state: z.string(), nonce: z.string(), verifier: z.string(), returnTo: z.string() })
         .parse(await tokens.verifyLineData(stateCookie ?? '', 'line_state'));
+      stage = 'state_mismatch';
       if (query.state !== data.state) throw new Error('LINE state mismatch');
+      stage = 'token_exchange';
       const subject = await exchangeLineCode(lineConfig(), query.code, data.verifier, data.nonce);
+      stage = 'session_creation';
       const pending = await tokens.signLineData('line_pending', { subject });
       reply.header('set-cookie', lineCookie('sm_line_pending', pending, 300));
       return redirect('ready', safeReturn(data.returnTo));
-    } catch {
-      return redirect('error');
+    } catch (err) {
+      const reason = err instanceof LineLoginError ? err.stage : stage;
+      req.log.warn({ stage: reason }, 'LINE login unsuccessful');
+      return redirect('error', '/', reason);
     }
   });
 

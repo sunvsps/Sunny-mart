@@ -12,7 +12,7 @@ import { BrowsePage, SearchPage } from './pages/Browse';
 import { ChatPage } from './pages/Chat';
 import { FoodHomePage } from './pages/FoodHome';
 import { FoodChatPage } from './pages/FoodChat';
-import { Board, NewPost, Topic } from './ix/Board';
+import { Board, EditPost, NewPost, Topic } from './ix/Board';
 import { Inbox, Conversation } from './ix/Sections';
 import { Market, MarketItem, MarketCart } from './ix/Market';
 import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
@@ -92,6 +92,7 @@ function Shell() {
           ))}
           <Route path="/board" element={<Board />} />
           <Route path="/board/new" element={<NewPost />} />
+          <Route path="/board/:id/edit" element={<EditPost />} />
           <Route path="/board/:id" element={<Topic />} />
           <Route path="/food" element={<FoodHomePage />} />
           <Route path="/food/orders" element={<OrdersPage />} />
