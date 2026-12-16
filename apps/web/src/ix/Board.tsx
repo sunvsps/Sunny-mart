@@ -1,11 +1,12 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { PostCardDto, PostDetailDto } from '@sunnymart/shared';
+import type { PostCardDto, PostDetailDto, PostTag } from '@sunnymart/shared';
 import { api, apiUrl, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { useLoginGate } from '../lib/login-gate';
+import { useAuth } from '../lib/auth';
 import { Avatar, Bar, Ix, useAgo } from './kit';
 import { PostRow, TAGS, TagChip } from './cards';
 
@@ -94,9 +95,74 @@ export function NewPost() {
     </Ix>
   );
 }
+export function EditPost() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const { L } = useLang();
+  const { run, busy } = useAction();
+  const path = '/posts/' + id;
+  const { data: post, error } = useApi<PostDetailDto>(path);
+  const [tag, setTag] = useState<PostTag>('q');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [savedPhotos, setSavedPhotos] = useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = useState<{ blob: Blob; url: string }[]>([]);
+  const [initializedPostId, setInitializedPostId] = useState('');
+
+  useEffect(() => {
+    if (!post || initializedPostId === post.id) return;
+    setTag(post.tag);
+    setTitle(post.title);
+    setBody(post.body);
+    setSavedPhotos(post.photoUrls);
+    setInitializedPostId(post.id);
+  }, [post, initializedPostId]);
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    run(async () => {
+      const photoUrls = [...savedPhotos];
+      for (const photo of newPhotos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+      await api(path, { method: 'PUT', body: { tag, title, body, photoUrls } });
+      nav('/board/' + id, { replace: true });
+    }, L('บันทึกการแก้ไขแล้ว', 'Changes saved')).catch(() => {});
+  };
+
+  if (error) return <Ix><Bar back="/board" title={L('แก้ไขกระทู้', 'Edit post')} /><div className="pad">{error}</div></Ix>;
+  if (!post || initializedPostId !== post.id) return <Ix><Bar back="/board" title={L('แก้ไขกระทู้', 'Edit post')} /><div className="pad" aria-busy="true">{L('กำลังโหลด…', 'Loading…')}</div></Ix>;
+
+  return (
+    <Ix>
+      <Bar back={'/board/' + id} title={L('แก้ไขกระทู้', 'Edit post')} />
+      <form className="section-body" onSubmit={submit}>
+        <select aria-label={L('หมวด', 'Topic')} value={tag} onChange={(e) => setTag(e.target.value as PostTag)}>
+          {TAGS.map(([key, thai, english]) => <option key={key} value={key}>{L(thai, english)}</option>)}
+        </select>
+        <input maxLength={120} required placeholder={L('หัวข้อกระทู้', 'Title')} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <textarea rows={8} maxLength={5000} placeholder={L('รายละเอียด', 'Details')} value={body} onChange={(e) => setBody(e.target.value)} />
+        <label className="forum-upload">📷 {L('เพิ่มรูปประกอบกระทู้ (ไม่เกิน 4 รูป)', 'Add photos (up to 4)')}
+          <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+            const slots = Math.max(0, 4 - savedPhotos.length - newPhotos.length);
+            const picked = [...(e.target.files ?? [])].slice(0, slots);
+            const next = await Promise.all(picked.map(async (file) => { const blob = await compressImage(file); return { blob, url: URL.createObjectURL(blob) }; }));
+            setNewPhotos((rows) => [...rows, ...next]);
+            e.target.value = '';
+          }} />
+        </label>
+        {!!(savedPhotos.length || newPhotos.length) && <div className="post-photos">
+          {savedPhotos.map((url) => <div className="post-photo-edit" key={url}><img src={apiUrl(url)} alt={L('รูปประกอบกระทู้', 'Post photo')} /><button type="button" className="btn g sm" disabled={busy} onClick={() => setSavedPhotos((rows) => rows.filter((item) => item !== url))}>{L('เอารูปออก', 'Remove photo')}</button></div>)}
+          {newPhotos.map((photo) => <div className="post-photo-edit" key={photo.url}><img src={photo.url} alt={L('รูปใหม่', 'New photo')} /><button type="button" className="btn g sm" disabled={busy} onClick={() => { URL.revokeObjectURL(photo.url); setNewPhotos((rows) => rows.filter((item) => item.url !== photo.url)); }}>{L('เอารูปออก', 'Remove photo')}</button></div>)}
+        </div>}
+        <button disabled={busy || !title.trim()} className="btn y">{busy ? L('กำลังบันทึก…', 'Saving…') : L('บันทึกการแก้ไข', 'Save changes')}</button>
+      </form>
+    </Ix>
+  );
+}
 export function Topic() {
   const requireLogin = useLoginGate();
+  const { me } = useAuth();
   const { id } = useParams(),
+    nav = useNavigate(),
     { L } = useLang(),
     ago = useAgo(),
     { busy, run } = useAction();
@@ -132,6 +198,13 @@ export function Topic() {
         <div className="section-body topic-detail">
           <article className="topic-post">
             <TagChip k={p.tag} />
+            {p.author.id === me?.id && <div className="post-owner-actions">
+              <Link className="btn g sm" to={`/board/${id}/edit`}>{L('แก้ไขกระทู้', 'Edit post')}</Link>
+              <button type="button" className="btn g sm post-delete" disabled={busy} onClick={() => {
+                if (!window.confirm(L('ลบกระทู้นี้ใช่ไหม? กระทู้จะหายจากหน้าสาธารณะ', 'Delete this post? It will be removed from public view.'))) return;
+                void run(async () => { await api(path, { method: 'DELETE' }); nav('/board', { replace: true }); }, L('ลบกระทู้แล้ว', 'Post deleted')).catch(() => {});
+              }}>{L('ลบกระทู้', 'Delete post')}</button>
+            </div>}
             <h1>{p.title}</h1>
             <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{ago(p.createdAt)}</small></div></div>
             {p.body && <p className="topic-post-body">{p.body}</p>}

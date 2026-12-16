@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { notify } from '../lib/notifications.js';
+import { audit } from '../lib/audit.js';
 
 const person = { select: { id: true, nickname: true } };
 const idOf = (params: unknown) => z.object({ id: z.string() }).parse(params).id;
@@ -86,6 +87,43 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/posts', async (req) => db.post.create({ data: { ...postBody.parse(req.body), authorId: req.user!.id } }));
+  app.put('/posts/:id', async (req) => {
+    const id = idOf(req.params);
+    const body = postBody.parse(req.body);
+    const before = await db.post.findFirst({ where: { id, authorId: req.user!.id, deletedAt: null } });
+    if (!before) throw notFound();
+    const post = await db.post.update({ where: { id }, data: body });
+    await audit(db, {
+      condoId: req.user!.condoId,
+      actorId: req.user!.id,
+      action: 'post.update',
+      targetType: 'post',
+      targetId: id,
+      before: { title: before.title, tag: before.tag },
+      after: { title: post.title, tag: post.tag },
+      ip: req.ip,
+    });
+    return post;
+  });
+  app.delete('/posts/:id', async (req) => {
+    const id = idOf(req.params);
+    const before = await db.post.findFirst({ where: { id, authorId: req.user!.id, deletedAt: null } });
+    if (!before) throw notFound();
+    await db.$transaction(async (tx) => {
+      await tx.post.update({ where: { id }, data: { deletedAt: new Date() } });
+      await audit(tx, {
+        condoId: req.user!.condoId,
+        actorId: req.user!.id,
+        action: 'post.delete',
+        targetType: 'post',
+        targetId: id,
+        before: { title: before.title, tag: before.tag },
+        after: { deleted: true },
+        ip: req.ip,
+      });
+    });
+    return { ok: true };
+  });
   const postInclude = (userId?: string) => ({
     author: person,
     likes: { where: { userId: userId ?? '00000000-0000-0000-0000-000000000000' }, select: { userId: true } },
@@ -102,7 +140,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       .object({ sort: z.enum(['hot', 'new']).default('new'), limit: z.coerce.number().int().min(1).max(100).default(100) })
       .parse(req.query);
     const rows = await db.post.findMany({
-      where: visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID),
+      where: { deletedAt: null, ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
       include: postInclude(req.user?.id),
       orderBy: sort === 'hot' ? [{ likes: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }] : { createdAt: 'desc' },
       take: limit,
@@ -111,7 +149,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
-      where: { id: idOf(req.params), ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
+      where: { id: idOf(req.params), deletedAt: null, ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
       include: { ...postInclude(req.user?.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
@@ -119,7 +157,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
   app.post('/posts/:id/comments', async (req) => {
     const postId = idOf(req.params);
-    if (!(await db.post.findFirst({ where: { id: postId, ...visible(req.user!.condoId) } }))) throw notFound();
+    if (!(await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } }))) throw notFound();
     const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
     const fields = commentBody.parse(req.body);
     if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null }, select: { id: true } })) {
@@ -132,7 +170,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.put('/posts/:id/like', async (req) => {
     const postId = idOf(req.params),
       userId = req.user!.id;
-    if (!(await db.post.findFirst({ where: { id: postId, ...visible(req.user!.condoId) } }))) throw notFound();
+    if (!(await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } }))) throw notFound();
     const { liked } = z.object({ liked: z.boolean() }).parse(req.body);
     if (liked) await db.postLike.upsert({ where: { postId_userId: { postId, userId } }, create: { postId, userId }, update: {} });
     else await db.postLike.deleteMany({ where: { postId, userId } });

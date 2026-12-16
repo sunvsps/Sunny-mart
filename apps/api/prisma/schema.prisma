@@ -152,6 +152,7 @@ model Post {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
+ deletedAt DateTime? @map("deleted_at")
  comments Comment[]
  likes PostLike[]
  reports Report[]

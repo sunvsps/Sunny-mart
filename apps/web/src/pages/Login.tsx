@@ -106,6 +106,14 @@ function GoogleButton({ onCredential }: { onCredential: (credential: string) => 
 
 let lineCompletion: Promise<OtpVerifyResponse> | null = null;
 
+const lineFailureMessages: Record<string, [string, string]> = {
+  authorization_denied: ['ยกเลิกการอนุญาต LINE กรุณาลองใหม่', 'LINE authorization was cancelled. Please try again.'],
+  state_expired: ['เซสชัน LINE หมดเวลา หรือเบราว์เซอร์ไม่ส่งคุกกี้ กรุณาลองใหม่', 'The LINE session expired or its cookie was unavailable. Please try again.'],
+  state_mismatch: ['ตรวจสอบเซสชัน LINE ไม่สำเร็จ กรุณาเริ่มเข้าสู่ระบบใหม่', 'The LINE session could not be verified. Please start again.'],
+  token_exchange: ['แลกเปลี่ยนข้อมูลเข้าสู่ระบบกับ LINE ไม่สำเร็จ กรุณาลองใหม่', 'LINE sign-in exchange failed. Please try again.'],
+  token_verification: ['ยืนยันข้อมูลบัญชี LINE ไม่สำเร็จ กรุณาลองใหม่', 'LINE identity verification failed. Please try again.'],
+};
+
 function PasswordInput({ value, onChange, id, autoComplete = 'current-password' }: {
   value: string; onChange: (value: string) => void; id: string; autoComplete?: string;
 }) {
@@ -135,6 +143,8 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const params = new URLSearchParams(location.search);
   const lineStatus = params.get('line');
+  const lineReason = params.get('reason') ?? '';
+  const lineFailure = lineFailureMessages[lineReason]?.[en ? 1 : 0];
   useEffect(() => {
     if (resendIn <= 0) return;
     const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
@@ -150,7 +160,8 @@ export function LoginPage() {
     if (lineStatus !== 'ready') return;
     let active = true;
     setBusy(true);
-    lineCompletion ??= api<OtpVerifyResponse>('/auth/line/complete', { body: {} }, false);
+    lineCompletion ??= api<OtpVerifyResponse>('/auth/line/complete', { body: {} }, false)
+      .finally(() => { lineCompletion = null; });
     lineCompletion.then((res) => { if (active) completionRef.current(res, 'line'); })
       .catch((e) => { if (active) setError(e instanceof ApiFailure ? e.message : 'LINE Login failed'); })
       .finally(() => { if (active) setBusy(false); });
@@ -254,7 +265,7 @@ export function LoginPage() {
           signIn(res, res.me);
         })} />}
         {step !== 'login' && <button type="button" className="login-text-link" onClick={() => switchStep('login')}>{en ? 'Back to log in' : 'กลับเข้าสู่ระบบ'}</button>}
-        {(error || lineStatus === 'error') && <div className="ban" role="alert">{error || (en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่')}</div>}
+        {(error || lineStatus === 'error') && <div className="ban" role="alert">{error || lineFailure || (en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่')}</div>}
       </section>
       </div>
     </div>
