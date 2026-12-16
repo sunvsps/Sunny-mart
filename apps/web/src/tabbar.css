@@ -23,6 +23,7 @@
 .has-unread .meta{color:var(--ink)}
 /* A page's own fixed action bar (.foot / .cartbar) sits above the footer instead of covering it. */
 body:has(.nav.tabbar) .fx :is(.foot,.cartbar){bottom:calc(70px + env(safe-area-inset-bottom));border-bottom:1px solid var(--line)}
+body:has(.nav.tabbar) .fx{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body:has(.nav.tabbar):has(.fx :is(.foot,.cartbar)) .fx{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 /* Empty state with an icon, a line of help and one action, shown in the page flow. */
 :is(.fx,.ix) .empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px 24px}

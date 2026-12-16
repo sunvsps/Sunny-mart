@@ -120,6 +120,7 @@
 .ix .sec>h2{font-size:18px;margin:14px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
 .ix .sec>h2 button{border:0;background:none;color:var(--mut);font:14px Sarabun;cursor:pointer}
 .ix .home-page .sec>h2 .home-more{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:#edfafa;color:#17664d;font:28px/1 Sarabun,sans-serif}
+.ix .home-page{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .ix .strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
 .ix .strip>*{flex:0 0 72%;scroll-snap-align:start}
 .ix .card{background:var(--card);border:1px solid var(--line);border-radius:16px;cursor:pointer;text-align:start;padding:0;width:100%;overflow:hidden;display:block;color:var(--ink)}
