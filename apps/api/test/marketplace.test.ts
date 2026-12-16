@@ -103,6 +103,13 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect((await buyer.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
     await seller.call('GET', `/orders/${order.id}/messages`);
     expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    // Chat photos are served only to the buyer and the shop of this order.
+    const photo = (await buyer.upload(`/orders/${order.id}/messages/photo`)).json();
+    expect(photo.photoUrl).toMatch(new RegExp(`^/orders/${order.id}/messages/photos/`));
+    expect((await seller.call('GET', photo.photoUrl)).statusCode).toBe(200);
+    const stranger = await resident(ctx.app, '0899999999', 'Stranger', 'A-0101');
+    expect((await stranger.call('GET', photo.photoUrl)).statusCode).toBe(404);
+    expect((await stranger.call('GET', '/files/chat/' + photo.photoUrl.split('/').pop())).statusCode).toBe(404);
     const done = (await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json();
     expect(done.status).toBe('completed');
     const msg = await ctx.db.chatMessage.findFirstOrThrow();
