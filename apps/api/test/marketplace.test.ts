@@ -42,6 +42,21 @@ describe('seller setup', () => {
     expect(shop.menu[0].name).toBe('กะเพราหมูสับ');
   });
 
+  it('saves a shop bio and shows it to buyers', async () => {
+    const { seller } = await sellerWithMenu();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    expect((await seller.call('GET', '/my/shop')).json().bio).toBeNull();
+    const res = await seller.call('PATCH', '/my/shop', { bio: '  ทำเองทุกวัน ไม่ใส่ผงชูรส  ' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    // A patch that leaves bio out keeps it
+    await seller.call('PATCH', '/my/shop', { payFirst: true });
+    const buyer = await resident(ctx.app, '0822222222', 'มะลิ', 'A-0501');
+    expect((await buyer.call('GET', `/shops/${shopId}`)).json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    expect((await seller.call('PATCH', '/my/shop', { bio: 'ก'.repeat(301) })).statusCode).toBe(400);
+    expect((await seller.call('PATCH', '/my/shop', { bio: '' })).json().bio).toBeNull();
+  });
+
   it('warns about banned items until the seller confirms', async () => {
     const { seller } = await sellerWithMenu();
     const beer = { ...kaprao, name: 'เบียร์เย็น ๆ', optionGroups: [] };
@@ -97,6 +112,19 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
 
     // Seller confirms → completed; chat gets a 12h expiry.
     await buyer.call('POST', `/orders/${order.id}/messages`, { text: 'วางช่องไหนครับ' });
+    // The shop sees one unread message until it opens the chat.
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 1 });
+    expect((await seller.call('GET', '/orders/chats')).json()[0]).toMatchObject({ unread: 1 });
+    expect((await buyer.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    await seller.call('GET', `/orders/${order.id}/messages`);
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    // Chat photos are served only to the buyer and the shop of this order.
+    const photo = (await buyer.upload(`/orders/${order.id}/messages/photo`)).json();
+    expect(photo.photoUrl).toMatch(new RegExp(`^/orders/${order.id}/messages/photos/`));
+    expect((await seller.call('GET', photo.photoUrl)).statusCode).toBe(200);
+    const stranger = await resident(ctx.app, '0899999999', 'Stranger', 'A-0101');
+    expect((await stranger.call('GET', photo.photoUrl)).statusCode).toBe(404);
+    expect((await stranger.call('GET', '/files/chat/' + photo.photoUrl.split('/').pop())).statusCode).toBe(404);
     const done = (await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json();
     expect(done.status).toBe('completed');
     const msg = await ctx.db.chatMessage.findFirstOrThrow();

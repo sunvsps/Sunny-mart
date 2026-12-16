@@ -27,13 +27,6 @@ export const fileRoutes: FastifyPluginAsync = async (app) => {
       .send(data);
   });
 
-  app.get('/files/chat/:name', { preHandler: app.authenticate }, async (req, reply) => {
-    const { name } = z.object({ name: z.string().regex(/^[\w-]+\.(jpg|png|webp|heic)$/) }).parse(req.params);
-    const data = await storage.get(`private/${name}`);
-    if (!data) throw notFound('ไม่พบรูป');
-    return reply.header('content-type', MIME_BY_EXT[name.split('.').pop()!] ?? 'image/jpeg').header('cache-control', 'private, no-store').send(data);
-  });
-
   app.get('/files/sample/menu.svg', async (_req, reply) =>
     reply.header('content-type', 'image/svg+xml').header('cache-control', 'public, max-age=86400').send(SAMPLE_MENU_SVG),
   );

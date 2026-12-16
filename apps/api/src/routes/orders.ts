@@ -26,6 +26,9 @@ const sellerTabs = {
   done: { status: { in: ['completed', 'cancelled', 'rejected'] } },
 } satisfies Record<string, Prisma.OrderWhereInput>;
 
+/** Where an order chat photo is served (checked against the order, see the route below). */
+const chatPhotoUrl = (orderId: string, key: string) => `/orders/${orderId}/messages/photos/${key.split('/').pop()}`;
+
 export const orderRoutes: FastifyPluginAsync = async (app) => {
   const { db, storage, cipher } = app.deps;
   app.addHook('preHandler', app.authenticate);
@@ -238,6 +241,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { placedAt: 'desc' },
       take: 100,
     });
+    const unread = await db.chatMessage.groupBy({
+      by: ['orderId'],
+      where: { orderId: { in: rows.map((o) => o.id) }, senderId: { not: me }, readAt: null, ...chatLive },
+      _count: { _all: true },
+    });
+    const unreadOf = new Map(unread.map((u) => [u.orderId, u._count._all]));
     return rows
       .map((o) => {
         const role = viewerRole(o, req.user!);
@@ -257,6 +266,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             sentAt: message.sentAt.toISOString(),
             mine: message.senderId === me,
           },
+          unread: unreadOf.get(o.id) ?? 0,
         };
       })
       .filter((chat): chat is NonNullable<typeof chat> => chat !== null)
@@ -471,7 +481,18 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
     const msgs = await db.chatMessage.findMany({ where: { orderId: o.id }, orderBy: { sentAt: 'asc' }, take: 500 });
     await db.chatMessage.updateMany({ where: { orderId: o.id, senderId: { not: req.user!.id }, readAt: null }, data: { readAt: new Date() } });
-    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, photoUrl: m.photoKey ? `/files/chat/${m.photoKey.split('/').pop()}` : null, sentAt: m.sentAt.toISOString(), readAt: m.readAt?.toISOString() ?? null, mine: m.senderId === req.user!.id }));
+    return msgs.map((m) => ({ id: m.id, senderId: m.senderId, text: m.text, photoUrl: m.photoKey ? chatPhotoUrl(o.id, m.photoKey) : null, sentAt: m.sentAt.toISOString(), readAt: m.readAt?.toISOString() ?? null, mine: m.senderId === req.user!.id }));
+  });
+
+  /** A photo sent in an order chat, only for the buyer and the shop of that order. */
+  app.get('/orders/:id/messages/photos/:name', async (req, reply) => {
+    const { id, name } = z.object({ id: z.string(), name: z.string().regex(/^[\w-]+\.(jpg|png|webp|heic)$/) }).parse(req.params);
+    const { o, role } = await loadOrder(req, id);
+    if (role === 'admin') throw forbidden('private_chat', 'แชทเป็นเรื่องระหว่างผู้ซื้อกับร้าน');
+    const m = await db.chatMessage.findFirst({ where: { orderId: o.id, photoKey: `private/${name}` } });
+    const data = m && (await storage.get(m.photoKey!));
+    if (!data) throw notFound('ไม่พบรูป');
+    return reply.header('content-type', MIME_BY_EXT[name.split('.').pop()!] ?? 'image/jpeg').header('cache-control', 'private, no-store').send(data);
   });
 
   app.post('/orders/:id/messages', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -494,7 +515,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const key = await storage.put('private', file!.ext, file!.data);
     const m = await db.chatMessage.create({ data: { orderId: o.id, senderId: req.user!.id, text: '', photoKey: key, expiresAt: o.endedAt ? new Date(o.endedAt.getTime() + CHAT_TTL_MS) : null } });
     reply.status(201);
-    return { id: m.id, senderId: m.senderId, text: '', photoUrl: `/files/chat/${key.split('/').pop()}`, sentAt: m.sentAt.toISOString(), readAt: null, mine: true };
+    return { id: m.id, senderId: m.senderId, text: '', photoUrl: chatPhotoUrl(o.id, key), sentAt: m.sentAt.toISOString(), readAt: null, mine: true };
   });
 
   // ───── reviews (UC-17) and reports ─────

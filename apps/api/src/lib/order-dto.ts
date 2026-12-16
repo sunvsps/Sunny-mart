@@ -3,7 +3,7 @@ import type { Prisma, User } from '../db.js';
 
 export const orderInclude = {
   shop: { select: { id: true, name: true, mode: true, ownerId: true, owner: { select: { id: true, nickname: true } } } },
-  listing: { select: { id: true, title: true, sellerId: true, seller: { select: { id: true, nickname: true } } } },
+  listing: { select: { id: true, title: true, kind: true, photoUrls: true, sellerId: true, seller: { select: { id: true, nickname: true } } } },
   round: { select: { id: true, name: true, deliverAt: true } },
   buyer: { select: { id: true, nickname: true, building: true, room: true } },
   items: true,
@@ -46,7 +46,7 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
     cancelledAt: o.cancelledAt?.toISOString() ?? null,
     readyBy: o.acceptedAt && o.prepMinutes ? new Date(o.acceptedAt.getTime() + o.prepMinutes * 60_000).toISOString() : null,
     shop: o.shop ? { id: o.shop.id, name: o.shop.name, mode: o.shop.mode } : null,
-    listing: o.listing ? { id: o.listing.id, title: o.listing.title } : null,
+    listing: o.listing ? { id: o.listing.id, title: o.listing.title, kind: o.listing.kind, photoUrl: o.listing.photoUrls[0] ?? null } : null,
     round: o.round ? { id: o.round.id, name: o.round.name, deliverAt: o.round.deliverAt.toISOString() } : null,
     buyer: o.buyer,
     seller,

@@ -7,7 +7,7 @@ import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
 import { Ic } from './icons';
-import { Avatar, Bar, Footer, Ix, MAIN_NAV, PhotoCrop, Sheet } from './kit';
+import { Avatar, Bar, Ix, MainFooter, PhotoCrop, Sheet } from './kit';
 
 type Otp = { k: 'phone' | 'email'; step: 1 | 2; v: string; dev?: string };
 type ReportRow = { id: string; reason: string; detail: string | null; status: string; result: string | null; createdAt: string };
@@ -147,7 +147,7 @@ export function MePage() {
         </button>
 
       </div>
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
 
       <PhotoCrop
         open={crop}

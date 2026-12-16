@@ -1,10 +1,12 @@
 /* Shared building blocks for the main ตลาดลูกบ้าน screens (prototype index.html). */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
-import { Ic, type IcName } from './icons';
+import { Ic } from './icons';
+import { type NavIconName } from '../components/navIcons';
+import { TabBar, useToPayCount } from '../components/TabBar';
 
 /** Page root for the main screens: scopes main.css. */
 export const Ix = ({ children }: { children: ReactNode }) => <div className="ix">{children}</div>;
@@ -27,31 +29,27 @@ export function Bar({ title, back, right, sub }: { title: ReactNode; back: strin
   );
 }
 
-type NavItem = [to: string, icon: IcName, th: string, en: string, badge?: number];
+type NavItem = [to: string, icon: NavIconName, th: string, en: string, badge?: number];
 
 /** Footer for each section (prototype `NAVS`). */
-export function Footer({ items }: { items: NavItem[] }) {
+export function Footer({ items, label }: { items: NavItem[]; label?: string }) {
   const { L } = useLang();
-  const nav = useNavigate();
-  const here = useLocation().pathname;
-  return (
-    <nav className="nav" style={{ gridTemplateColumns: `repeat(${items.length},1fr)` }}>
-      {items.map(([to, icon, th, en, badge]) => (
-        <button key={to} className={here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined} onClick={() => nav(to)}>
-          <Ic n={icon} />
-          {!!badge && <span className="bdg">{badge}</span>}
-          <span>{L(th, en)}</span>
-        </button>
-      ))}
-    </nav>
-  );
+  return <TabBar label={label ?? L('เมนูหลัก', 'Main menu')} tabs={items.map(([to, icon, th, en, badge]) => ({ to, icon, label: L(th, en), badge }))} />;
 }
 
-export const MAIN_NAV: NavItem[] = [
-  ['/', 'home', 'หน้าแรก', 'Home'],
-  ['/orders', 'list', 'รายการ', 'Orders'],
-  ['/me', 'user', 'ฉัน', 'Me'],
-];
+/** Footer of the main screens: หน้าแรก · รายการ · ฉัน. */
+export function MainFooter() {
+  const toPay = useToPayCount();
+  return (
+    <Footer
+      items={[
+        ['/', 'home', 'หน้าแรก', 'Home'],
+        ['/orders', 'orders', 'รายการ', 'Orders', toPay],
+        ['/me', 'me', 'ฉัน', 'Me'],
+      ]}
+    />
+  );
+}
 
 /** Bottom sheet or centred dialog (prototype `.ov` + `.sheet`). */
 export function Sheet({ open, onClose, center, children, className }: { open: boolean; onClose: () => void; center?: boolean; children: ReactNode; className?: string }) {

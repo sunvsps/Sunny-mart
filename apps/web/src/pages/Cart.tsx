@@ -2,6 +2,7 @@ import { formatBaht, formatThaiTime, type CheckoutBody, type OrderDto, type Shop
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Img, SendCountdown, TopBar } from '../components/ui';
+import { EmptyState } from '../components/EmptyState';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
@@ -23,8 +24,7 @@ export function CartsPage() {
     return (
       <>
         <TopBar title="รถเข็นของฉัน" back={false} />
-        <div className="empty">ยังไม่มีของในรถเข็น</div>
-        <EmptyCartFooter />
+        <EmptyState icon="cart" title="ยังไม่มีของในรถเข็น" hint="เลือกเมนูจากร้านในคอนโด แล้วกดเพิ่มลงรถเข็น" action={<Link className="btn y" to="/food">ดูร้านอาหาร</Link>} />
       </>
     );
   return (

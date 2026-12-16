@@ -9,6 +9,7 @@ import { AuthImage, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, orderH
 import { api, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
+import { MarketOrderView } from './MarketOrder';
 
 function buyerHead(o: OrderDto): [string, string] {
   if (o.status === 'cancelled' || o.status === 'rejected') return [orderHeadline(o).text, o.cancelReason ? `เหตุผล: ${o.cancelReason} · ไม่มีการเก็บเงิน` : 'ไม่มีการเก็บเงิน'];
@@ -38,6 +39,7 @@ export function OrderPage() {
   const { data: o, error, reload, setData } = useApi<OrderDto>(`/orders/${id}`, { pollMs: 10_000 });
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!o) return <Loading />;
+  if (o.listing && !o.shop) return <MarketOrderView o={o} onChange={setData} />;
   const seller = o.viewerRole === 'seller';
   const ended = o.status === 'cancelled' || o.status === 'rejected';
   const other = { name: seller ? o.buyer.nickname : o.seller.nickname };
@@ -162,7 +164,8 @@ export function OrderPage() {
   );
 }
 
-function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => void }) {
+/** `market` leaves out what the market order page already shows: the drop photo and the done line. */
+export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onChange: (o: OrderDto) => void; market?: boolean }) {
   const { busy, run } = useAction();
   const file = useRef<HTMLInputElement>(null);
   const cancel = () => run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/cancel`, { body: {} })), 'ยกเลิกออเดอร์แล้ว').catch(() => undefined);
@@ -195,7 +198,7 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
           )}
         </>
       )}
-      {o.deliveryPhotoUrl && (
+      {!market && o.deliveryPhotoUrl && (
         <div className="box">
           <b>ของวางไว้ที่ {dropText(o)}</b>
           <div className="zph" style={{ marginTop: 8 }}>
@@ -237,7 +240,7 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
       {p?.status === 'slip_uploaded' && !ended && <p className="meta">ส่งสลิปแล้ว รอ {o.seller.nickname} ยืนยันรับเงิน</p>}
       {o.status === 'dropped' && !o.payRequestedAt && <p className="meta">วางของแล้ว รอร้านแจ้งให้จ่ายเงิน</p>}
       {o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
-      {o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
+      {!market && o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
       {o.status === 'completed' && o.shop && (
         <Link className="btn g" style={{ marginTop: 8 }} to={`/shop/${o.shop.id}`}>
           สั่งอีกครั้ง
@@ -248,6 +251,7 @@ function BuyerActions({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) =>
 }
 
 const REVIEW_TAGS = ['อร่อย', 'ตรงปก', 'ตรงเวลา', 'แพ็คดี', 'คุ้มราคา', 'ร้านคุยง่าย'];
+const MARKET_REVIEW_TAGS = ['ตรงปก', 'สภาพตามที่บอก', 'นัดรับง่าย', 'ตรงเวลา', 'คุ้มราคา', 'คุยง่าย'];
 
 function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => void }) {
   const [rating, setRating] = useState(5);
@@ -269,7 +273,7 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
         ชอบอะไรบ้าง
       </div>
       <div className="tags">
-        {REVIEW_TAGS.map((t) => (
+        {(o.shop ? REVIEW_TAGS : MARKET_REVIEW_TAGS).map((t) => (
           <button key={t} className={`tg ${tags.includes(t) ? 'on' : ''}`} aria-pressed={tags.includes(t)} disabled={!tags.includes(t) && tags.length >= 5} onClick={() => setTags((x) => (x.includes(t) ? x.filter((y) => y !== t) : x.length >= 5 ? x : [...x, t]))}>
             {t}
           </button>
@@ -297,17 +301,25 @@ function ReviewBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => vo
   );
 }
 
-function ReportButton({ o }: { o: OrderDto }) {
+export function ReportButton({ o, link = false }: { o: OrderDto; link?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<keyof typeof REPORT_REASONS>('not_received');
   const [detail, setDetail] = useState('');
   const { busy, run } = useAction();
   return (
     <>
-      <div style={{ height: 8 }} />
-      <button className="btn g" style={{ fontSize: 15 }} onClick={() => setOpen(true)}>
-        {o.viewerRole === 'seller' ? 'มีปัญหากับออเดอร์นี้ แจ้งแอดมิน' : 'ไม่เจอของ / ของไม่ครบ แจ้งแอดมิน'}
-      </button>
+      {link ? (
+        <button type="button" className="mo-report" onClick={() => setOpen(true)}>
+          มีปัญหากับออเดอร์นี้? แจ้งแอดมิน
+        </button>
+      ) : (
+        <>
+          <div style={{ height: 8 }} />
+          <button className="btn g" style={{ fontSize: 15 }} onClick={() => setOpen(true)}>
+            {o.viewerRole === 'seller' ? 'มีปัญหากับออเดอร์นี้ แจ้งแอดมิน' : 'ไม่เจอของ / ของไม่ครบ แจ้งแอดมิน'}
+          </button>
+        </>
+      )}
       <Sheet open={open} onClose={() => setOpen(false)} title="แจ้งปัญหา">
         {(Object.keys(REPORT_REASONS) as (keyof typeof REPORT_REASONS)[]).map((k) => (
           <label key={k} className="opt">

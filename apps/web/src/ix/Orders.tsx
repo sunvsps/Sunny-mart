@@ -5,7 +5,8 @@ import { orderHeadline } from '../components/ui';
 import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { TileArt } from './icons';
-import { Footer, Ix, MAIN_NAV } from './kit';
+import { Ix, MainFooter } from './kit';
+import { SectionPage } from './Sections';
 
 type Cat = 'food' | 'market' | 'svc';
 type Row = { key: string; cat: Cat; to: string; num: number; title: string; status: string; tone: string; when: string; total: number; open: boolean; at: number };
@@ -124,7 +125,59 @@ export function MainOrdersPage() {
         {!done.length && <p className="hint">{L('ยังไม่มีประวัติ', 'No history yet')}</p>}
         <p className="hint">{L('หน้านี้แสดงเฉพาะฝั่งที่คุณเป็นผู้ซื้อ ยอดขายของร้านดูในร้านของแต่ละหมวด', "Only purchases show here. Your sales live in each category's shop page.")}</p>
       </div>
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
     </Ix>
+  );
+}
+
+/** "รายการ" inside ซื้อขาย: only my market (listing) purchases, keeping the market footer. */
+export function MarketOrdersPage() {
+  const { L, lang } = useLang();
+  const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=active&pageSize=50', { pollMs: 20_000 });
+  const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=past&pageSize=50');
+  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: '', act: 'b' })[t] ?? '';
+  const row = (o: OrderDto) => {
+    const h = orderHeadline(o);
+    const qty = o.items.reduce((total, item) => total + item.qty, 0);
+    return (
+      <Link key={o.id} className="row" to={`/order/${o.id}`}>
+        <div className="av" style={{ background: 'var(--blue)', borderRadius: 12 }}>
+          <TileArt k="market" />
+        </div>
+        <div className="b">
+          <div className="meta">
+            <span>#{o.number}</span>
+            <span>{L('จาก', 'from')} {o.seller.nickname}</span>
+          </div>
+          <h3>{o.listing?.title ?? o.items[0]?.name}{qty > 1 ? ` × ${qty}` : ''}</h3>
+          <div className="meta">
+            <span className={`pill ${tone(h.tone)}`}>{h.text}</span>
+            <span>{fmtWhen(o.placedAt, lang)}</span>
+          </div>
+        </div>
+        <b className="price">{formatBaht(o.totalSatang)}</b>
+      </Link>
+    );
+  };
+  const error = active.error ?? past.error;
+  const loading = !error && (!active.data || !past.data);
+  const on = active.data?.items ?? [];
+  const done = past.data?.items ?? [];
+  return (
+    <SectionPage section="market" title={L('รายการซื้อขาย', 'Market orders')} back="/market">
+      <div className="sec">
+        {error && <p className="err">{error}</p>}
+        {loading && <p className="hint">{L('กำลังโหลด…', 'Loading…')}</p>}
+        {!error && !loading && <>
+          <h2>{L('กำลังดำเนินการ', 'In progress')}</h2>
+          {on.map(row)}
+          {!on.length && <p className="hint">{L('ไม่มีรายการค้าง', 'Nothing in progress')}</p>}
+          <h2>{L('ประวัติ', 'History')}</h2>
+          {done.map(row)}
+          {!done.length && <p className="hint">{L('ยังไม่มีประวัติ', 'No history yet')}</p>}
+          <p className="hint">{L('หน้านี้แสดงเฉพาะของที่คุณซื้อ ของที่คุณขายดูได้ที่ “ร้านค้าของฉัน”', 'Only your purchases show here. Your sales are in “My shop”.')}</p>
+        </>}
+      </div>
+    </SectionPage>
   );
 }

@@ -77,6 +77,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
       hours: (shop.hours as MyShopDto['hours']) ?? null,
       busyUntil: shop.busyUntil?.toISOString() ?? null,
       payFirst: shop.payFirst,
+      bio: shop.bio,
       menu: shop.menuItems.map((m) => toMenuItemDto(m)),
       reviews: shop.reviews.map((r) => ({
         rating: r.rating,
