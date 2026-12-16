@@ -20,3 +20,13 @@
 .chat-unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;font:600 12px/1 Prompt,Sarabun,sans-serif;display:inline-grid;place-items:center;align-self:center}
 .has-unread h3,.has-unread b{font-weight:700;color:var(--ink)}
 .has-unread .meta{color:var(--ink)}
+/* A page's own fixed action bar (.foot / .cartbar) sits above the footer instead of covering it. */
+body:has(.nav.tabbar) .fx :is(.foot,.cartbar){bottom:calc(70px + env(safe-area-inset-bottom));border-bottom:1px solid var(--line)}
+body:has(.nav.tabbar):has(.fx :is(.foot,.cartbar)) .fx{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+/* Empty state with an icon, a line of help and one action, shown in the page flow. */
+.fx .empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px 24px}
+.fx .empty-state-ic{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--mint,#d8f3e6);color:var(--brand-deep,#08734f);margin-bottom:6px}
+.fx .empty-state-ic svg{width:34px;height:34px}
+.fx .empty-state b{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
+.fx .empty-state .meta{max-width:260px;line-height:1.5}
+.fx .empty-state .btn{width:auto;margin-top:10px;padding:11px 22px}
