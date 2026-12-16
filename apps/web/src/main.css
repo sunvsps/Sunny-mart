@@ -534,3 +534,6 @@
 .ix .mcart-remove svg{width:19px;height:19px}
 .ix .mcart-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .ix .mcart-actions .pill{margin-right:auto}
+.ix .strip>.home-seeall{flex:0 0 30%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:16px;color:#17664d;text-decoration:none;text-align:center;padding:12px}
+.ix .home-seeall span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#edfafa;font:28px/1 Sarabun,sans-serif}
+.ix .home-seeall small{color:var(--mut)}
