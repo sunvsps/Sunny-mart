@@ -38,7 +38,7 @@ export function SectionPage({
       <Footer
         label={market ? 'เมนูซื้อขาย' : 'เมนูบริการ'}
         items={[
-          [root, market ? 'market' : 'svc', 'หน้าแรก', 'Home'],
+          [root, market ? 'market' : 'svc', market ? 'ซื้อขาย' : 'หน้าแรก', market ? 'Buy & sell' : 'Home'],
           [root + '/cart', 'cart', 'รถเข็น', 'Cart', basket],
           [market ? '/market/orders' : '/orders', 'orders', 'รายการ', 'Orders', market ? toPay : 0],
           [root + '/chat', 'chat', 'แชท', 'Chat', unread],
