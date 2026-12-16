@@ -234,15 +234,24 @@ export function Loading() {
   return <div className="loading">กำลังโหลด…</div>;
 }
 
-/** Image-first placeholders for the restaurant grid while its data is loading. */
-export function ShopGridSkeleton({ count = 4 }: { count?: number }) {
+/** Grey outlines shaped like ModeList + ShopCard, enough to fill the screen while shops load. */
+export function ShopListSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="shop-skeleton-grid" role="status" aria-label="กำลังโหลดร้านอาหาร">
+    <div className="shop-skeleton" role="status" aria-label="กำลังโหลดร้านอาหาร">
+      <div className="sk-seg" aria-hidden="true"><i className="sk" /><i className="sk" /></div>
       {Array.from({ length: count }, (_, i) => (
-        <div className="shop-skeleton-card" key={i} aria-hidden="true">
-          <div className="shop-skeleton-image" />
-          <div className="shop-skeleton-line" />
-          <div className="shop-skeleton-line short" />
+        <div className="sc" key={i} aria-hidden="true">
+          <div className="hd">
+            <i className="logoimg sk" />
+            <div style={{ flex: 1 }}>
+              <i className="sk sk-line title" />
+              <i className="sk sk-line" />
+              <i className="sk sk-line short" />
+            </div>
+          </div>
+          <div className="mini">
+            {[0, 1, 2].map((d) => <div key={d}><i className="sk sk-dish" /><i className="sk sk-line short" /></div>)}
+          </div>
         </div>
       ))}
     </div>

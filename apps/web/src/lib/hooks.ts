@@ -73,3 +73,25 @@ export function useNow(ms = 1000) {
   }, [ms]);
   return now;
 }
+
+/** True once every image in `urls` has downloaded and decoded (or `timeoutMs` passed), so a list can
+ * swap its skeleton for real cards with pictures and text appearing together. `urls` null = data not
+ * here yet. Latches: after the first reveal it stays true, so polling and filtering never re-blank. */
+export function useImagesReady(urls: string[] | null, timeoutMs = 2500) {
+  const key = urls === null ? null : urls.join('\n');
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready || key === null) return;
+    let live = true;
+    const finish = () => { if (live) setReady(true); };
+    const list = key ? key.split('\n') : [];
+    const timer = setTimeout(finish, timeoutMs);
+    void Promise.all(list.map((src) => {
+      const img = new Image();
+      img.src = src;
+      return img.decode().catch(() => undefined);
+    })).then(finish);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key, ready, timeoutMs]);
+  return ready;
+}
