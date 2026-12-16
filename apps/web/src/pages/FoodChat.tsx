@@ -1,6 +1,7 @@
 import type { FoodOrderChatDto } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
 import { ErrorBox, Loading, TopBar } from '../components/ui';
+import { UnreadDot } from '../components/TabBar';
 import { useApi } from '../lib/hooks';
 import { formatThaiTime } from '@sunnymart/shared';
 
@@ -13,10 +14,13 @@ export function FoodChatPage() {
         {chats.error && <ErrorBox message={chats.error} onRetry={chats.reload} />}
         {!chats.data && !chats.error && <Loading />}
         {chats.data?.map((chat) => (
-          <Link className="box" style={{ display: 'block', marginBottom: 10 }} key={chat.id} to={`/order/${chat.id}/chat`}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          <Link className={'box' + (chat.unread ? ' has-unread' : '')} style={{ display: 'block', marginBottom: 10 }} key={chat.id} to={`/order/${chat.id}/chat`}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <b>{chat.otherName}</b>
-              <span className="meta">{formatThaiTime(chat.lastMessage.sentAt)}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="meta">{formatThaiTime(chat.lastMessage.sentAt)}</span>
+                <UnreadDot n={chat.unread} />
+              </span>
             </div>
             <div className="meta">{chat.shopName} · ออเดอร์ #{chat.number}</div>
             <div className="meta" style={{ marginTop: 6 }}>

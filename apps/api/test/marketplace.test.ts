@@ -4,7 +4,10 @@ import { resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
 beforeEach(async () => {
-  if (ctx) await ctx.app.close();
+  if (ctx) {
+    await ctx.app.close();
+    await ctx.db.$disconnect();
+  }
   ctx = await setupApp();
 });
 afterAll(async () => {
@@ -40,6 +43,21 @@ describe('seller setup', () => {
     expect(shop).toMatchObject({ name: 'ครัวป้าแดง', status: 'open', mode: 'now', gpBps: 0 });
     expect(item.optionGroups).toHaveLength(2);
     expect(shop.menu[0].name).toBe('กะเพราหมูสับ');
+  });
+
+  it('saves a shop bio and shows it to buyers', async () => {
+    const { seller } = await sellerWithMenu();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    expect((await seller.call('GET', '/my/shop')).json().bio).toBeNull();
+    const res = await seller.call('PATCH', '/my/shop', { bio: '  ทำเองทุกวัน ไม่ใส่ผงชูรส  ' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    // A patch that leaves bio out keeps it
+    await seller.call('PATCH', '/my/shop', { payFirst: true });
+    const buyer = await resident(ctx.app, '0822222222', 'มะลิ', 'A-0501');
+    expect((await buyer.call('GET', `/shops/${shopId}`)).json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    expect((await seller.call('PATCH', '/my/shop', { bio: 'ก'.repeat(301) })).statusCode).toBe(400);
+    expect((await seller.call('PATCH', '/my/shop', { bio: '' })).json().bio).toBeNull();
   });
 
   it('warns about banned items until the seller confirms', async () => {
@@ -97,6 +115,19 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
 
     // Seller confirms → completed; chat gets a 12h expiry.
     await buyer.call('POST', `/orders/${order.id}/messages`, { text: 'วางช่องไหนครับ' });
+    // The shop sees one unread message until it opens the chat.
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 1 });
+    expect((await seller.call('GET', '/orders/chats')).json()[0]).toMatchObject({ unread: 1 });
+    expect((await buyer.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    await seller.call('GET', `/orders/${order.id}/messages`);
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    // Chat photos are served only to the buyer and the shop of this order.
+    const photo = (await buyer.upload(`/orders/${order.id}/messages/photo`)).json();
+    expect(photo.photoUrl).toMatch(new RegExp(`^/orders/${order.id}/messages/photos/`));
+    expect((await seller.call('GET', photo.photoUrl)).statusCode).toBe(200);
+    const stranger = await resident(ctx.app, '0899999999', 'Stranger', 'A-0101');
+    expect((await stranger.call('GET', photo.photoUrl)).statusCode).toBe(404);
+    expect((await stranger.call('GET', '/files/chat/' + photo.photoUrl.split('/').pop())).statusCode).toBe(404);
     const done = (await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json();
     expect(done.status).toBe('completed');
     const msg = await ctx.db.chatMessage.findFirstOrThrow();
@@ -309,5 +340,46 @@ describe('admin and privacy', () => {
     const locked = await seller.call('PUT', `/my/listings/${listing.id}`, { ...body, title: 'แก้ระหว่างมีออเดอร์' });
     expect(locked.statusCode).toBe(409);
     expect(locked.json().error.code).toBe('listing_has_orders');
+  });
+});
+
+describe('keeping both sides informed', () => {
+  const kinds = async (who: Awaited<ReturnType<typeof resident>>) =>
+    ((await who.call('GET', '/notifications')).json() as { kind: string }[]).map((n) => n.kind);
+
+  it('tells the buyer to pay when the item arrives, and the seller when a slip comes in', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    const listing = (await seller.call('POST', '/my/listings', { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', condition: 'good', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const order = (await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' })).json();
+    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    expect((await seller.upload(`/orders/${order.id}/drop`, { slot: '12', method: 'promptpay', promptpayId: '0811111111' })).statusCode).toBe(200);
+    expect(await kinds(buyer)).toContain('order_pay_requested');
+
+    expect((await buyer.upload(`/orders/${order.id}/slip`)).statusCode).toBe(200);
+    expect(await kinds(seller)).toContain('payment_slip');
+
+    await seller.call('POST', `/orders/${order.id}/payment-not-received`);
+    expect(await kinds(buyer)).toContain('payment_not_received');
+
+    await buyer.upload(`/orders/${order.id}/slip`);
+    expect((await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json().status).toBe('completed');
+    expect(await kinds(buyer)).toContain('payment_confirmed');
+  });
+
+  it('keeps market sales out of the food shop dashboard', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const listing = (await seller.call('POST', '/my/listings', { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', condition: 'good', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'มะลิ', 'A-0501');
+    await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' });
+    const checkout = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, roundId: null, note: null, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')], note: null }] }] });
+    expect(checkout.statusCode).toBe(201);
+
+    expect((await seller.call('GET', '/orders/seller-counts')).json().new).toBe(2);
+    expect((await seller.call('GET', '/orders/seller-counts?kind=food')).json().new).toBe(1);
+    expect((await seller.call('GET', '/orders/seller-counts?kind=market')).json().new).toBe(1);
+    expect((await seller.call('GET', '/my/sales?range=today&kind=food')).json().totals.orders).toBe(1);
+    expect((await seller.call('GET', '/my/sales?range=today')).json().totals.orders).toBe(2);
   });
 });

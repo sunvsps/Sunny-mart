@@ -8,7 +8,7 @@ import { AuthImage, PhotoPicker, Sheet } from './ui';
 const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
-export function SellerOrderActions({ order, onChange }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean }) {
+export function SellerOrderActions({ order, onChange, market = false }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean; market?: boolean }) {
   const { busy, run } = useAction();
   const [rejecting, setRejecting] = useState(false);
   const [slot, setSlot] = useState(order.slot ?? '');
@@ -28,11 +28,11 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
     // ตลาดลูกบ้าน: no accept countdown and no prep-time step; accepting moves the order to กำลังทำ.
     return (
       <>
-        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: 20 }, 'รับแล้ว ย้ายไปช่อง “กำลังทำ”')}>
+        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: 20 }, order.listing ? 'รับออเดอร์แล้ว นัดส่งมอบได้เลย' : 'รับแล้ว ย้ายไปช่อง “กำลังทำ”')}>
           รับออเดอร์
         </button>
         <p className="meta" style={{ textAlign: 'center' }}>
-          กดรับแล้วออเดอร์ย้ายไปช่อง “กำลังทำ” ทันที
+          {order.listing ? 'กดรับแล้วสต็อกจะถูกกันไว้ให้ลูกค้าคนนี้ ทักแชทนัดส่งมอบได้เลย' : 'กดรับแล้วออเดอร์ย้ายไปช่อง “กำลังทำ” ทันที'}
         </p>
         <div style={{ height: 8 }} />
         <button className="btn g" disabled={busy} onClick={() => setRejecting(true)}>
@@ -55,7 +55,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
     const ready = !!photo && (order.zone === 'door' || !!slot.trim());
     return (
       <div className="box">
-        <b>แจ้งจุดวางของ</b>
+        <b>{order.listing ? 'ส่งมอบของ' : 'แจ้งจุดวางของ'}</b>
         <div className="meta">ลูกค้าขอรับที่ {ZONE_LABELS[order.zone]}</div>
         {order.readyBy && !isRound && <div className={`due ${late ? 'late' : ''}`}>{late ? 'เลยเวลาที่บอกลูกค้าแล้ว' : `ควรวางของภายใน ${Math.ceil((new Date(order.readyBy).getTime() - now) / 60_000)} นาที`}</div>}
         {order.zone !== 'door' && (
@@ -90,7 +90,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
             run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้', ...(order.listing ? { method, ...payment } : {}) })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
           }
         >
-          {!ready ? 'ถ่ายรูปและใส่เลขช่องก่อน' : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}
+          {!ready ? (order.zone === 'door' ? 'ถ่ายรูปของก่อน' : 'ถ่ายรูปและใส่เลขช่องก่อน') : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}
         </button>
       </div>
     );
@@ -122,7 +122,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           <>
             <div className="box">
               <b>วางของไว้ที่ {dropText(order)}</b>
-              {order.deliveryPhotoUrl && (
+              {!market && order.deliveryPhotoUrl && (
                 <div className="zph" style={{ marginTop: 8 }}>
                   <AuthImage path={order.deliveryPhotoUrl} alt="รูปของที่วาง" />
                 </div>
@@ -153,6 +153,6 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
       </>
     );
   }
-  if (order.status === 'completed') return <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว</p>;
+  if (order.status === 'completed') return market ? null : <p className="ok">ออเดอร์สำเร็จ ได้รับเงินแล้ว</p>;
   return null;
 }

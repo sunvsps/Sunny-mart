@@ -37,6 +37,7 @@ export const shopUpsertBody = z.object({
   bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
   bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
   photoUrl: z.string().max(300).nullish(),
+  bio: z.string().trim().max(300, 'แนะนำร้านได้ไม่เกิน 300 ตัวอักษร').nullish().transform((v) => (v === undefined ? undefined : v || null)),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
   payFirst: z.boolean().default(false),
@@ -171,6 +172,8 @@ export type ShopCardDto = {
 };
 
 export type ShopDetailDto = ShopCardDto & {
+  /** The shop's own short intro, null when not written */
+  bio: string | null;
   hours: { open: string; close: string } | null;
   busyUntil: string | null;
   payFirst: boolean;
@@ -214,7 +217,7 @@ export type OrderDto = {
   cancelledAt: string | null;
   readyBy: string | null;
   shop: { id: string; name: string; mode: ShopMode } | null;
-  listing: { id: string; title: string } | null;
+  listing: { id: string; title: string; kind: 'used' | 'preorder'; photoUrl: string | null } | null;
   round: { id: string; name: string; deliverAt: string } | null;
   buyer: { id: string; nickname: string; building: Building; room: string };
   seller: { id: string; nickname: string };
@@ -237,6 +240,8 @@ export type FoodOrderChatDto = {
   status: OrderStatus;
   itemSummary: string;
   lastMessage: { text: string; photo: boolean; sentAt: string; mine: boolean };
+  /** Messages from the other side I have not opened yet. */
+  unread: number;
 };
 
 export type ListingDto = {
@@ -357,6 +362,18 @@ export type ThreadDto = {
   kind: 'market' | 'service';
   about: string;
   other: { id: string; nickname: string };
-  last: { body: string; at: string } | null;
+  last: { body: string; at: string; photo: boolean; mine: boolean } | null;
+  /** Messages from the other side I have not opened yet. */
+  unread: number;
 };
-export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };
+/** Header of a market/service conversation: who it is with and what it is about. */
+export type ThreadInfoDto = {
+  id: string;
+  kind: 'market' | 'service';
+  role: 'buyer' | 'seller';
+  other: { id: string; nickname: string };
+  subject: { id: string; title: string; photoUrl: string | null; priceSatang: number | null; status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden'; qty: number };
+};
+/** Unread chat messages per section, for the footer badges. */
+export type UnreadChatsDto = { food: number; market: number; service: number };
+export type ThreadMessageDto = { id: string; mine: boolean; body: string; photoUrl: string | null; at: string; readAt: string | null };

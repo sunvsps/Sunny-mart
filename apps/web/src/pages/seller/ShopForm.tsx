@@ -28,6 +28,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
   const [hasHours, setHasHours] = useState(!!initial?.hours);
   const [open, setOpen] = useState(initial?.hours?.open ?? '08:00');
   const [close, setClose] = useState(initial?.hours?.close ?? '20:00');
+  const [bio, setBio] = useState(initial?.bio ?? '');
   const [payFirst, setPayFirst] = useState(initial?.payFirst ?? false);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [crop, setCrop] = useState(false);
@@ -65,7 +66,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
         bankName: paymentMethod === 'bank' ? bankName : '',
         bankAccountName: paymentMethod === 'bank' ? bankAccountName : '',
         bankAccountNo: paymentMethod === 'bank' ? bankAccountNo : '',
-        zones, hours: hasHours ? { open, close } : null, payFirst, photoUrl,
+        zones, hours: hasHours ? { open, close } : null, payFirst, photoUrl, bio,
       };
       onSaved(await api<MyShopDto>('/my/shop', { method: initial ? 'PATCH' : 'POST', body }));
     }, initial ? 'บันทึกแล้ว' : 'เปิดร้านแล้ว').catch(() => undefined);
@@ -97,6 +98,21 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
         </div>
         <p className="meta" style={{ margin: '6px 0 0' }}>
           ต้องใส่ทั้งรูปร้านและชื่อร้าน รูปเป็นไอคอนเล็ก ครอปเป็นสี่เหลี่ยมให้
+        </p>
+        <label htmlFor="sfbio">
+          แนะนำร้าน <span className="meta">(ไม่บังคับ)</span>
+        </label>
+        <textarea
+          id="sfbio"
+          maxLength={300}
+          rows={3}
+          placeholder="เช่น ทำกับข้าวเองทุกวัน ใช้วัตถุดิบสดจากตลาดเช้า ไม่ใส่ผงชูรส สั่งเผ็ดน้อยได้"
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+        />
+        <p className="meta sfcount" aria-live="polite">
+          <span>ลูกค้าจะเห็นใต้ชื่อร้าน</span>
+          <span>{bio.length}/300</span>
         </p>
         <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="square" onDone={(blob, url) => setPhoto({ blob, url })} />
 

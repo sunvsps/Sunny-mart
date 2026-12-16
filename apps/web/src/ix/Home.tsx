@@ -8,7 +8,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
 import { Ic, TileArt, art } from './icons';
-import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
+import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
 
 /** Marketplace card (prototype `itemCard`). */
@@ -35,7 +35,7 @@ export function ItemCard({ l }: { l: ListingDto }) {
           <h3>{l.title}</h3>
           <div className="meta market-age">{ago(l.createdAt)}</div>
           <div className="market-card-footer">
-            <div className="meta market-interest">{interestCount} {L('คนสนใจ', 'interested')}</div>
+            {interestCount > 0 ? <div className="meta market-interest">{interestCount} {L('คนสนใจ', 'interested')}</div> : <span />}
             {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
           </div>
         </div>
@@ -76,7 +76,7 @@ export function HomePage() {
   const [q, setQ] = useState('');
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
-  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=2');
+  const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
   const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
@@ -90,6 +90,16 @@ export function HomePage() {
     ['/svc', 'svc', 't3', L('บริการ', 'Services')],
     ['/board', 'com', 't4', L('กระทู้', 'Community')],
   ] as const;
+  /** Home rows show the first few; the rest live on each section's own page. */
+  const HOME_SHOPS = 10;
+  const HOME_ITEMS = 10;
+  const seeAll = (to: string, rest: string) => (
+    <Link className="home-seeall" to={to}>
+      <span aria-hidden="true">→</span>
+      <b>{L('ดูทั้งหมด', 'See all')}</b>
+      <small>{rest}</small>
+    </Link>
+  );
   const more = (to: string) => <button className="home-more" aria-label={L('ดูทั้งหมด', 'See all')} onClick={() => nav(to)}>→</button>;
 
   return (
@@ -151,9 +161,10 @@ export function HomePage() {
           </button>
         </div>
         <div className="strip hs">
-          {sh.map((s) => (
+          {sh.slice(0, HOME_SHOPS).map((s) => (
             <FoodShopCard key={s.id} s={s} />
           ))}
+          {sh.length > HOME_SHOPS && seeAll('/food', L(`อีก ${sh.length - HOME_SHOPS} ร้าน`, `${sh.length - HOME_SHOPS} more shops`))}
           {shops.data && !sh.length && <p className="hint">{L('ยังไม่มีร้านในแบบนี้', 'No shops here yet')}</p>}
         </div>
       </section>
@@ -164,9 +175,10 @@ export function HomePage() {
           {more('/market')}
         </h2>
         <div className="strip hi">
-          {items.map((l) => (
+          {items.slice(0, HOME_ITEMS).map((l) => (
             <ItemCard key={l.id} l={l} />
           ))}
+          {items.length > HOME_ITEMS && seeAll('/market', L(`อีก ${items.length - HOME_ITEMS} ชิ้น`, `${items.length - HOME_ITEMS} more items`))}
           {listings.data && !items.length && <p className="hint">{L('ยังไม่มีของลงขาย', 'Nothing listed yet')}</p>}
         </div>
       </section>
@@ -186,7 +198,7 @@ export function HomePage() {
           {posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
         </div>
       </section>
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
       </div>
     </Ix>
   );
