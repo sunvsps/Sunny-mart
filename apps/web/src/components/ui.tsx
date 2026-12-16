@@ -7,7 +7,8 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
-import { IconBack, IconBag, IconCart, IconChat, IconShop, IconUtensils, IconX } from './icons';
+import { IconBack, IconCart, IconX } from './icons';
+import { NavIcon, type NavIconName } from './navIcons';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -30,19 +31,23 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
 export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
   const { L } = useLang();
   const { count } = useCart();
-  const item = (to: string, icon: ReactNode, label: string, badge = 0) => (
+  const item = (to: string, icon: NavIconName, label: string, badge = 0) => (
     <NavLink to={to} end aria-label={label} className={({ isActive }) => (isActive ? 'on' : '')}>
-      <span className="i">{icon}</span>
-      {label + (badge ? ` (${badge})` : '')}
+      {({ isActive }) => (
+        <>
+          <span className="i"><NavIcon n={icon} on={isActive} /></span>
+          {label + (badge ? ` (${badge})` : '')}
+        </>
+      )}
     </NavLink>
   );
   return (
     <nav className="nav" aria-label="เมนูอาหาร">
-      {item('/food', <IconUtensils />, L('อาหาร', 'Food'))}
-      {item('/cart', <IconCart />, L('รถเข็น', 'Cart'), count)}
-      {item('/food/orders', <IconBag />, L('รายการ', 'Orders'), buyerBadge)}
-      {item('/food/chat', <IconChat />, L('แชท', 'Chat'))}
-      {item('/seller', <IconShop />, L('ร้านของฉัน', 'My shop'), sellerBadge)}
+      {item('/food', 'food', L('อาหาร', 'Food'))}
+      {item('/cart', 'cart', L('รถเข็น', 'Cart'), count)}
+      {item('/food/orders', 'orders', L('รายการ', 'Orders'), buyerBadge)}
+      {item('/food/chat', 'chat', L('แชท', 'Chat'))}
+      {item('/seller', 'shop', L('ร้านของฉัน', 'My shop'), sellerBadge)}
     </nav>
   );
 }

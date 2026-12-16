@@ -30,11 +30,11 @@ export function SectionPage({
       <div className="section-body">{children}</div>
       <Footer
         items={[
-          [root, 'home', 'หน้าแรก', 'Home'],
+          [root, market ? 'market' : 'svc', 'หน้าแรก', 'Home'],
           [root + '/cart', 'cart', 'รถเข็น', 'Cart'],
-          [market ? '/market/orders' : '/orders', 'list', 'รายการ', 'Orders'],
+          [market ? '/market/orders' : '/orders', 'orders', 'รายการ', 'Orders'],
           [root + '/chat', 'chat', 'แชท', 'Chat'],
-          [root + '/mine', 'store', market ? 'ร้านค้าของฉัน' : 'ร้านบริการของฉัน', market ? 'My shop' : 'My services'],
+          [root + '/mine', 'shop', market ? 'ร้านค้าของฉัน' : 'ร้านบริการของฉัน', market ? 'My shop' : 'My services'],
         ]}
       />
     </Ix>

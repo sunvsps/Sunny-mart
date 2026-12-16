@@ -4,7 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
-import { Ic, type IcName } from './icons';
+import { Ic } from './icons';
+import { NavIcon, type NavIconName } from '../components/navIcons';
 
 /** Page root for the main screens: scopes main.css. */
 export const Ix = ({ children }: { children: ReactNode }) => <div className="ix">{children}</div>;
@@ -27,7 +28,7 @@ export function Bar({ title, back, right, sub }: { title: ReactNode; back: strin
   );
 }
 
-type NavItem = [to: string, icon: IcName, th: string, en: string, badge?: number];
+type NavItem = [to: string, icon: NavIconName, th: string, en: string, badge?: number];
 
 /** Footer for each section (prototype `NAVS`). */
 export function Footer({ items }: { items: NavItem[] }) {
@@ -38,7 +39,7 @@ export function Footer({ items }: { items: NavItem[] }) {
     <nav className="nav" style={{ gridTemplateColumns: `repeat(${items.length},1fr)` }}>
       {items.map(([to, icon, th, en, badge]) => (
         <button key={to} className={here === to ? 'on' : ''} aria-current={here === to ? 'page' : undefined} onClick={() => nav(to)}>
-          <Ic n={icon} />
+          <NavIcon n={icon} on={here === to} />
           {!!badge && <span className="bdg">{badge}</span>}
           <span>{L(th, en)}</span>
         </button>
@@ -49,8 +50,8 @@ export function Footer({ items }: { items: NavItem[] }) {
 
 export const MAIN_NAV: NavItem[] = [
   ['/', 'home', 'หน้าแรก', 'Home'],
-  ['/orders', 'list', 'รายการ', 'Orders'],
-  ['/me', 'user', 'ฉัน', 'Me'],
+  ['/orders', 'orders', 'รายการ', 'Orders'],
+  ['/me', 'me', 'ฉัน', 'Me'],
 ];
 
 /** Bottom sheet or centred dialog (prototype `.ov` + `.sheet`). */
