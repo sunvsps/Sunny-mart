@@ -173,13 +173,13 @@ export function HomePage() {
           <button className={hm === 'now' ? 'on' : ''} onClick={() => setHm('now')}>
             <b>{L('สั่งได้เลย', 'Order now')}</b>
             <small>
-              {L('ทำทันที ได้ของใน 20-45 นาที', 'Ready in 20-45 min')} · {nNow} {L('ร้าน', 'shops')}
+              {L('ได้ใน 20-45 นาที', '20-45 min')} · {nNow} {L('ร้าน', 'shops')}
             </small>
           </button>
           <button className={hm === 'round' ? 'on' : ''} onClick={() => setHm('round')}>
             <b>{L('พรีออเดอร์ รอบส่ง', 'Pre-order rounds')}</b>
             <small>
-              {L('สั่งล่วงหน้า ส่งตามเวลา', 'Order ahead, set delivery')} · {nPre} {L('ร้าน', 'shops')}
+              {L('ส่งตามเวลา', 'Scheduled')} · {nPre} {L('ร้าน', 'shops')}
             </small>
           </button>
         </div>
