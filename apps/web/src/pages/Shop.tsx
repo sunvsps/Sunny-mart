@@ -8,6 +8,7 @@ import { useCart } from '../lib/cart';
 import { toast, useApi } from '../lib/hooks';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
+import { PhotoViewer } from '../ix/kit';
 
 export function ShopPage() {
   const { id } = useParams();
@@ -321,11 +322,22 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
   const unit = item.priceSatang + chosen.reduce((s, o) => s + o.extraSatang, 0);
   const missing = item.optionGroups.filter((g) => g.required && !sel[g.id]?.length);
   const max = item.remaining ?? 50;
+  const [viewing, setViewing] = useState(false);
+  useEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; };
+  }, []);
 
   return (
-    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-label={item.name}>
-        <Img src={item.photoUrl} alt={item.name} className="hero" />
+    <div className="shade item-shade">
+      <div className="sheet item-full" role="dialog" aria-modal="true" aria-label={item.name}>
+        {item.photoUrl ? (
+          <button type="button" className="hero-btn" onClick={() => setViewing(true)} aria-label={`ดูรูป ${item.name} เต็มจอ`}>
+            <Img src={item.photoUrl} alt={item.name} className="hero" />
+          </button>
+        ) : <Img src={null} alt={item.name} className="hero" />}
+        {viewing && item.photoUrl && <PhotoViewer urls={[apiUrl(item.photoUrl)]} start={0} onClose={() => setViewing(false)} />}
         <button className="ib x" aria-label="ปิด" onClick={onClose}>
           <IconX />
         </button>
