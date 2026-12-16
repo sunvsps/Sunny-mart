@@ -116,14 +116,20 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
 .fx .oc{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:start}
 .fx .ocmain{flex:1;min-width:0;color:inherit;text-decoration:none}
-.fx .shop-skeleton-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:4px 0 20px}
-.fx .shop-skeleton-card{min-width:0;overflow:hidden}
-.fx .shop-skeleton-image,.fx .shop-skeleton-line{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
-.fx .shop-skeleton-image{width:100%;aspect-ratio:.78;border-radius:22px}
-.fx .shop-skeleton-line{height:14px;width:86%;margin:10px 2px 0;border-radius:999px}
-.fx .shop-skeleton-line.short{width:56%;height:11px;margin-top:8px}
+.fx .shop-skeleton{max-height:calc(100dvh - 190px);overflow:hidden}
+.fx .shop-skeleton .sk{display:block;background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
+.fx .shop-skeleton .sk-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.fx .shop-skeleton .sk-seg i{height:58px;border-radius:14px}
+.fx .shop-skeleton .sc{cursor:default}
+.fx .shop-skeleton .logoimg{display:block}
+.fx .shop-skeleton .sk-line{height:13px;border-radius:999px;margin:7px 0 0;width:82%}
+.fx .shop-skeleton .sk-line.title{height:16px;width:55%;margin-top:0}
+.fx .shop-skeleton .sk-line.short{width:60%}
+.fx .shop-skeleton .sk-dish{width:100%;aspect-ratio:1;border-radius:12px}
+.fx .reveal{animation:shop-reveal .22s ease-out}
+@keyframes shop-reveal{from{opacity:0}to{opacity:1}}
 @keyframes shop-skeleton-shimmer{to{background-position:-150% 0}}
-@media(prefers-reduced-motion:reduce){.fx .shop-skeleton-image,.fx .shop-skeleton-line{animation:none;background:#f0f1f3}}
+@media(prefers-reduced-motion:reduce){.fx .shop-skeleton .sk,.fx .reveal{animation:none}}
 .fx .shop-detail-skeleton{overflow:hidden;padding-bottom:28px}
 .fx .shop-detail-skeleton-hero,.fx .shop-detail-skeleton-info,.fx .shop-detail-skeleton-pill,.fx .shop-detail-skeleton-line,.fx .shop-detail-skeleton-round,.fx .shop-detail-skeleton-search,.fx .shop-detail-skeleton-tabs i,.fx .shop-detail-skeleton-dish,.fx .shop-detail-skeleton-list i,.fx .shop-detail-skeleton-list b{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
 .fx .shop-detail-skeleton-hero{height:180px;width:100%}

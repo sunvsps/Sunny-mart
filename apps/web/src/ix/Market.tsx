@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
 import { api, apiUrl } from '../lib/api';
-import { toast, useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
@@ -21,6 +21,9 @@ export function Market({ mine = false }: { mine?: boolean }) {
     [filter, choose] = useState('');
   const { data, error } = useApi<ListingDto[]>(mine ? null : filter === 'favorite' ? '/my/favorites' : '/listings');
   const items = data?.filter((i) => (!filter || filter === 'favorite' || filter === i.kind) && i.title.toLowerCase().includes(q.trim().toLowerCase()));
+  // Hold the skeleton until the photos of the first screenful are decoded, then show cards whole.
+  const firstPhotos = data ? data.slice(0, 8).flatMap((l) => (l.photoUrls[0] ? [apiUrl(l.photoUrls[0])] : [])) : error ? [] : null;
+  const ready = useImagesReady(mine ? [] : firstPhotos);
   return (
     <SectionPage
       section="market"
@@ -44,10 +47,23 @@ export function Market({ mine = false }: { mine?: boolean }) {
           </button>
         ))}
       </div>
-      <div className="grid">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>
-      {items?.length === 0 && <p className="empty">{filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
+      {!ready ? <MarketGridSkeleton /> : <div className="grid reveal">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
+      {ready && items?.length === 0 && <p className="empty">{filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
       </>}
     </SectionPage>
+  );
+}
+/** Grey card outlines shaped like ItemCard, enough rows to fill the screen while the market loads. */
+function MarketGridSkeleton() {
+  return (
+    <div className="grid market-skeleton" role="status" aria-label="กำลังโหลดสินค้า">
+      {Array.from({ length: 10 }, (_, i) => (
+        <div className="card" key={i} aria-hidden="true">
+          <i className="sk sk-img" />
+          <div className="b"><i className="sk sk-line price" /><i className="sk sk-line" /><i className="sk sk-line short" /></div>
+        </div>
+      ))}
+    </div>
   );
 }
 type ShopTab = 'todo' | 'active' | 'done' | 'cancel' | 'all';
