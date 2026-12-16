@@ -9,6 +9,7 @@ import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
 import { Bar, Ix } from './kit';
 import { Ic } from './icons';
+import { EmptyState } from '../components/EmptyState';
 import { ChatButton, SectionPage, useBasket } from './Sections';
 
 type Line = { id: string; title: string; price: number; qty: number; zone: Zone };
@@ -239,7 +240,14 @@ export function MarketCart() {
           </button>
         </div>
       ))}
-      {!items.length && <p className="empty">{L('รถเข็นว่าง', 'Your cart is empty')}</p>}
+      {!items.length && (
+        <EmptyState
+          icon="cart"
+          title={L('ยังไม่มีของในรถเข็น', 'Your cart is empty')}
+          hint={L('ดูของที่เพื่อนบ้านลงขาย แล้วกดเพิ่มลงรถเข็น', 'Browse what neighbours are selling and add it to your cart')}
+          action={<Link className="btn y" to="/market">{L('ดูของขาย', 'Browse items')}</Link>}
+        />
+      )}
     </SectionPage>
   );
 }

@@ -13,7 +13,7 @@
 :is(.ix,.fx) .nav.tabbar svg .k{stroke:var(--tab-pill);stroke-width:2}
 :is(.ix,.fx) .nav.tabbar .tb-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 :is(.ix,.fx) .nav.tabbar .tb-bdg{position:absolute;z-index:2;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;border:2px solid var(--card);box-sizing:content-box;font:600 11px/1 Prompt,Sarabun,sans-serif;display:grid;place-items:center}
-:is(.ix,.fx) .nav.tabbar .tb-bdg.info{background:var(--brand-deep,#08734f)}
+:is(.ix,.fx) .nav.tabbar .tb-bdg.dot{min-width:0;width:10px;height:10px;padding:0;top:0;left:calc(50% + 9px)}
 :is(.ix,.fx) .nav.tabbar .tb-bdg.bump{animation:tb-bump .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes tb-bump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){:is(.ix,.fx) .nav.tabbar *,:is(.ix,.fx) .nav.tabbar button,:is(.ix,.fx) .nav.tabbar .tb-i::before{transition:none!important;animation:none!important}}
@@ -25,9 +25,9 @@
 body:has(.nav.tabbar) .fx :is(.foot,.cartbar){bottom:calc(70px + env(safe-area-inset-bottom));border-bottom:1px solid var(--line)}
 body:has(.nav.tabbar):has(.fx :is(.foot,.cartbar)) .fx{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 /* Empty state with an icon, a line of help and one action, shown in the page flow. */
-.fx .empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px 24px}
-.fx .empty-state-ic{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--mint,#d8f3e6);color:var(--brand-deep,#08734f);margin-bottom:6px}
-.fx .empty-state-ic svg{width:34px;height:34px}
-.fx .empty-state b{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
-.fx .empty-state .meta{max-width:260px;line-height:1.5}
-.fx .empty-state .btn{width:auto;margin-top:10px;padding:11px 22px}
+:is(.fx,.ix) .empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px 24px}
+:is(.fx,.ix) .empty-state-ic{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--mint,#d8f3e6);color:var(--brand-deep,#08734f);margin-bottom:6px}
+:is(.fx,.ix) .empty-state-ic svg{width:34px;height:34px}
+:is(.fx,.ix) .empty-state b{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
+:is(.fx,.ix) .empty-state .meta{max-width:260px;line-height:1.5}
+:is(.fx,.ix) .empty-state .btn{width:auto;margin-top:10px;padding:11px 22px}

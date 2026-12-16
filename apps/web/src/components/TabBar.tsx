@@ -7,6 +7,10 @@ import { NavIcon, type NavIconName } from './navIcons';
 
 export type Tab = { to: string; icon: NavIconName; label: string; badge?: number };
 
+/** Tabs whose badge is a plain red dot: you only need to know there is something there.
+ * Chat and shop tabs show the number, because how many messages or orders wait matters. */
+const DOT_ONLY: NavIconName[] = ['cart', 'orders'];
+
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** The bottom nav used by every section. Tapping the tab you are on scrolls back to the top. */
@@ -23,7 +27,7 @@ export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
             type="button"
             className={on ? 'on' : ''}
             aria-current={on ? 'page' : undefined}
-            aria-label={t.badge ? `${t.label} (${t.badge})` : t.label}
+            aria-label={!t.badge ? t.label : t.icon === 'cart' ? `${t.label} (มีของในรถเข็น)` : t.icon === 'orders' ? `${t.label} (มีรายการรอจ่ายเงิน)` : `${t.label} (${t.badge})`}
             onClick={() => {
               navigator.vibrate?.(8);
               if (on) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -32,7 +36,7 @@ export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
           >
             <span className="tb-i">
               <NavIcon n={t.icon} on={on} />
-              <Badge id={t.to + ':' + t.icon} n={t.badge ?? 0} info={t.icon === 'cart'} />
+              <Badge id={t.to + ':' + t.icon} n={t.badge ?? 0} dot={DOT_ONLY.includes(t.icon)} />
             </span>
             <span className="tb-l">{t.label}</span>
           </button>
@@ -42,10 +46,9 @@ export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
   );
 }
 
-/** Count on a tab. Red means something is waiting for you (pay, read, accept); the cart is
- * green (`info`) because it only shows what you put there yourself. It bumps when the number
- * goes up, also across page changes (the last number seen is kept for the session). */
-function Badge({ id, n, info = false }: { id: string; n: number; info?: boolean }) {
+/** Red badge on a tab: a count, or a plain dot (`dot`). It bumps when the number goes up,
+ * also across page changes (the last number seen is kept for the session). */
+function Badge({ id, n, dot = false }: { id: string; n: number; dot?: boolean }) {
   const key = 'sm.tab.' + id;
   const seen = useRef<number>(Number(sessionStorage.getItem(key) ?? n));
   const [bump, setBump] = useState(false);
@@ -62,8 +65,8 @@ function Badge({ id, n, info = false }: { id: string; n: number; info?: boolean 
   }, [key, n]);
   if (!n) return null;
   return (
-    <span className={`tb-bdg${info ? ' info' : ''}${bump ? ' bump' : ''}`} aria-hidden="true">
-      {n > 9 ? '9+' : n}
+    <span className={`tb-bdg${dot ? ' dot' : ''}${bump ? ' bump' : ''}`} aria-hidden="true">
+      {dot ? null : n > 9 ? '9+' : n}
     </span>
   );
 }
