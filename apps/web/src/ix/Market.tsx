@@ -13,7 +13,6 @@ import { EmptyState } from '../components/EmptyState';
 import { ChatButton, SectionPage, useBasket } from './Sections';
 
 type Line = { id: string; title: string; price: number; qty: number; zone: Zone };
-const LISTING_STATUS_LABEL = { active: 'กำลังขาย', pending: 'มีคนจอง', sold: 'ขายแล้ว', closed: 'ไม่แสดง', hidden: 'ลบแล้ว' } as const;
 const CONDITION_LABEL = { new: 'ของใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ' } as const;
 export function Market({ mine = false }: { mine?: boolean }) {
   const requireLogin = useLoginGate();
@@ -100,7 +99,6 @@ function MyShop() {
         if (!window.confirm(`ลบประกาศ “${listing.title}” ใช่ไหม?`)) return;
         void run(async () => { await api(`/my/listings/${listing.id}`, { method: 'DELETE' }); await listings.reload(); }, 'ลบประกาศแล้ว').catch(() => {});
       }}><Ic n="trash" style={{ width: 19, height: 19 }} /></button>
-      <span className={`listing-state ${listing.status === 'active' ? 'live' : listing.status === 'sold' ? 'sold' : 'new'}`}>{LISTING_STATUS_LABEL[listing.status]}</span>
       <Link to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }} className="listing-manage-main">
         <img src={listing.photoUrls[0] ? apiUrl(listing.photoUrls[0]) : ''} alt="" />
         <span className="listing-manage-info"><b>{listing.title}</b><small>{listing.category} · {listing.kind === 'preorder' ? 'พรีออเดอร์' : listing.condition ? CONDITION_LABEL[listing.condition] : 'พร้อมส่ง'}{listing.status === 'active' ? ` · ${listing.qty} ชิ้น` : ''}</small><strong>{formatBaht(listing.priceSatang)}</strong></span>
