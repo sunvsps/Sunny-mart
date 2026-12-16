@@ -518,3 +518,19 @@
 .ix .t2{background:var(--aqua)}
 .ix .price,.ix .login-text-link,.ix .login-signup button,.ix .login-back{color:var(--brand-deep)}
 .ix .account-brand .logo{color:#10251b}
+/* Market cart */
+.ix .mcart-hint{margin:4px 2px 0;color:var(--mut);font-size:13px}
+.ix .mcart-item{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px;margin:0}
+.ix .mcart-item.gone .mcart-main{opacity:.55}
+.ix .mcart-main{display:flex;gap:12px;align-items:flex-start;color:inherit;text-decoration:none;padding-right:36px;min-width:0}
+.ix .mcart-th{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--soft)}
+.ix .mcart-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ix .mcart-info b{font:600 16px/1.35 Prompt,Sarabun,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ix .mcart-info small{color:var(--mut);font-size:13px}
+.ix .mcart-price{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.ix .mcart-price strong{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
+.ix .mcart-remove{position:absolute;top:8px;right:8px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:var(--mut);cursor:pointer}
+.ix .mcart-remove:hover{background:var(--soft);color:var(--acc)}
+.ix .mcart-remove svg{width:19px;height:19px}
+.ix .mcart-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.ix .mcart-actions .pill{margin-right:auto}

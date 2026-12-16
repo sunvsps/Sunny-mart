@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
 import { api, apiUrl } from '../lib/api';
-import { useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
@@ -115,7 +115,8 @@ export function MarketItem() {
   useEffect(() => {
     if (l) { setFavorite(l.isFavorited); setInterestCount(l.interestCount); }
   }, [l?.id, l?.isFavorited, l?.interestCount]);
-  const back = (location.state as { from?: string } | null)?.from === '/market/mine' ? '/market/mine' : '/market';
+  const from = (location.state as { from?: string } | null)?.from;
+  const back = from === '/market/mine' || from === '/market/cart' ? from : '/market';
   const zone = selection ?? l?.pickup[0];
   const active = l && l.status === 'active' && l.qty > 0 && (!l.closeAt || Date.parse(l.closeAt) > Date.now());
   const toggleFavorite = () => {
@@ -224,21 +225,19 @@ export function MarketItem() {
 export function MarketCart() {
   const { items, remove } = useBasket<Line>('market'),
     { L } = useLang();
+  const drop = (line: Line) => {
+    remove(line.id);
+    toast(L(`เอา “${line.title}” ออกจากรถเข็นแล้ว`, `Removed “${line.title}”`));
+  };
   return (
     <SectionPage section="market" title={L('รถเข็น', 'Cart')} back="/market">
-      {items.map((i) => (
-        <div key={i.id} className="stack box">
-          <h3>
-            {i.title} × {i.qty}
-          </h3>
-          <b>{formatBaht(i.price * i.qty)}</b>
-          <Link to={'/market/item/' + i.id} className="btn y">
-            {L('ตรวจสอบและสั่งซื้อ', 'Review & buy')}
-          </Link>
-          <button className="btn g" onClick={() => remove(i.id)}>
-            {L('เอาออก', 'Remove')}
-          </button>
-        </div>
+      {items.length > 0 && (
+        <p className="mcart-hint">
+          {L(`${items.length} รายการ · แต่ละรายการสั่งและจ่ายกับผู้ขายแยกกัน`, `${items.length} items · each one is ordered and paid with its seller`)}
+        </p>
+      )}
+      {items.map((line) => (
+        <CartLine key={line.id} line={line} onRemove={() => drop(line)} />
       ))}
       {!items.length && (
         <EmptyState
@@ -249,5 +248,58 @@ export function MarketCart() {
         />
       )}
     </SectionPage>
+  );
+}
+
+/** One item in the market cart: photo, title, seller, pickup and price, with its live listing
+ * status so an item that has sold or closed since it was added cannot be ordered. */
+function CartLine({ line, onRemove }: { line: Line; onRemove: () => void }) {
+  const { L } = useLang();
+  const { data: l, error } = useApi<ListingDto>('/listings/' + line.id);
+  const closed = !!l?.closeAt && Date.parse(l.closeAt) <= Date.now();
+  const gone: string | null = error
+    ? L('ประกาศนี้ไม่มีแล้ว', 'No longer listed')
+    : !l
+      ? null
+      : l.status === 'sold' || l.qty < 1
+        ? L('ขายแล้ว', 'Sold')
+        : l.status === 'pending'
+          ? L('มีคนจองแล้ว', 'Reserved')
+          : l.status !== 'active' || closed
+            ? L('ปิดรับแล้ว', 'Closed')
+            : null;
+  const photo = l?.photoUrls[0];
+  return (
+    <article className={'box mcart-item' + (gone ? ' gone' : '')}>
+      <Link className="mcart-main" to={'/market/item/' + line.id} state={{ from: '/market/cart' }}>
+        {photo ? <img className="mcart-th" src={apiUrl(photo)} alt="" /> : <span className="mcart-th" aria-hidden="true" />}
+        <span className="mcart-info">
+          <b>{line.title}</b>
+          <small>
+            {l ? L(`จาก ${l.seller.nickname} · `, `from ${l.seller.nickname} · `) : ''}
+            {L('รับที่', 'Pick up')} {ZONE_LABELS[line.zone]}
+          </small>
+          <span className="mcart-price">
+            <strong>{formatBaht(line.price * line.qty)}</strong>
+            <small>{line.qty > 1 ? `${formatBaht(line.price)} × ${line.qty}` : L('1 ชิ้น', '1 item')}</small>
+          </span>
+        </span>
+      </Link>
+      <button type="button" className="mcart-remove" aria-label={L(`เอา ${line.title} ออกจากรถเข็น`, `Remove ${line.title}`)} onClick={onRemove}>
+        <Ic n="trash" />
+      </button>
+      <div className="mcart-actions">
+        {gone ? (
+          <>
+            <span className="pill no">{gone}</span>
+            <button type="button" className="btn g sm" onClick={onRemove}>{L('เอาออก', 'Remove')}</button>
+          </>
+        ) : (
+          <Link className="btn y sm" to={'/market/item/' + line.id} state={{ from: '/market/cart' }}>
+            {L('สั่งซื้อ', 'Order')}
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }
