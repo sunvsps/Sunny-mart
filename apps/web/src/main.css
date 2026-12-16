@@ -537,3 +537,16 @@
 .ix .strip>.home-seeall{flex:0 0 30%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:16px;color:#17664d;text-decoration:none;text-align:center;padding:12px}
 .ix .home-seeall span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#edfafa;font:28px/1 Sarabun,sans-serif}
 .ix .home-seeall small{color:var(--mut)}
+.ix .sales-seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px}
+.ix .sales-seg button{flex:1;border:0;background:none;border-radius:11px;padding:9px 0;font:inherit;font-size:14px;font-weight:600;color:var(--mut);cursor:pointer}
+.ix .sales-seg button.on{background:var(--ink);color:#fff}
+.ix .sales-seg em{font-style:normal;font-size:11px;background:#d93a22;color:#fff;border-radius:99px;padding:1px 6px;margin-left:5px}
+.ix .sales-sum{display:flex;gap:8px}
+.ix .sales-sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.ix .sales-sum small{display:block;color:var(--mut);font-size:12px}
+.ix .sales-sum b{font:700 20px/1.3 Prompt,Sarabun,sans-serif}
+.ix .sales-month{display:flex;flex-direction:column;gap:8px}
+.ix .sales-month h4{margin:6px 2px 0;font-size:13px;color:var(--mut)}
+.ix .order-state.done{background:#d8f3e6;color:#08734f}
+.ix .order-state.off{background:#eceeec;color:#5d6561}
+.ix .market-order-card.off{opacity:.7}
