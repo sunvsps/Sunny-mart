@@ -97,6 +97,12 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
 
     // Seller confirms → completed; chat gets a 12h expiry.
     await buyer.call('POST', `/orders/${order.id}/messages`, { text: 'วางช่องไหนครับ' });
+    // The shop sees one unread message until it opens the chat.
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 1 });
+    expect((await seller.call('GET', '/orders/chats')).json()[0]).toMatchObject({ unread: 1 });
+    expect((await buyer.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
+    await seller.call('GET', `/orders/${order.id}/messages`);
+    expect((await seller.call('GET', '/chats/unread')).json()).toMatchObject({ food: 0 });
     const done = (await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json();
     expect(done.status).toBe('completed');
     const msg = await ctx.db.chatMessage.findFirstOrThrow();

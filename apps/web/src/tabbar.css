@@ -16,3 +16,7 @@
 :is(.ix,.fx) .nav.tabbar .tb-bdg.bump{animation:tb-bump .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes tb-bump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){:is(.ix,.fx) .nav.tabbar *,:is(.ix,.fx) .nav.tabbar button,:is(.ix,.fx) .nav.tabbar .tb-i::before{transition:none!important;animation:none!important}}
+/* Unread count in chat lists, matching the footer badge. */
+.chat-unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;font:600 12px/1 Prompt,Sarabun,sans-serif;display:inline-grid;place-items:center;align-self:center}
+.has-unread h3,.has-unread b{font-weight:700;color:var(--ink)}
+.has-unread .meta{color:var(--ink)}

@@ -237,6 +237,8 @@ export type FoodOrderChatDto = {
   status: OrderStatus;
   itemSummary: string;
   lastMessage: { text: string; photo: boolean; sentAt: string; mine: boolean };
+  /** Messages from the other side I have not opened yet. */
+  unread: number;
 };
 
 export type ListingDto = {
@@ -358,5 +360,9 @@ export type ThreadDto = {
   about: string;
   other: { id: string; nickname: string };
   last: { body: string; at: string } | null;
+  /** Messages from the other side I have not opened yet. */
+  unread: number;
 };
+/** Unread chat messages per section, for the footer badges. */
+export type UnreadChatsDto = { food: number; market: number; service: number };
 export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };

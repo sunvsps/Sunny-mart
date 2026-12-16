@@ -8,7 +8,7 @@ import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
 import { IconBack, IconCart, IconX } from './icons';
-import { TabBar, useNewSalesCount, useToPayCount } from './TabBar';
+import { TabBar, useNewSalesCount, useToPayCount, useUnreadChats } from './TabBar';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -33,6 +33,7 @@ export function BottomNav() {
   const { count } = useCart();
   const toPay = useToPayCount('food');
   const newSales = useNewSalesCount('food');
+  const unread = useUnreadChats().food;
   return (
     <TabBar
       label={L('เมนูอาหาร', 'Food menu')}
@@ -40,7 +41,7 @@ export function BottomNav() {
         { to: '/food', icon: 'food', label: L('อาหาร', 'Food') },
         { to: '/cart', icon: 'cart', label: L('รถเข็น', 'Cart'), badge: count },
         { to: '/food/orders', icon: 'orders', label: L('รายการ', 'Orders'), badge: toPay },
-        { to: '/food/chat', icon: 'chat', label: L('แชท', 'Chat') },
+        { to: '/food/chat', icon: 'chat', label: L('แชท', 'Chat'), badge: unread },
         { to: '/seller', icon: 'shop', label: L('ร้านฉัน', 'My shop'), badge: newSales },
       ]}
     />

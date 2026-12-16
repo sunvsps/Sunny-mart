@@ -238,6 +238,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { placedAt: 'desc' },
       take: 100,
     });
+    const unread = await db.chatMessage.groupBy({
+      by: ['orderId'],
+      where: { orderId: { in: rows.map((o) => o.id) }, senderId: { not: me }, readAt: null, ...chatLive },
+      _count: { _all: true },
+    });
+    const unreadOf = new Map(unread.map((u) => [u.orderId, u._count._all]));
     return rows
       .map((o) => {
         const role = viewerRole(o, req.user!);
@@ -257,6 +263,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             sentAt: message.sentAt.toISOString(),
             mine: message.senderId === me,
           },
+          unread: unreadOf.get(o.id) ?? 0,
         };
       })
       .filter((chat): chat is NonNullable<typeof chat> => chat !== null)

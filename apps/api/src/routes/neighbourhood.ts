@@ -196,6 +196,33 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     buyer: { condoId, status: 'active' as const },
     seller: { condoId, status: 'active' as const },
   });
+  /** Messages sent to `userId` that they have not opened yet. */
+  const unreadFor = (userId: string) => ({
+    readAt: null,
+    OR: [
+      { fromBuyer: false, conversation: { buyerId: userId } },
+      { fromBuyer: true, conversation: { sellerId: userId } },
+    ],
+  });
+  /** Unread chat counts for the footer: food order chats, market and service conversations. */
+  app.get('/chats/unread', async (req) => {
+    const { id, condoId } = req.user!;
+    const now = new Date();
+    const [food, market, service] = await Promise.all([
+      db.chatMessage.count({
+        where: {
+          senderId: { not: id },
+          readAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          order: { shopId: { not: null }, OR: [{ buyerId: id }, { shop: { ownerId: id } }] },
+        },
+      }),
+      ...(['market', 'service'] as const).map((kind) =>
+        db.directMessage.count({ where: { ...unreadFor(id), conversation: { kind, ...participant(id, condoId) } } }),
+      ),
+    ]);
+    return { food, market, service };
+  });
   app.get('/threads', async (req) => {
     const { kind } = z.object({ kind: channel }).parse(req.query);
     const { id, condoId } = req.user!;
@@ -204,7 +231,20 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       include: { buyer: person, seller: person, messages: { orderBy: { at: 'desc' }, take: 1 } },
       orderBy: { updatedAt: 'desc' },
     });
-    return rows.map((t) => ({ id: t.id, kind, about: t.about, other: t.buyerId === id ? t.seller : t.buyer, last: t.messages[0] ?? null }));
+    const unread = await db.directMessage.groupBy({
+      by: ['conversationId'],
+      where: { conversationId: { in: rows.map((t) => t.id) }, ...unreadFor(id) },
+      _count: { _all: true },
+    });
+    const unreadOf = new Map(unread.map((u) => [u.conversationId, u._count._all]));
+    return rows.map((t) => ({
+      id: t.id,
+      kind,
+      about: t.about,
+      other: t.buyerId === id ? t.seller : t.buyer,
+      last: t.messages[0] ? { body: t.messages[0].body, at: t.messages[0].at } : null,
+      unread: unreadOf.get(t.id) ?? 0,
+    }));
   });
   app.get('/threads/:id', async (req) => {
     const { id, condoId } = req.user!;
@@ -213,6 +253,8 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       include: { messages: { orderBy: { at: 'asc' } } },
     });
     if (!t) throw notFound();
+    // Opening the conversation reads what the other side sent.
+    await db.directMessage.updateMany({ where: { conversationId: t.id, fromBuyer: t.buyerId !== id, readAt: null }, data: { readAt: new Date() } });
     return t.messages.map((m) => ({ id: m.id, body: m.body, at: m.at, mine: m.fromBuyer === (t.buyerId === id) }));
   });
   app.post('/threads/:id', async (req) => {

@@ -201,6 +201,8 @@ model DirectMessage {
  fromBuyer Boolean
  body String
  at DateTime @default(now())
+ /// When the other side opened the conversation after this message arrived; null = unread.
+ readAt DateTime?
  @@index([conversationId,at])
 }
 

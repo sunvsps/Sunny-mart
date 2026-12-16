@@ -1,4 +1,4 @@
-import type { BookingDto, OrderDto, Paged } from '@sunnymart/shared';
+import type { BookingDto, OrderDto, Paged, UnreadChatsDto } from '@sunnymart/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -90,6 +90,19 @@ export function useNewBookingsCount() {
   const { me } = useAuth();
   const r = useApi<BookingDto[]>(me ? '/my/bookings?scope=seller' : null, { pollMs: 30_000 });
   return r.data?.filter((b) => b.status === 'pending').length ?? 0;
+}
+
+/** Chat messages I have not opened yet, per section. */
+export function useUnreadChats(): UnreadChatsDto {
+  const { me } = useAuth();
+  const r = useApi<UnreadChatsDto>(me ? '/chats/unread' : null, { pollMs: 15_000 });
+  return r.data ?? { food: 0, market: 0, service: 0 };
+}
+
+/** Red count next to a chat in a chat list. */
+export function UnreadDot({ n }: { n: number }) {
+  if (!n) return null;
+  return <span className="chat-unread" aria-label={`ยังไม่อ่าน ${n} ข้อความ`}>{n > 9 ? '9+' : n}</span>;
 }
 
 /** Items in the market or services basket (kept on the device, see `useBasket`). */

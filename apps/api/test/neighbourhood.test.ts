@@ -23,7 +23,12 @@ it('keeps chat private, serializes bookings, and supports condo discussions', as
     const t = (await b.call('POST', '/threads', { kind: 'service', subjectId: p.id })).json();
     const path = '/threads/' + t.id;
     expect((await b.call('POST', path, { body: 'Hello' })).statusCode).toBe(200);
+    // The provider has one unread message until they open the conversation; the sender has none.
+    expect((await a.call('GET', '/chats/unread')).json()).toEqual({ food: 0, market: 0, service: 1 });
+    expect((await a.call('GET', '/threads?kind=service')).json()[0]).toMatchObject({ unread: 1 });
+    expect((await b.call('GET', '/chats/unread')).json()).toMatchObject({ service: 0 });
     expect((await a.call('GET', path)).json()[0]).toMatchObject({ mine: false, body: 'Hello' });
+    expect((await a.call('GET', '/chats/unread')).json()).toMatchObject({ service: 0 });
     expect((await c.call('GET', path)).statusCode).toBe(404);
     const post = (await a.call('POST', '/posts', { tag: 'q', title: 'Pool?' })).json();
     await c.call('POST', '/posts/' + post.id + '/comments', { body: 'Open' });

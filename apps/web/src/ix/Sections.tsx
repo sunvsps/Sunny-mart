@@ -7,7 +7,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
 import { Bar, Footer, Ix } from './kit';
-import { useBasketCount, useNewBookingsCount, useNewSalesCount, useToPayCount } from '../components/TabBar';
+import { UnreadDot, useBasketCount, useNewBookingsCount, useNewSalesCount, useToPayCount, useUnreadChats } from '../components/TabBar';
 
 export type Section = 'market' | 'svc';
 export function SectionPage({
@@ -29,6 +29,7 @@ export function SectionPage({
   const toPay = useToPayCount('market');
   const newSales = useNewSalesCount('market');
   const newBookings = useNewBookingsCount();
+  const unread = useUnreadChats()[market ? 'market' : 'service'];
   return (
     <Ix>
       <Bar title={title} back={back} right={right} />
@@ -39,7 +40,7 @@ export function SectionPage({
           [root, market ? 'market' : 'svc', 'หน้าแรก', 'Home'],
           [root + '/cart', 'cart', 'รถเข็น', 'Cart', basket],
           [market ? '/market/orders' : '/orders', 'orders', 'รายการ', 'Orders', market ? toPay : 0],
-          [root + '/chat', 'chat', 'แชท', 'Chat'],
+          [root + '/chat', 'chat', 'แชท', 'Chat', unread],
           [root + '/mine', 'shop', 'ร้านฉัน', market ? 'My shop' : 'My services', market ? newSales : newBookings],
         ]}
       />
@@ -85,13 +86,14 @@ export function Inbox({ section }: { section: Section }) {
     <SectionPage section={section} title={L('แชท', 'Chats')} back={'/' + section}>
       {error ||
         data?.map((t) => (
-          <Link className="row" key={t.id} to={'/' + section + '/chat/' + t.id}>
+          <Link className={'row' + (t.unread ? ' has-unread' : '')} key={t.id} to={'/' + section + '/chat/' + t.id}>
             <div className="b">
               <h3>
                 {t.other.nickname} · {t.about}
               </h3>
               <div className="meta">{t.last?.body || L('เริ่มสนทนา', 'Start a chat')}</div>
             </div>
+            <UnreadDot n={t.unread} />
           </Link>
         ))}
       {data?.length === 0 && <p className="empty">{L('ยังไม่มีแชท', 'No chats yet')}</p>}
