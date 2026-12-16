@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, Img, Loading, Money, TopBar, copyText } from '../../components/ui';
 import { api } from '../../lib/api';
+import { EmptyState } from '../../components/EmptyState';
 import { toast, useAction, useApi } from '../../lib/hooks';
 
 const NAMES = ['รอบเช้า', 'รอบเที่ยง', 'รอบเย็น'];
@@ -21,7 +22,13 @@ export function RoundNewPage() {
   const [picked, setPicked] = useState<Record<string, string>>({});
   const { busy, run } = useAction();
   if (!shop.data) return <Loading />;
-  if (shop.data.mode !== 'round') return <ErrorBox message="เปลี่ยนเป็นร้านรอบส่งก่อนตั้งรอบ" />;
+  if (shop.data.mode !== 'round')
+    return (
+      <>
+        <TopBar title="ตั้งรอบส่ง" />
+        <EmptyState icon="cart" title="ร้านยังเป็นแบบ “เปิดร้านปกติ”" hint="รอบส่ง (พรีออเดอร์) ใช้ได้เมื่อเปลี่ยนโหมดร้าน กดปุ่ม “รอบส่ง” ที่หน้าร้านของฉันก่อน แล้วกลับมาตั้งรอบได้เลย" action={<Link className="btn y" to="/seller">ไปเปลี่ยนโหมดร้าน</Link>} />
+      </>
+    );
 
   const save = () =>
     run(async () => {

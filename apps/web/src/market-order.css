@@ -1,10 +1,10 @@
 /* ซื้อขาย order page (pages/MarketOrder.tsx) */
 .mo-date{font-size:12.5px;color:var(--mut);white-space:nowrap;padding-right:6px}
 .mo{padding-bottom:28px}
-.mo-hero{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px;margin:4px 0 10px;background:#e8eeff;color:#23367f}
+.mo-hero{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px;margin:4px 0 10px;background:#fff4cc;color:var(--ink)}
 .mo-hero.ok{background:var(--soft);color:var(--brand-deep)}
 .mo-hero.end{background:#eceeec;color:#454c49}
-.mo-hero-ic{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px;font-weight:700;color:#fff;background:#3b57d6}
+.mo-hero-ic{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px;font-weight:700;color:#fff;background:var(--brand-deep)}
 .mo-hero.wait .mo-hero-ic{background:#fff;font-size:20px}
 .mo-hero.ok .mo-hero-ic{background:var(--brand)}
 .mo-hero.end .mo-hero-ic{background:#8a918e}
@@ -41,7 +41,7 @@ button.mo-pill{cursor:pointer;font-family:inherit}
 .mo-who-t{flex:1;min-width:0}
 .mo-who-t b{display:block}
 .mo-who-t small{color:var(--mut);font-size:12.5px}
-.mo-chat{flex:none;border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:700;color:#2f4fd0;text-decoration:none;background:#fff}
+.mo-chat{flex:none;border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:700;color:var(--brand-deep);text-decoration:none;background:#fff}
 .mo-pick{display:flex;gap:12px;align-items:center}
 .mo-pick b{display:block;font-size:14px}
 .mo-pick small{color:var(--mut);font-size:12.5px}

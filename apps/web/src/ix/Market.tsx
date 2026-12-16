@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
-import { Bar, Ix } from './kit';
+import { Bar, Ix, Sheet } from './kit';
 import { Ic } from './icons';
 import { EmptyState } from '../components/EmptyState';
 import { ChatButton, SectionPage, useBasket } from './Sections';
@@ -155,7 +155,8 @@ export function MarketItem() {
   const { items, add, remove } = useBasket<Line>('market');
   const saved = items.find((i) => i.id === id);
   const [qty, setQty] = useState(saved?.qty ?? 1),
-    [selection, setZone] = useState<Zone | undefined>(saved?.zone);
+    [selection, setZone] = useState<Zone | undefined>(saved?.zone),
+    [confirming, setConfirming] = useState(false);
   const { data: l, error } = useApi<ListingDto>('/listings/' + id);
   const [favorite, setFavorite] = useState(false),
     [interestCount, setInterestCount] = useState(0);
@@ -164,8 +165,20 @@ export function MarketItem() {
   }, [l?.id, l?.isFavorited, l?.interestCount]);
   const from = (location.state as { from?: string } | null)?.from;
   const back = from === '/market/mine' || from === '/market/cart' || from?.startsWith('/order/') ? from : '/market';
-  const zone = selection ?? l?.pickup[0];
-  const active = l && l.status === 'active' && l.qty > 0 && (!l.closeAt || Date.parse(l.closeAt) > Date.now());
+  const zone = selection && l?.pickup.includes(selection) ? selection : l?.pickup[0];
+  const closed = !!l?.closeAt && Date.parse(l.closeAt) <= Date.now();
+  const active = l && l.status === 'active' && l.qty > 0 && !closed;
+  const mine = !!l && l.seller.id === me?.id;
+  const inBasket = !!saved;
+  const unavailable: [string, string] | null = !l || active
+    ? null
+    : l.status === 'sold' || l.qty < 1
+      ? ['ขายแล้ว', 'Sold']
+      : l.status === 'pending'
+        ? ['มีคนจองแล้ว', 'Reserved']
+        : ['ปิดรับแล้ว', 'Closed'];
+  const fmt = (iso: string) => new Date(iso).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+  const zoneName = (z: Zone) => L(ZONE_LABELS[z], z === 'door' ? 'Lobby' : 'Building ' + z);
   const toggleFavorite = () => {
     if (!l) return;
     void run(async () => {
@@ -173,6 +186,15 @@ export function MarketItem() {
       setFavorite(result.isFavorited);
       setInterestCount(result.interestCount);
     }, favorite ? L('นำออกจากรายการถูกใจแล้ว', 'Removed from favorites') : L('บันทึกในรายการถูกใจแล้ว', 'Added to favorites')).catch(() => undefined);
+  };
+  const placeOrder = () => {
+    if (!l || !zone) return;
+    void run(async () => {
+      const o = await api<OrderDto>('/listings/' + l.id + '/order', { body: { qty, zone } });
+      remove(l.id);
+      setConfirming(false);
+      nav('/order/' + o.id);
+    }, L('ส่งคำสั่งซื้อแล้ว รอผู้ขายกดรับ', 'Order sent, waiting for the seller')).catch(() => undefined);
   };
   return (
     <Ix>
@@ -185,85 +207,119 @@ export function MarketItem() {
           </Link>
         }
       />
-      {error ||
-        (l && zone && (
-          <div className="section-body">
-            <div className="strip">
-              {l.photoUrls.map((url) => (
-                <img key={url} style={{ width: '90%', borderRadius: 16, objectFit: 'cover', aspectRatio: '1' }} src={apiUrl(url)} alt={l.title} />
+      {error ? (
+        <EmptyState
+          icon="cart"
+          title={L('ไม่พบประกาศนี้', 'Listing not found')}
+          hint={L('ผู้ขายอาจลบหรือปิดประกาศไปแล้ว', 'The seller may have removed it')}
+          action={<Link className="btn y" to="/market">{L('ดูของอื่น', 'Browse items')}</Link>}
+        />
+      ) : (l && zone && (
+          <div className="section-body mitem">
+            <div className="mitem-photos">
+              {l.photoUrls.map((url, i) => (
+                <img key={url} src={apiUrl(url)} alt={`${l.title} ${i + 1}/${l.photoUrls.length}`} />
               ))}
+              {unavailable && <span className="mitem-sold">{L(...unavailable)}</span>}
             </div>
-            <h2>{l.title}</h2>
-            <b className="price">{formatBaht(l.priceSatang)}</b>
-            <div className="listing-interest-row">
-              {l.seller.id !== me?.id && <button type="button" className={`favorite-action ${favorite ? 'on' : ''}`} aria-pressed={favorite} disabled={busy} onClick={() => { if (requireLogin()) toggleFavorite(); }}><Ic n={favorite ? 'heartF' : 'heart'} />{favorite ? L('ถูกใจแล้ว', 'Saved') : L('เก็บไว้ดู', 'Save')}</button>}
-              <span>{interestCount} {L('คนสนใจ', 'interested')}</span>
+            <div className="mitem-head">
+              <h2>{l.title}</h2>
+              <b className="price mitem-price">{formatBaht(l.priceSatang)}</b>
+              <div className="mitem-tags">
+                <span className="pill">{l.kind === 'preorder' ? L('พรีออเดอร์', 'Pre-order') : l.condition ? CONDITION_LABEL[l.condition] : L('พร้อมส่ง', 'In stock')}</span>
+                {l.category && <span className="pill">{l.category}</span>}
+                {active && <span className="pill">{L(`เหลือ ${l.qty} ชิ้น`, `${l.qty} left`)}</span>}
+              </div>
+              <div className="listing-interest-row">
+                {!mine && <button type="button" className={`favorite-action ${favorite ? 'on' : ''}`} aria-pressed={favorite} disabled={busy} onClick={() => { if (requireLogin()) toggleFavorite(); }}><Ic n={favorite ? 'heartF' : 'heart'} />{favorite ? L('ถูกใจแล้ว', 'Saved') : L('เก็บไว้ดู', 'Save')}</button>}
+                {interestCount > 0 && <span>{interestCount} {L('คนสนใจ', 'interested')}</span>}
+              </div>
             </div>
-            <span>
-              {l.seller.nickname} · {L('เหลือ', 'Available')} {l.qty}
-            </span>
-            {l.description}
-            {l.closeAt && (
-              <b>
-                {L('ปิดรับ', 'Closes')} {new Date(l.closeAt).toLocaleString(lang)}
-              </b>
+
+            <div className="box mitem-seller">
+              <span className="inbox-av" aria-hidden="true">{l.seller.nickname.charAt(0).toUpperCase()}</span>
+              <span className="mitem-seller-name">
+                <b>{l.seller.nickname}</b>
+                <small>{mine ? L('ประกาศของคุณ', 'Your listing') : L('ลูกบ้านในคอนโด · ผู้ขาย', 'Neighbour · seller')}</small>
+              </span>
+              {!mine && <ChatButton section="market" id={l.id} compact />}
+            </div>
+
+            {(l.description || l.closeAt || l.deliverAt) && (
+              <div className="box mitem-desc">
+                {l.description && <p>{l.description}</p>}
+                {l.closeAt && <div className="kv"><span>{L('ปิดรับ', 'Closes')}</span><b>{fmt(l.closeAt)}</b></div>}
+                {l.deliverAt && <div className="kv"><span>{L('ส่งของ', 'Delivery')}</span><b>{fmt(l.deliverAt)}</b></div>}
+              </div>
             )}
-            {l.deliverAt && (
-              <b>
-                {L('ส่ง', 'Delivery')} {new Date(l.deliverAt).toLocaleString(lang)}
-              </b>
-            )}
-            {!active ? (
-              <p>{L('ปิดรับแล้ว', 'Closed')}</p>
-            ) : l.seller.id === me?.id ? (
-              <Link className="btn g" to={`/sell/edit/${id}`}>{L('แก้ไขสินค้า', 'Edit item')}</Link>
+
+            {unavailable ? (
+              <div className="box y mitem-closed">
+                <b>{L(...unavailable)}</b>
+                <small>{L('ของชิ้นนี้สั่งไม่ได้แล้ว ลองดูของชิ้นอื่นจากเพื่อนบ้าน', 'This item can no longer be ordered. Have a look at other items.')}</small>
+                <Link className="btn g sm" to="/market">{L('ดูของอื่น', 'Browse items')}</Link>
+              </div>
+            ) : mine ? (
+              <div className="btns">
+                <Link className="btn g" to="/market/mine">{L('จัดการประกาศ', 'Manage listings')}</Link>
+                <Link className="btn y" to={`/sell/edit/${id}`}>{L('แก้ไขสินค้า', 'Edit item')}</Link>
+              </div>
             ) : (
               <>
-                <ChatButton section="market" id={l.id} />
-                <label>
-                  {L('จุดรับสินค้า', 'Pickup')}
-                  <select value={zone} onChange={(e) => setZone(e.target.value as Zone)}>
+                <div>
+                  <div className="mitem-label">{L('รับของที่ไหน', 'Where to pick up')}</div>
+                  <div className="chips mitem-zones" role="radiogroup" aria-label={L('จุดรับสินค้า', 'Pickup')}>
                     {l.pickup.map((z) => (
-                      <option value={z} key={z}>
-                        {L(ZONE_LABELS[z], z === 'door' ? 'Lobby' : 'Building ' + z)}
-                      </option>
+                      <button key={z} type="button" role="radio" aria-checked={zone === z} className={`chip ${zone === z ? 'on' : ''}`} onClick={() => setZone(z)}>
+                        {zoneName(z)}{z === me?.building ? L(' · ตึกฉัน', ' · mine') : ''}
+                      </button>
                     ))}
-                  </select>
-                </label>
-                <div className="qty">
-                  <button disabled={qty <= 1} onClick={() => setQty(qty - 1)}>
-                    −
+                  </div>
+                </div>
+                {l.qty > 1 && (
+                  <div className="mitem-qty">
+                    <span className="mitem-label">{L('จำนวน', 'Quantity')}</span>
+                    <div className="qty">
+                      <button aria-label={L('ลด', 'Less')} disabled={qty <= 1} onClick={() => setQty(qty - 1)}>−</button>
+                      <span>{qty}</span>
+                      <button aria-label={L('เพิ่ม', 'More')} disabled={qty >= Math.min(l.qty, 99)} onClick={() => setQty(qty + 1)}>+</button>
+                    </div>
+                  </div>
+                )}
+                <p className="note mitem-how">{L('ยังไม่ต้องจ่ายตอนสั่ง ผู้ขายกดรับออเดอร์ก่อน แล้วจ่ายเมื่อได้ของ โอนตรงถึงผู้ขาย', 'No payment yet. The seller accepts first, then you pay when you get the item.')}</p>
+                <div className="mitem-bar">
+                  <button
+                    className="btn g"
+                    onClick={() => {
+                      add({ id: l.id, price: l.priceSatang, title: l.title, zone, qty });
+                      toast(inBasket ? L('อัปเดตรถเข็นแล้ว', 'Cart updated') : L('ใส่รถเข็นแล้ว', 'Added to cart'));
+                    }}
+                  >
+                    {inBasket ? L('อัปเดตรถเข็น', 'Update cart') : L('ใส่รถเข็น', 'Add to cart')}
                   </button>
-                  {qty}
-                  <button disabled={qty >= Math.min(l.qty, 99)} onClick={() => setQty(qty + 1)}>
-                    +
+                  <button className="btn y" disabled={busy || qty > l.qty} onClick={() => { if (requireLogin()) setConfirming(true); }}>
+                    {L('สั่งซื้อ', 'Buy')} · {formatBaht(l.priceSatang * qty)}
                   </button>
                 </div>
-                <button
-                  className="btn g"
-                  disabled={qty > l.qty}
-                  onClick={() => {
-                    add({ id: l.id, price: l.priceSatang, title: l.title, zone, qty });
-                    nav('/market/cart');
-                  }}
-                >
-                  {L('ใส่รถเข็น', 'Add to cart')}
-                </button>
-                <button
-                  className="btn y"
-                  disabled={busy || qty > l.qty || !l.pickup.includes(zone)}
-                  onClick={() =>
-                    requireLogin() && run(async () => {
-                      const o = await api<OrderDto>('/listings/' + id + '/order', { body: { qty, zone } });
-                      remove(l.id);
-                      nav('/order/' + o.id);
-                    }).catch(() => {})
-                  }
-                >
-                  {L('สั่งซื้อ', 'Buy')} · {formatBaht(l.priceSatang * qty)}
-                </button>
               </>
             )}
+            <Sheet open={confirming} onClose={() => setConfirming(false)}>
+              <h2>{L('ยืนยันคำสั่งซื้อ', 'Confirm order')}</h2>
+              <div className="box">
+                <div className="kv"><span>{l.title}{qty > 1 ? ` × ${qty}` : ''}</span><b>{formatBaht(l.priceSatang * qty)}</b></div>
+                <div className="kv"><span>{L('ผู้ขาย', 'Seller')}</span><span>{l.seller.nickname}</span></div>
+                <div className="kv"><span>{L('รับของที่', 'Pick up at')}</span><span>{zoneName(zone)}</span></div>
+              </div>
+              <ol className="mitem-steps">
+                <li>{L('ผู้ขายกดรับออเดอร์', 'The seller accepts')}</li>
+                <li>{L('ผู้ขายส่งมอบของ แล้วแจ้งวิธีจ่าย', 'The seller hands it over and shares how to pay')}</li>
+                <li>{L('คุณโอนเงินและแนบสลิปในหน้าออเดอร์', 'You pay and attach the slip on the order')}</li>
+              </ol>
+              <div className="btns">
+                <button className="btn g" onClick={() => setConfirming(false)}>{L('ยังก่อน', 'Not yet')}</button>
+                <button className="btn y" disabled={busy} onClick={placeOrder}>{busy ? L('กำลังส่ง…', 'Sending…') : L('ยืนยันสั่งซื้อ', 'Place order')}</button>
+              </div>
+            </Sheet>
           </div>
         ))}
     </Ix>

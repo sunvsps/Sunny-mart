@@ -121,7 +121,7 @@ export function MarketOrderView({ o, onChange }: { o: OrderDto; onChange: (o: Or
             <span>{seller ? 'ยอดขาย' : 'ยอดชำระ'}</span>
             <span>{formatBaht(o.totalSatang)}</span>
           </div>
-          {seller && (
+          {seller && o.gpSatang > 0 && (
             <>
               <div className="mo-kv">
                 <span className="m">ค่า GP ตลาดลูกบ้าน</span>
@@ -202,7 +202,7 @@ export function MarketOrderView({ o, onChange }: { o: OrderDto; onChange: (o: Or
             )}
           </div>
         )}
-        {!admin && <ReportButton o={o} link />}
+        {!admin && !(o.viewerRole === 'buyer' && o.status === 'pending') && <ReportButton o={o} link />}
       </div>
 
       {zoom && o.deliveryPhotoUrl && (

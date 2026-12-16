@@ -26,6 +26,9 @@ const sellerTabs = {
   done: { status: { in: ['completed', 'cancelled', 'rejected'] } },
 } satisfies Record<string, Prisma.OrderWhereInput>;
 
+/** What the buyer calls the other side: a food shop, or a neighbour selling an item. */
+const sellerWord = (o: { listingId: string | null }) => (o.listingId ? 'ผู้ขาย' : 'ร้าน');
+
 /** Where an order chat photo is served (checked against the order, see the route below). */
 const chatPhotoUrl = (orderId: string, key: string) => `/orders/${orderId}/messages/photos/${key.split('/').pop()}`;
 
@@ -276,7 +279,10 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   /** Badge counts for the seller home tabs. */
   app.get('/orders/seller-counts', async (req) => {
     const me = req.user!.id;
-    const base: Prisma.OrderWhereInput = { OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }] };
+    const { kind } = z.object({ kind: z.enum(['food', 'market']).optional() }).parse(req.query);
+    const base: Prisma.OrderWhereInput = {
+      OR: kind === 'food' ? [{ shop: { ownerId: me } }] : kind === 'market' ? [{ listing: { sellerId: me } }] : [{ shop: { ownerId: me } }, { listing: { sellerId: me } }],
+    };
     const [n, c, p] = await Promise.all([
       db.order.count({ where: { ...base, ...sellerTabs.new } }),
       db.order.count({ where: { ...base, ...sellerTabs.cooking } }),
@@ -305,7 +311,13 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       }
     });
     await logStatus(req, o, 'order.accept', { status: 'accepted', prepMinutes });
-    await notify(db, { userId: o.buyerId, kind: 'order_accepted', title: 'ร้านรับออเดอร์แล้ว', body: 'ร้านเริ่มเตรียมของให้คุณแล้ว', href: '/order/' + o.id });
+    await notify(db, {
+      userId: o.buyerId,
+      kind: 'order_accepted',
+      title: `${sellerWord(o)}รับออเดอร์แล้ว`,
+      body: o.listingId ? 'ผู้ขายกำลังเตรียมส่งมอบของให้คุณ' : 'ร้านเริ่มเตรียมของให้คุณแล้ว',
+      href: '/order/' + o.id,
+    });
     return dto(req, o.id);
   });
 
@@ -315,7 +327,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (o.status !== 'pending' && o.status !== 'accepted') throw conflict('bad_state', 'ยกเลิกออเดอร์นี้ไม่ได้แล้ว');
     await endOrder(db, o.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() });
     await logStatus(req, o, 'order.reject', { status: 'rejected', reason });
-    await notify(db, { userId: o.buyerId, kind: 'order_rejected', title: 'ร้านปฏิเสธออเดอร์', body: reason, href: '/order/' + o.id });
+    await notify(db, { userId: o.buyerId, kind: 'order_rejected', title: `${sellerWord(o)}ปฏิเสธออเดอร์`, body: reason, href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -372,6 +384,14 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       await maybeComplete(tx, o.id);
     });
     await logStatus(req, o, 'order.drop', { status: 'dropped', slot });
+    // Rounds tell everyone to pay in one tap later (see notify-pay); a normal order asks right away.
+    await notify(db, {
+      userId: o.buyerId,
+      kind: requestPay ? 'order_pay_requested' : 'order_dropped',
+      title: requestPay ? 'ของมาถึงแล้ว จ่ายเงินได้เลย' : 'ของมาถึงแล้ว',
+      body: `${sellerWord(o)}วางของไว้ที่ ${o.zone === 'door' ? 'ล็อบบี้' : `ตึก ${o.zone} ช่อง ${slot}`}`,
+      href: '/order/' + o.id,
+    });
     return dto(req, o.id);
   });
 
@@ -386,6 +406,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       await maybeComplete(tx, o.id);
     });
     await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.confirm', targetType: 'order', targetId: o.id, before: { payment: o.payment.status }, after: { payment: 'confirmed' }, ip: req.ip });
+    await notify(db, { userId: o.buyerId, kind: 'payment_confirmed', title: `${sellerWord(o)}ได้รับเงินแล้ว`, body: 'ขอบคุณที่อุดหนุนเพื่อนบ้าน รีวิวให้กันได้เลย', href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -395,6 +416,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (o.payment?.status !== 'slip_uploaded') throw conflict('bad_state', 'ยังไม่มีสลิปให้ตรวจ');
     await db.payment.update({ where: { orderId: o.id }, data: { status: 'not_received' } });
     await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.not_received', targetType: 'order', targetId: o.id, ip: req.ip });
+    await notify(db, { userId: o.buyerId, kind: 'payment_not_received', title: `${sellerWord(o)}แจ้งว่ายอดยังไม่เข้า`, body: 'ตรวจสอบการโอนแล้วแนบสลิปอีกครั้ง', href: '/order/' + o.id });
     return dto(req, o.id);
   });
 
@@ -449,6 +471,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     await db.order.update({ where: { id: o.id }, data: { slipAt: new Date() } });
     if (old) await storage.remove(cipher.decrypt(old).split('|')[0]!);
     await audit(db, { condoId: o.condoId, actorId: req.user!.id, action: 'payment.slip_upload', targetType: 'order', targetId: o.id, ip: req.ip });
+    await notify(db, { userId: sellerIdOf(o), kind: 'payment_slip', title: 'ลูกค้าส่งสลิปแล้ว', body: `ออเดอร์ #${o.number} · เช็กยอดในแอปธนาคารแล้วกดยืนยันรับเงิน`, href: '/order/' + o.id });
     return dto(req, o.id);
   });
 

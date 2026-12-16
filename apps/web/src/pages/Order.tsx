@@ -11,19 +11,25 @@ import { compressImage } from '../lib/image';
 import { useAction, useApi } from '../lib/hooks';
 import { MarketOrderView } from './MarketOrder';
 
+/** Food orders come from a ร้าน; market orders come from a neighbour, the ผู้ขาย. */
+const sellerWord = (o: OrderDto) => (o.listing ? 'ผู้ขาย' : 'ร้าน');
+
 function buyerHead(o: OrderDto): [string, string] {
+  const who = sellerWord(o);
   if (o.status === 'cancelled' || o.status === 'rejected') return [orderHeadline(o).text, o.cancelReason ? `เหตุผล: ${o.cancelReason} · ไม่มีการเก็บเงิน` : 'ไม่มีการเก็บเงิน'];
   if (o.status === 'completed') return ['ออเดอร์สำเร็จ', 'ขอบคุณที่อุดหนุนเพื่อนบ้าน'];
-  if (o.payment?.status === 'slip_uploaded') return ['รอร้านยืนยันรับเงิน', 'ส่งสลิปแล้ว'];
-  if (o.payment?.status === 'not_received') return ['ร้านแจ้งว่ายอดยังไม่เข้า', 'ตรวจสอบแล้วแนบสลิปอีกครั้ง หรือทักแชทร้าน'];
+  if (o.payment?.status === 'slip_uploaded') return [`รอ${who}ยืนยันรับเงิน`, 'ส่งสลิปแล้ว ไม่ต้องทำอะไรเพิ่ม'];
+  if (o.payment?.status === 'not_received') return [`${who}แจ้งว่ายอดยังไม่เข้า`, `ตรวจสอบแล้วแนบสลิปอีกครั้ง หรือทักแชท${who}`];
   if (o.payRequestedAt && o.payment?.status !== 'confirmed')
-    return o.status === 'dropped' ? ['ของวางแล้ว ไปรับและจ่ายเงินได้เลย', dropText(o)] : ['จ่ายเงินได้เลย', 'ร้านนี้เก็บเงินก่อนทำ'];
-  if (o.status === 'dropped') return ['ร้านวางของแล้ว', `${dropText(o)} · รอร้านแจ้งให้จ่ายเงิน`];
+    return o.status === 'dropped' ? ['ของมาถึงแล้ว ไปรับและจ่ายเงินได้เลย', dropText(o)] : ['จ่ายเงินได้เลย', `${who}เก็บเงินก่อนทำ`];
+  if (o.status === 'dropped') return [`${who}วางของแล้ว`, `${dropText(o)} · รอ${who}แจ้งให้จ่ายเงิน`];
   if (o.status === 'accepted')
     return o.round
       ? ['จองรอบส่งแล้ว', `ส่ง${dayLabel(o.round.deliverAt)} ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]
-      : ['ร้านกำลังเตรียมของ', o.readyBy ? `วางของประมาณ ${formatThaiTime(o.readyBy)}` : 'ร้านรับออเดอร์แล้ว'];
-  return ['รอร้านยืนยันออเดอร์', 'ยังไม่ต้องจ่ายเงิน รอร้านตรวจสอบและกดรับออเดอร์'];
+      : o.listing
+        ? ['ผู้ขายรับออเดอร์แล้ว', `กำลังเตรียมส่งมอบที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]
+        : ['ร้านกำลังเตรียมของ', o.readyBy ? `วางของประมาณ ${formatThaiTime(o.readyBy)}` : 'ร้านรับออเดอร์แล้ว'];
+  return [`รอ${who}ยืนยันออเดอร์`, `ยังไม่ต้องจ่ายเงิน รอ${who}ตรวจสอบและกดรับออเดอร์`];
 }
 
 function sellerHead(o: OrderDto) {
@@ -52,7 +58,7 @@ export function OrderPage() {
         <StatusPill order={o} /> <span className="meta">สั่งเมื่อ {formatThaiTime(o.placedAt)}</span>
         {!seller ? (
           <>
-            <div className="hero2">
+            <div className={`hero2 ${orderHeadline(o).tone}`}>
               <b>{h1}</b>
               <div>{h2}</div>
             </div>
@@ -71,7 +77,7 @@ export function OrderPage() {
           )
         )}
         {seller && ended && (
-          <div className="hero2" style={{ background: '#6b7080' }}>
+          <div className="hero2" style={{ background: 'var(--mut)' }}>
             <b>{orderHeadline(o).text}</b>
             <div>{o.cancelReason ?? ''}</div>
           </div>
@@ -82,7 +88,7 @@ export function OrderPage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>{other.name}</b>
             <div className="meta">
-              {seller ? `ลูกค้า · ห้อง ${o.buyer.room}` : 'ร้าน'}
+              {seller ? `ลูกค้า · ห้อง ${o.buyer.room}` : sellerWord(o)}
             </div>
           </div>
           {o.viewerRole !== 'admin' && (
@@ -131,7 +137,7 @@ export function OrderPage() {
             <span>ยอดชำระ</span>
             <b>{formatBaht(o.totalSatang)}</b>
           </div>
-          {seller && (
+          {seller && o.gpSatang > 0 && (
             <>
               <div className="kv">
                 <span>ค่า GP ตลาดลูกบ้าน</span>
@@ -158,7 +164,7 @@ export function OrderPage() {
             )}
           </div>
         )}
-        {o.viewerRole !== 'admin' && <ReportButton o={o} />}
+        {o.viewerRole !== 'admin' && !(o.viewerRole === 'buyer' && o.status === 'pending') && <ReportButton o={o} />}
       </div>
     </>
   );
@@ -168,7 +174,10 @@ export function OrderPage() {
 export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onChange: (o: OrderDto) => void; market?: boolean }) {
   const { busy, run } = useAction();
   const file = useRef<HTMLInputElement>(null);
-  const cancel = () => run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/cancel`, { body: {} })), 'ยกเลิกออเดอร์แล้ว').catch(() => undefined);
+  const cancel = () => {
+    if (!window.confirm('ยกเลิกออเดอร์นี้ใช่ไหม? ยกเลิกแล้วต้องสั่งใหม่')) return;
+    void run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/cancel`, { body: {} })), 'ยกเลิกออเดอร์แล้ว').catch(() => undefined);
+  };
   const ended = o.status === 'cancelled' || o.status === 'rejected';
   const p = o.payment;
   const mustPay = !ended && !!o.payRequestedAt && !!p && (p.status === 'awaiting_slip' || p.status === 'not_received');
@@ -178,7 +187,7 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
       {o.status === 'pending' && (
         <>
           <div className="box ycan">
-            <b>ยกเลิกได้จนกว่าร้านจะกดรับออเดอร์</b>
+            <b>ยกเลิกได้จนกว่า{sellerWord(o)}จะกดรับออเดอร์</b>
             <div className="meta">ส่งออเดอร์แล้ว รอ {o.seller.nickname} กดรับ ยังไม่ต้องจ่ายเงิน</div>
           </div>
           <button className="btn g" disabled={busy} onClick={cancel}>
@@ -189,7 +198,7 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
       {o.status === 'accepted' && !mustPay && (
         <>
           <p className="meta">
-            {o.round ? `ร้านจะส่ง ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} แล้วแจ้งให้จ่ายเงินในหน้านี้` : `${o.seller.nickname} รับออเดอร์แล้ว กำลังเตรียมของ`}
+            {o.round ? `ร้านจะส่ง ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} แล้วแจ้งให้จ่ายเงินในหน้านี้` : `${o.seller.nickname} รับออเดอร์แล้ว กำลังเตรียมของ · มีอะไรสงสัยทักแชทได้เลย`}
           </p>
           {o.round && (
             <button className="btn g" disabled={busy} onClick={cancel}>
@@ -240,7 +249,7 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
       {p?.status === 'slip_uploaded' && !ended && <p className="meta">ส่งสลิปแล้ว รอ {o.seller.nickname} ยืนยันรับเงิน</p>}
       {o.status === 'dropped' && !o.payRequestedAt && <p className="meta">วางของแล้ว รอร้านแจ้งให้จ่ายเงิน</p>}
       {o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
-      {!market && o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ ร้านได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
+      {!market && o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ {sellerWord(o)}ได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
       {o.status === 'completed' && o.shop && (
         <Link className="btn g" style={{ marginTop: 8 }} to={`/shop/${o.shop.id}`}>
           สั่งอีกครั้ง
@@ -316,7 +325,7 @@ export function ReportButton({ o, link = false }: { o: OrderDto; link?: boolean 
         <>
           <div style={{ height: 8 }} />
           <button className="btn g" style={{ fontSize: 15 }} onClick={() => setOpen(true)}>
-            {o.viewerRole === 'seller' ? 'มีปัญหากับออเดอร์นี้ แจ้งแอดมิน' : 'ไม่เจอของ / ของไม่ครบ แจ้งแอดมิน'}
+            {o.viewerRole === 'seller' ? 'มีปัญหากับออเดอร์นี้ แจ้งแอดมิน' : o.listing ? 'ไม่ได้รับของ / ของไม่ตรงปก แจ้งแอดมิน' : 'ไม่เจอของ / ของไม่ครบ แจ้งแอดมิน'}
           </button>
         </>
       )}

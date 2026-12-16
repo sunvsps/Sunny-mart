@@ -41,7 +41,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   const [invite, setInvite] = useState(false);
   const [stmenu, setStmenu] = useState(false);
   const [lockMsg, setLockMsg] = useState(false);
-  const sales = useApi<SalesSummaryDto>('/my/sales?range=today&pageSize=1', { pollMs: 30_000 });
+  const sales = useApi<SalesSummaryDto>('/my/sales?range=today&kind=food&pageSize=1', { pollMs: 30_000 });
 
   const setStatus = (status: 'open' | 'busy' | 'paused' | 'schedule') =>
     run(async () => setShop(await api<MyShopDto>('/my/shop/status', { body: { status } })), status === 'schedule' ? 'ใช้เวลาเปิด–ปิดร้านแล้ว' : status === 'open' ? 'เปิดรับออเดอร์แล้ว' : status === 'busy' ? 'ตั้งเป็นยุ่ง 15 นาที' : 'พักร้านแล้ว')
@@ -223,7 +223,7 @@ const ago = (iso: string) => {
 function NowOrders({ roundId }: { roundId?: string | null }) {
   const isRound = roundId !== undefined;
   const [tab, setTab] = useState<Tab>(isRound ? 'cooking' : 'new');
-  const counts = useApi<Record<string, number>>(isRound ? null : '/orders/seller-counts', { pollMs: 10_000 });
+  const counts = useApi<Record<string, number>>(isRound ? null : '/orders/seller-counts?kind=food', { pollMs: 10_000 });
   const list = useApi<Paged<OrderDto>>(roundId === null ? null : `/orders?scope=seller&kind=food&tab=${tab}&pageSize=50${roundId ? `&roundId=${roundId}` : ''}`, { pollMs: 10_000 });
   const tabs = isRound
     ? [
