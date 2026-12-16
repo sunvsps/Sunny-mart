@@ -33,9 +33,8 @@ export function ItemCard({ l }: { l: ListingDto }) {
         <div className="b">
           <div className="price">{formatBaht(l.priceSatang)}</div>
           <h3>{l.title}</h3>
-          <div className="meta market-age">{ago(l.createdAt)}</div>
           <div className="market-card-footer">
-            {interestCount > 0 ? <div className="meta market-interest">{interestCount} {L('คนสนใจ', 'interested')}</div> : <span />}
+            <div className="meta market-age">{ago(l.createdAt)}{interestCount > 0 && <> · {interestCount} {L('คนสนใจ', 'interested')}</>}</div>
             {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
           </div>
         </div>

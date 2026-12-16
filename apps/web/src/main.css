@@ -145,13 +145,14 @@
 .ix .market-favorite svg{width:20px;height:20px}
 .ix .market-favorite.on{color:#d93a22}
 .ix .market-favorite:disabled{opacity:.55;cursor:wait}
-.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:1.56;object-fit:cover}
+.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:1.115;object-fit:cover;display:block}
 .ix .grid .market-card-wrap>.card .b{padding:6px 8px 7px}
 .ix .sk{display:block;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:topic-shimmer 1.25s ease-in-out infinite}
 .ix .sk-line{height:13px;border-radius:7px;margin:6px 0 0;width:88%}
 .ix .sk-line.price{width:42%;height:15px;margin-top:2px}
 .ix .sk-line.short{width:55%;margin-bottom:8px}
 .ix .sk-img{width:100%;aspect-ratio:1.56}
+.ix .market-skeleton .sk-img{aspect-ratio:1.115}
 .ix .market-skeleton{max-height:calc(100dvh - 150px);overflow:hidden}
 .ix .home-page .strip.hi .card>.sk-img{aspect-ratio:1.28}
 .ix .sk-strip{overflow:hidden}
@@ -161,8 +162,12 @@
 .ix .reveal{animation:sk-reveal .22s ease-out}
 @keyframes sk-reveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ix .sk,.ix .reveal{animation:none}}
-.ix .grid .market-card-wrap>.card h3{font:400 14px/1.3 Sarabun;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.ix .grid .market-card-wrap>.card h3{font:400 14px/1.3 Sarabun;margin:1px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ix .grid .market-card-wrap>.card .price{line-height:1.3}
+.ix .grid .market-card-wrap>.card .market-card-footer{padding-top:1px}
 .ix .market-card-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;padding-top:3px}
+.ix .market-card-footer .market-age{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .market-card-footer .preb{flex:none;white-space:nowrap}
 .ix .market-interest{color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap}
 .ix .listing-interest-row{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13px}
 .ix .favorite-action{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
@@ -557,9 +562,19 @@
 
 /* Market item page */
 .ix .mitem{gap:16px;padding-bottom:120px}
-.ix .mitem-photos{position:relative;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-16px -16px 0;scrollbar-width:none}
-.ix .mitem-photos img{flex:none;width:100%;aspect-ratio:1;object-fit:cover;scroll-snap-align:center;background:var(--soft)}
-.ix .mitem-photos:has(img+img) img{width:88%}
+.ix .photo-gallery{position:relative;margin:-16px -16px 0}
+.ix .mitem .photo-gallery{flex:none}
+.ix .pg-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ix .pg-track::-webkit-scrollbar,.ix .pv-track::-webkit-scrollbar{display:none}
+.ix .pg-slide{flex:0 0 100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:var(--soft);scroll-snap-align:center;cursor:zoom-in;display:block}
+.ix .pg-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .pg-count{position:absolute;right:12px;bottom:12px;background:#000a;color:#fff;font:600 13px Prompt;border-radius:999px;padding:3px 10px;pointer-events:none}
+.ix .photo-viewer{position:fixed;inset:0;z-index:1000;background:#000;display:flex}
+.ix .pv-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.ix .pv-slide{flex:0 0 100%;position:relative;scroll-snap-align:center}
+.ix .pv-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ix .pv-close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff3;color:#fff;font:400 30px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.ix .pv-count{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:50%;transform:translateX(-50%);color:#fff;font:600 15px Prompt}
 .ix .mitem-sold{position:absolute;top:14px;left:14px;background:var(--ink);color:var(--bg);font:600 14px Prompt;border-radius:999px;padding:4px 12px}
 .ix .mitem-head{display:flex;flex-direction:column;gap:8px}
 .ix .mitem-head h2{font-size:21px;line-height:1.3}
