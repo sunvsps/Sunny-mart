@@ -4,7 +4,10 @@ import { resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
 beforeEach(async () => {
-  if (ctx) await ctx.app.close();
+  if (ctx) {
+    await ctx.app.close();
+    await ctx.db.$disconnect();
+  }
   ctx = await setupApp();
 });
 afterAll(async () => {
@@ -337,5 +340,46 @@ describe('admin and privacy', () => {
     const locked = await seller.call('PUT', `/my/listings/${listing.id}`, { ...body, title: 'แก้ระหว่างมีออเดอร์' });
     expect(locked.statusCode).toBe(409);
     expect(locked.json().error.code).toBe('listing_has_orders');
+  });
+});
+
+describe('keeping both sides informed', () => {
+  const kinds = async (who: Awaited<ReturnType<typeof resident>>) =>
+    ((await who.call('GET', '/notifications')).json() as { kind: string }[]).map((n) => n.kind);
+
+  it('tells the buyer to pay when the item arrives, and the seller when a slip comes in', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'เจ');
+    const listing = (await seller.call('POST', '/my/listings', { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', condition: 'good', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const order = (await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' })).json();
+    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    expect((await seller.upload(`/orders/${order.id}/drop`, { slot: '12', method: 'promptpay', promptpayId: '0811111111' })).statusCode).toBe(200);
+    expect(await kinds(buyer)).toContain('order_pay_requested');
+
+    expect((await buyer.upload(`/orders/${order.id}/slip`)).statusCode).toBe(200);
+    expect(await kinds(seller)).toContain('payment_slip');
+
+    await seller.call('POST', `/orders/${order.id}/payment-not-received`);
+    expect(await kinds(buyer)).toContain('payment_not_received');
+
+    await buyer.upload(`/orders/${order.id}/slip`);
+    expect((await seller.call('POST', `/orders/${order.id}/confirm-payment`)).json().status).toBe('completed');
+    expect(await kinds(buyer)).toContain('payment_confirmed');
+  });
+
+  it('keeps market sales out of the food shop dashboard', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const listing = (await seller.call('POST', '/my/listings', { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', condition: 'good', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'มะลิ', 'A-0501');
+    await buyer.call('POST', `/listings/${listing.id}/order`, { qty: 1, zone: 'A' });
+    const checkout = await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, roundId: null, note: null, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')], note: null }] }] });
+    expect(checkout.statusCode).toBe(201);
+
+    expect((await seller.call('GET', '/orders/seller-counts')).json().new).toBe(2);
+    expect((await seller.call('GET', '/orders/seller-counts?kind=food')).json().new).toBe(1);
+    expect((await seller.call('GET', '/orders/seller-counts?kind=market')).json().new).toBe(1);
+    expect((await seller.call('GET', '/my/sales?range=today&kind=food')).json().totals.orders).toBe(1);
+    expect((await seller.call('GET', '/my/sales?range=today')).json().totals.orders).toBe(2);
   });
 });

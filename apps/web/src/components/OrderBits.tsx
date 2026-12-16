@@ -14,7 +14,11 @@ export function stepIndex(o: OrderDto) {
 export function Stepper({ o }: { o: OrderDto }) {
   const k = stepIndex(o);
   const round = !!o.round;
-  const lab = round ? ['สั่งแล้ว', 'จองรอบ', 'ร้านส่งของ', 'จ่ายเงิน', 'สำเร็จ'] : ['สั่งแล้ว', 'ร้านรับ', 'วางของ', 'จ่ายเงิน', 'สำเร็จ'];
+  const lab = round
+    ? ['สั่งแล้ว', 'จองรอบ', 'ร้านส่งของ', 'จ่ายเงิน', 'สำเร็จ']
+    : o.listing
+      ? ['สั่งแล้ว', 'ผู้ขายรับ', 'ส่งมอบ', 'จ่ายเงิน', 'สำเร็จ']
+      : ['สั่งแล้ว', 'ร้านรับ', 'วางของ', 'จ่ายเงิน', 'สำเร็จ'];
   const ic = ['bag', 'chef', round ? 'scoot' : 'box', 'qr', 'ok'] as const;
   return (
     <div className="stp" role="list" aria-label="สถานะออเดอร์">

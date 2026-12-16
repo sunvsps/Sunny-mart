@@ -112,9 +112,8 @@ export function UnreadDot({ n }: { n: number }) {
 /** Items in the market or services basket (kept on the device, see `useBasket`). */
 export function useBasketCount(section: 'market' | 'svc') {
   const { me } = useAuth();
-  if (!me) return 0;
   try {
-    return (JSON.parse(localStorage.getItem(`sm.basket.${section}.${me.id}`) ?? '[]') as unknown[]).length;
+    return (JSON.parse(localStorage.getItem(`sm.basket.${section}.${me?.id ?? 'guest'}`) ?? '[]') as unknown[]).length;
   } catch {
     return 0;
   }

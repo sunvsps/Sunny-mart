@@ -50,8 +50,15 @@ export function SectionPage({
 }
 export function useBasket<T extends { id: string }>(section: Section) {
   const { me } = useAuth();
-  const key = 'sm.basket.' + section + '.' + me!.id;
-  const [items, set] = useState<T[]>(() => JSON.parse(localStorage.getItem(key) ?? '[]'));
+  // Guests can browse market pages too, so they get a basket on this device until they sign in.
+  const key = 'sm.basket.' + section + '.' + (me?.id ?? 'guest');
+  const [items, set] = useState<T[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? '[]') as T[];
+    } catch {
+      return [];
+    }
+  });
   function save(rows: T[]) {
     localStorage.setItem(key, JSON.stringify(rows));
     set(rows);
@@ -60,14 +67,14 @@ export function useBasket<T extends { id: string }>(section: Section) {
   const add = (item: T) => save([...items.filter((i) => i.id !== item.id), item]);
   return { items, add, remove };
 }
-export function ChatButton({ section, id }: { section: Section; id: string }) {
+export function ChatButton({ section, id, compact }: { section: Section; id: string; compact?: boolean }) {
   const requireLogin = useLoginGate();
   const { L } = useLang(),
     nav = useNavigate(),
     { run, busy } = useAction();
   return (
     <button
-      className="btn g"
+      className={compact ? 'btn g sm' : 'btn g'}
       disabled={busy}
       onClick={() =>
         requireLogin() && run(async () => {
@@ -76,7 +83,7 @@ export function ChatButton({ section, id }: { section: Section; id: string }) {
         }).catch(() => {})
       }
     >
-      {section === 'market' ? L('แชทถามผู้ขาย', 'Ask the seller') : L('แชทกับร้าน', 'Chat with shop')}
+      {compact ? L('แชท', 'Chat') : section === 'market' ? L('แชทถามผู้ขาย', 'Ask the seller') : L('แชทกับร้าน', 'Chat with shop')}
     </button>
   );
 }

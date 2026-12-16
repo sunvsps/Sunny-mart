@@ -35,11 +35,11 @@ const schema = z.object({
   DEFAULT_CONDO_ID: defaultCondoId,
   UPLOAD_DIR: z.string().default('./uploads-dev'),
   STORAGE_PROVIDER: z.enum(['auto', 'local', 'r2']).default('auto'),
-  R2_ACCOUNT_ID: z.string().optional(),
-  R2_BUCKET_NAME: z.string().optional(),
-  R2_ENDPOINT: z.string().url().optional(),
-  R2_ACCESS_KEY_ID: z.string().optional(),
-  R2_SECRET_ACCESS_KEY: z.string().optional(),
+  R2_ACCOUNT_ID: optionalSetting(z.string()),
+  R2_BUCKET_NAME: optionalSetting(z.string()),
+  R2_ENDPOINT: optionalSetting(z.string().url()),
+  R2_ACCESS_KEY_ID: optionalSetting(z.string()),
+  R2_SECRET_ACCESS_KEY: optionalSetting(z.string()),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
 });
 

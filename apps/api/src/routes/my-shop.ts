@@ -9,6 +9,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
+import { notify } from '../lib/notifications.js';
 import { assertNotBanned } from '../lib/banned.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import {
@@ -353,12 +354,14 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
   /** "แจ้ง N คนที่วางแล้วให้จ่ายเงิน" — one tap notifies everyone already dropped. */
   app.post('/my/shop/rounds/:id/notify-pay', async (req) => {
     const { shop, round } = await myRound(req);
+    const waiting = await db.order.findMany({ where: { roundId: round.id, status: 'dropped', payRequestedAt: null }, select: { id: true, buyerId: true } });
     const res = await db.order.updateMany({
       where: { roundId: round.id, status: 'dropped', payRequestedAt: null },
       data: { payRequestedAt: new Date() },
     });
     if (round.status === 'open' || round.status === 'closed' || round.status === 'delivering')
       await db.round.update({ where: { id: round.id }, data: { status: 'collecting' } });
+    await Promise.all(waiting.map((o) => notify(db, { userId: o.buyerId, kind: 'order_pay_requested', title: 'จ่ายเงินได้เลย', body: `${shop.name} แจ้งให้จ่ายเงินรอบ ${round.name}`, href: '/order/' + o.id })));
     await audit(db, { condoId: shop.condoId, actorId: req.user!.id, action: 'round.notify_pay', targetType: 'round', targetId: round.id, after: { notified: res.count }, ip: req.ip });
     return { notified: res.count };
   });
