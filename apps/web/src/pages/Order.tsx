@@ -56,7 +56,7 @@ export function OrderPage() {
         <StatusPill order={o} /> <span className="meta">สั่งเมื่อ {formatThaiTime(o.placedAt)}</span>
         {!seller ? (
           <>
-            <div className="hero2">
+            <div className={`hero2 ${orderHeadline(o).tone}`}>
               <b>{h1}</b>
               <div>{h2}</div>
             </div>
@@ -75,7 +75,7 @@ export function OrderPage() {
           )
         )}
         {seller && ended && (
-          <div className="hero2" style={{ background: '#6b7080' }}>
+          <div className="hero2" style={{ background: 'var(--mut)' }}>
             <b>{orderHeadline(o).text}</b>
             <div>{o.cancelReason ?? ''}</div>
           </div>

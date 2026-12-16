@@ -98,7 +98,7 @@ export function RoundCard({ shop }: { shop: ShopCardDto }) {
         </div>
         {r && (
           <div className="meta">
-            ส่ง{dayLabel(r.deliverAt)} <b style={{ color: '#1f4fd1' }}>{formatThaiTime(r.deliverAt)}</b> · ปิดรับ {formatThaiTime(r.cutAt)} · {r.name}
+            ส่ง{dayLabel(r.deliverAt)} <b style={{ color: 'var(--brand-deep)' }}>{formatThaiTime(r.deliverAt)}</b> · ปิดรับ {formatThaiTime(r.cutAt)} · {r.name}
           </div>
         )}
       </div>

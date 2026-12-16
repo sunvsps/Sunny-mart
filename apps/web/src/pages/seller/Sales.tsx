@@ -55,7 +55,7 @@ export function SalesPage() {
         <Loading />
       ) : (
         <div className="pad" style={{ paddingTop: 8 }}>
-          <div className="box" style={{ background: 'var(--sun)', color: '#1d1a10', border: 0 }}>
+          <div className="box" style={{ background: 'var(--brand-deep)', color: '#fff', border: 0 }}>
             <div>ยอดขาย{LAB[range]}</div>
             <div style={{ font: '700 40px/1.1 Prompt' }}>{formatBaht(t.paidSatang + t.outstandingSatang)}</div>
             <div>{t.orders} ออเดอร์</div>
@@ -69,7 +69,7 @@ export function SalesPage() {
             </div>
             <div className="box" style={{ margin: 0 }}>
               <div className="meta">ค้างรับเงิน</div>
-              <div className="price" style={{ fontSize: 22, color: 'var(--acc)' }}>
+              <div className="price" style={{ fontSize: 22, color: t.outstandingSatang > 0 ? 'var(--acc)' : 'var(--mut)' }}>
                 {formatBaht(t.outstandingSatang)}
               </div>
             </div>

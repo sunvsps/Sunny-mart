@@ -27,6 +27,7 @@ export function MePage() {
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
+  const myShop = useApi<{ name: string }>('/my/shop');
   if (!me) return null;
 
   const sendOtp = () =>
@@ -62,16 +63,26 @@ export function MePage() {
           </div>
         </div>
       </div>
+      <div className="me-stats">
+        <div><b>{(trust.data?.completedOrders ?? 0) + (trust.data?.completedBookings ?? 0)}</b><small>{L('ซื้อขายสำเร็จ', 'Completed')}</small></div>
+        <div><b>{trust.data?.reviews ?? 0}</b><small>{L('รีวิว', 'Reviews')}</small></div>
+        <div><b>{me.email || trust.data?.phoneVerified ? '✓' : '–'}</b><small>{L('ยืนยันตัวตน', 'Verified')}</small></div>
+      </div>
+      <div className="me-sec">{L('ร้านของฉัน', 'My shops')}</div>
+      <div className="me-shops">
+        <Link to="/seller">
+          <span className="me-shop-ic">🍳</span>
+          <b>{myShop.data?.name ?? L('เปิดร้านอาหาร', 'Open a food shop')}</b>
+          <small>{myShop.data ? L('จัดการออเดอร์ เมนู ยอดขาย', 'Orders, menu, sales') : L('ขายอาหารให้เพื่อนบ้าน', 'Sell food to neighbours')}</small>
+        </Link>
+        <Link to="/market/mine">
+          <span className="me-shop-ic">🛍️</span>
+          <b>{L('ขายของมือสอง', 'Sell items')}</b>
+          <small>{L('ประกาศและออเดอร์ของฉัน', 'My listings and orders')}</small>
+        </Link>
+      </div>
+      <div className="me-sec">{L('บัญชีและการตั้งค่า', 'Account and settings')}</div>
       <div className="lst">
-        <div className="li" style={{ display: 'block' }}>
-          <b>{L('ความน่าเชื่อถือของฉัน', 'My trust')}</b>
-          <small>{trust.data?.phoneVerified ? L('เบอร์โทรยืนยันแล้ว ✓', 'Phone verified ✓') : ''} · {L('ทำรายการสำเร็จ', 'Completed')} {(trust.data?.completedOrders ?? 0) + (trust.data?.completedBookings ?? 0)} · {L('รีวิว', 'Reviews')} {trust.data?.reviews ?? 0}</small>
-        </div>
-        <div className="li" style={{ display: 'block' }}>
-          <b>{L('เรื่องร้องเรียนของฉัน', 'My reports')}</b>
-          {reports.data?.slice(0, 3).map(r => <small key={r.id} style={{ display: 'block', padding: '5px 0' }}>{r.reason} · {r.status === 'open' ? L('รับเรื่องแล้ว', 'Open') : r.status === 'reviewing' ? L('กำลังตรวจสอบ', 'Reviewing') : r.status === 'resolved' ? L('จัดการแล้ว', 'Resolved') : L('ปิดเรื่อง', 'Dismissed')}</small>)}
-          {reports.data?.length === 0 && <small>{L('ยังไม่มีเรื่องร้องเรียน', 'No reports')}</small>}
-        </div>
         <div className="li" style={{ cursor: 'default' }}>
           <Ic n="globe" />
           <div className="b">
@@ -132,6 +143,13 @@ export function MePage() {
             <Ic n="chev" />
           </Link>
         )}
+        <div className="li" style={{ cursor: 'default' }}>
+          <Ic n="info" />
+          <div className="b">
+            {L('เรื่องที่แจ้งแอดมิน', 'My reports')}
+            <small>{reports.data?.length ? reports.data.slice(0, 2).map((r) => r.reason).join(' · ') : L('ยังไม่มีเรื่องที่แจ้ง', 'No reports')}</small>
+          </div>
+        </div>
         <Link className="li" to="/me/account-settings">
           <Ic n="lock" />
           <div className="b">
@@ -241,6 +259,7 @@ export function PaymentSettingsPage() {
   const { L } = useLang();
   const { busy, run } = useAction();
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
+  const myShop = useApi<{ name: string }>('/my/shop');
   const [pay, setPay] = useState<PaymentSettings>({ promptpayId: '', bankName: '', bankAccountName: '', bankAccountNumber: '' });
   useEffect(() => { if (paymentSettings.data) setPay(paymentSettings.data); }, [paymentSettings.data]);
 
