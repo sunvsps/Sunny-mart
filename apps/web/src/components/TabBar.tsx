@@ -1,0 +1,104 @@
+import type { BookingDto, OrderDto, Paged } from '@sunnymart/shared';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
+import { useApi } from '../lib/hooks';
+import { NavIcon, type NavIconName } from './navIcons';
+
+export type Tab = { to: string; icon: NavIconName; label: string; badge?: number };
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** The bottom nav used by every section. Tapping the tab you are on scrolls back to the top. */
+export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
+  const here = useLocation().pathname;
+  const nav = useNavigate();
+  return (
+    <nav className="nav tabbar" aria-label={label} style={{ gridTemplateColumns: `repeat(${tabs.length},minmax(0,1fr))` }}>
+      {tabs.map((t) => {
+        const on = here === t.to;
+        return (
+          <button
+            key={t.to}
+            type="button"
+            className={on ? 'on' : ''}
+            aria-current={on ? 'page' : undefined}
+            aria-label={t.badge ? `${t.label} (${t.badge})` : t.label}
+            onClick={() => {
+              navigator.vibrate?.(8);
+              if (on) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+              else nav(t.to);
+            }}
+          >
+            <span className="tb-i">
+              <NavIcon n={t.icon} on={on} />
+              <Badge id={t.to + ':' + t.icon} n={t.badge ?? 0} />
+            </span>
+            <span className="tb-l">{t.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Red count on a tab. It bumps when the number goes up, also across page changes
+ * (the last number seen is kept for the session), so adding to the cart and coming back shows it. */
+function Badge({ id, n }: { id: string; n: number }) {
+  const key = 'sm.tab.' + id;
+  const seen = useRef<number>(Number(sessionStorage.getItem(key) ?? n));
+  const [bump, setBump] = useState(false);
+  useEffect(() => {
+    if (n > seen.current) {
+      setBump(true);
+      const t = setTimeout(() => setBump(false), 450);
+      seen.current = n;
+      sessionStorage.setItem(key, String(n));
+      return () => clearTimeout(t);
+    }
+    seen.current = n;
+    sessionStorage.setItem(key, String(n));
+  }, [key, n]);
+  if (!n) return null;
+  return (
+    <span className={`tb-bdg${bump ? ' bump' : ''}`} aria-hidden="true">
+      {n > 9 ? '9+' : n}
+    </span>
+  );
+}
+
+// ───── badge counts ─────
+
+const waitingForPayment = (o: OrderDto) => !!o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded';
+
+/** My purchases where the seller is waiting for my payment. */
+export function useToPayCount(kind?: 'food' | 'market') {
+  const { me } = useAuth();
+  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=buyer&tab=active${kind ? `&kind=${kind}` : ''}&pageSize=50` : null, { pollMs: 30_000 });
+  return r.data?.items.filter(waitingForPayment).length ?? 0;
+}
+
+/** New orders waiting for me to accept, as a seller. */
+export function useNewSalesCount(kind: 'food' | 'market') {
+  const { me } = useAuth();
+  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=seller&kind=${kind}&tab=new&pageSize=1` : null, { pollMs: 30_000 });
+  return r.data?.total ?? 0;
+}
+
+/** Bookings waiting for me to confirm, as a service provider. */
+export function useNewBookingsCount() {
+  const { me } = useAuth();
+  const r = useApi<BookingDto[]>(me ? '/my/bookings?scope=seller' : null, { pollMs: 30_000 });
+  return r.data?.filter((b) => b.status === 'pending').length ?? 0;
+}
+
+/** Items in the market or services basket (kept on the device, see `useBasket`). */
+export function useBasketCount(section: 'market' | 'svc') {
+  const { me } = useAuth();
+  if (!me) return 0;
+  try {
+    return (JSON.parse(localStorage.getItem(`sm.basket.${section}.${me.id}`) ?? '[]') as unknown[]).length;
+  } catch {
+    return 0;
+  }
+}

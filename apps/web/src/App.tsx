@@ -1,7 +1,6 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { BottomNav, Toaster } from './components/ui';
-import type { OrderDto, Paged } from '@sunnymart/shared';
 import { useApi } from './lib/hooks';
 import { toast } from './lib/hooks';
 import { useAuth } from './lib/auth';
@@ -43,10 +42,7 @@ function Shell() {
   const { me } = useAuth();
   const ix = IX.test(loc.pathname);
   const showNav = FOOD_TABS.includes(loc.pathname);
-  const toPay = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&kind=food&pageSize=20' : null, { pollMs: 30_000 });
   const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(me ? '/orders/seller-counts' : null, { pollMs: 30_000 });
-  const buyerBadge = toPay.data?.items.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed' && o.payment?.status !== 'slip_uploaded').length ?? 0;
-  const sellerBadge = counts.data ? counts.data.new : 0;
   const previousNew = useRef<number | null>(null);
   useEffect(() => {
     const next = counts.data?.new;
@@ -127,7 +123,7 @@ function Shell() {
             <span>Talat Lokbaan · Built by <a href="https://inzeniths.com" target="_blank" rel="noopener noreferrer">IN ZENITHS</a></span>
           </footer>
         )}
-        {showNav && <BottomNav buyerBadge={buyerBadge} sellerBadge={sellerBadge} />}
+        {showNav && <BottomNav />}
       </div>
     </div>
   );

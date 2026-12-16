@@ -1,0 +1,18 @@
+/* Bottom nav (TabBar), design A: outline icons, the chosen tab gets a solid
+ * icon on a soft pill that grows out from the middle. Shared by .ix and .fx pages. */
+:is(.ix,.fx) .nav.tabbar{--tab-pill:var(--mint,#d8f3e6);--tab-on:var(--brand-deep,#08734f);display:grid;gap:0;padding:6px 4px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+:is(.ix,.fx) .nav.tabbar button{position:relative;min-width:0;min-height:56px;border:0;background:none;padding:4px 0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;color:var(--mut);font:500 12px/1.2 Prompt,Sarabun,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease}
+:is(.ix,.fx) .nav.tabbar button:active{transform:scale(.9)}
+:is(.ix,.fx) .nav.tabbar button.on{color:var(--ink);font-weight:600}
+:is(.ix,.fx) .nav.tabbar button:focus-visible{outline:3px solid var(--brand);outline-offset:-2px;border-radius:14px}
+:is(.ix,.fx) .nav.tabbar .tb-i{position:relative;display:grid;place-items:center;width:56px;height:32px}
+:is(.ix,.fx) .nav.tabbar .tb-i::before{content:'';position:absolute;inset:0;border-radius:999px;background:var(--tab-pill);opacity:0;transform:scaleX(.3);transition:transform .28s cubic-bezier(.2,.9,.3,1.2),opacity .2s}
+:is(.ix,.fx) .nav.tabbar button.on .tb-i::before{opacity:1;transform:scaleX(1)}
+:is(.ix,.fx) .nav.tabbar svg{position:relative;z-index:1;width:24px;height:24px;padding:0;background:none;border-radius:0;box-sizing:border-box;color:currentColor;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+:is(.ix,.fx) .nav.tabbar button.on svg{color:var(--tab-on);transform:scale(1.08);width:24px;padding:0;background:none;border-radius:0}
+:is(.ix,.fx) .nav.tabbar svg .k{stroke:var(--tab-pill);stroke-width:2}
+:is(.ix,.fx) .nav.tabbar .tb-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+:is(.ix,.fx) .nav.tabbar .tb-bdg{position:absolute;z-index:2;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;border:2px solid var(--card);box-sizing:content-box;font:600 11px/1 Prompt,Sarabun,sans-serif;display:grid;place-items:center}
+:is(.ix,.fx) .nav.tabbar .tb-bdg.bump{animation:tb-bump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tb-bump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){:is(.ix,.fx) .nav.tabbar *,:is(.ix,.fx) .nav.tabbar button,:is(.ix,.fx) .nav.tabbar .tb-i::before{transition:none!important;animation:none!important}}

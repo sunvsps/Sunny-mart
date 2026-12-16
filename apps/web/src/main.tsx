@@ -5,6 +5,7 @@ import { AuthProvider } from './lib/auth';
 import { LangProvider } from './lib/lang';
 import './styles.css';
 import './main.css';
+import './tabbar.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

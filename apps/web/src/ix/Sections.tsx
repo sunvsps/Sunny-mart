@@ -7,6 +7,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
 import { Bar, Footer, Ix } from './kit';
+import { useBasketCount, useNewBookingsCount, useNewSalesCount, useToPayCount } from '../components/TabBar';
 
 export type Section = 'market' | 'svc';
 export function SectionPage({
@@ -24,17 +25,22 @@ export function SectionPage({
 }) {
   const root = '/' + section,
     market = section === 'market';
+  const basket = useBasketCount(section);
+  const toPay = useToPayCount('market');
+  const newSales = useNewSalesCount('market');
+  const newBookings = useNewBookingsCount();
   return (
     <Ix>
       <Bar title={title} back={back} right={right} />
       <div className="section-body">{children}</div>
       <Footer
+        label={market ? 'เมนูซื้อขาย' : 'เมนูบริการ'}
         items={[
           [root, market ? 'market' : 'svc', 'หน้าแรก', 'Home'],
-          [root + '/cart', 'cart', 'รถเข็น', 'Cart'],
-          [market ? '/market/orders' : '/orders', 'orders', 'รายการ', 'Orders'],
+          [root + '/cart', 'cart', 'รถเข็น', 'Cart', basket],
+          [market ? '/market/orders' : '/orders', 'orders', 'รายการ', 'Orders', market ? toPay : 0],
           [root + '/chat', 'chat', 'แชท', 'Chat'],
-          [root + '/mine', 'shop', market ? 'ร้านค้าของฉัน' : 'ร้านบริการของฉัน', market ? 'My shop' : 'My services'],
+          [root + '/mine', 'shop', 'ร้านฉัน', market ? 'My shop' : 'My services', market ? newSales : newBookings],
         ]}
       />
     </Ix>

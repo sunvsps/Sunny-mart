@@ -5,7 +5,7 @@ import { orderHeadline } from '../components/ui';
 import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { TileArt } from './icons';
-import { Footer, Ix, MAIN_NAV } from './kit';
+import { Ix, MainFooter } from './kit';
 import { SectionPage } from './Sections';
 
 type Cat = 'food' | 'market' | 'svc';
@@ -125,7 +125,7 @@ export function MainOrdersPage() {
         {!done.length && <p className="hint">{L('ยังไม่มีประวัติ', 'No history yet')}</p>}
         <p className="hint">{L('หน้านี้แสดงเฉพาะฝั่งที่คุณเป็นผู้ซื้อ ยอดขายของร้านดูในร้านของแต่ละหมวด', "Only purchases show here. Your sales live in each category's shop page.")}</p>
       </div>
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
     </Ix>
   );
 }

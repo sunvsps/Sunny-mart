@@ -2,13 +2,13 @@ import { useLang } from '../lib/lang';
 import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { apiUrl, fetchBlob } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { setToastImpl } from '../lib/hooks';
 import { compressImage } from '../lib/image';
 import { IconBack, IconCart, IconX } from './icons';
-import { NavIcon, type NavIconName } from './navIcons';
+import { TabBar, useNewSalesCount, useToPayCount } from './TabBar';
 
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
@@ -27,28 +27,23 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
   );
 }
 
-/** Shared footer for food, buy & sell, and services: หน้าแรก · รถเข็น · รายการ · แชท · ร้าน...ของฉัน. */
-export function BottomNav({ buyerBadge = 0, sellerBadge = 0 }: { buyerBadge?: number; sellerBadge?: number }) {
+/** Footer of the food section: อาหาร · รถเข็น · รายการ · แชท · ร้านฉัน. */
+export function BottomNav() {
   const { L } = useLang();
   const { count } = useCart();
-  const item = (to: string, icon: NavIconName, label: string, badge = 0) => (
-    <NavLink to={to} end aria-label={label} className={({ isActive }) => (isActive ? 'on' : '')}>
-      {({ isActive }) => (
-        <>
-          <span className="i"><NavIcon n={icon} on={isActive} /></span>
-          {label + (badge ? ` (${badge})` : '')}
-        </>
-      )}
-    </NavLink>
-  );
+  const toPay = useToPayCount('food');
+  const newSales = useNewSalesCount('food');
   return (
-    <nav className="nav" aria-label="เมนูอาหาร">
-      {item('/food', 'food', L('อาหาร', 'Food'))}
-      {item('/cart', 'cart', L('รถเข็น', 'Cart'), count)}
-      {item('/food/orders', 'orders', L('รายการ', 'Orders'), buyerBadge)}
-      {item('/food/chat', 'chat', L('แชท', 'Chat'))}
-      {item('/seller', 'shop', L('ร้านของฉัน', 'My shop'), sellerBadge)}
-    </nav>
+    <TabBar
+      label={L('เมนูอาหาร', 'Food menu')}
+      tabs={[
+        { to: '/food', icon: 'food', label: L('อาหาร', 'Food') },
+        { to: '/cart', icon: 'cart', label: L('รถเข็น', 'Cart'), badge: count },
+        { to: '/food/orders', icon: 'orders', label: L('รายการ', 'Orders'), badge: toPay },
+        { to: '/food/chat', icon: 'chat', label: L('แชท', 'Chat') },
+        { to: '/seller', icon: 'shop', label: L('ร้านฉัน', 'My shop'), badge: newSales },
+      ]}
+    />
   );
 }
 

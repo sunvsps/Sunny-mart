@@ -8,7 +8,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
 import { Ic, TileArt, art } from './icons';
-import { Footer, Ix, MAIN_NAV, useAgo } from './kit';
+import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
 
 /** Marketplace card (prototype `itemCard`). */
@@ -186,7 +186,7 @@ export function HomePage() {
           {posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
         </div>
       </section>
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
       </div>
     </Ix>
   );
