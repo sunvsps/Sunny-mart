@@ -8,7 +8,19 @@ import { useAction, useApi } from '../lib/hooks';
 import { Bar, Ix, PhotoCrop } from '../ix/kit';
 
 const CONDITION_LABELS: Record<ListingCondition, string> = { new: 'ใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ/ผ่านการใช้งาน' };
-const LISTING_CATEGORIES = ['เฟอร์นิเจอร์', 'ของใช้ในบ้าน', 'เครื่องใช้ไฟฟ้า', 'เสื้อผ้า/แฟชั่น', 'อื่น ๆ'];
+const LISTING_CATEGORIES = ['เฟอร์นิเจอร์', 'ของใช้ในบ้าน', 'เครื่องใช้ไฟฟ้า', 'มือถือ/ไอที', 'เสื้อผ้า/แฟชั่น', 'ความงาม/สุขภาพ', 'แม่และเด็ก', 'หนังสือ/ของเล่น', 'กีฬา/งานอดิเรก', 'อื่น ๆ'];
+
+/** Pick one category from a fixed list; an older listing's own typed category stays as an extra choice. */
+function CategoryPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const options = value && !LISTING_CATEGORIES.includes(value) ? [...LISTING_CATEGORIES, value] : LISTING_CATEGORIES;
+  return (
+    <div className="chips listing-cats" role="radiogroup" aria-label="หมวดหมู่">
+      {options.map((c) => (
+        <button type="button" key={c} role="radio" aria-checked={value === c} className={`chip ${value === c ? 'on' : ''}`} onClick={() => onChange(c)}>{c}</button>
+      ))}
+    </div>
+  );
+}
 const toLocalDateTimeInput = (value: string) => {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -191,9 +203,8 @@ export function SellNewPage() {
                 </div>
                 <label className="l" htmlFor={`title-${d.key}`}>ชื่อสินค้า</label>
                 <input id={`title-${d.key}`} maxLength={60} value={d.title} placeholder="เช่น เก้าอี้ทำงาน" onChange={(e) => { patchDraft(d.key, { title: e.target.value }); setBannedMsg(null); }} />
-                <label className="l" htmlFor={`category-${d.key}`}>หมวดหมู่</label>
-                <input id={`category-${d.key}`} list={`categories-${d.key}`} maxLength={30} value={d.category} onChange={(e) => patchDraft(d.key, { category: e.target.value })} />
-                <datalist id={`categories-${d.key}`}>{LISTING_CATEGORIES.map((category) => <option key={category} value={category} />)}</datalist>
+                <label className="l">หมวดหมู่</label>
+                <CategoryPicker value={d.category} onChange={(category) => patchDraft(d.key, { category })} />
                 {d.kind === 'used' && <><label className="l" htmlFor={`condition-${d.key}`}>สภาพสินค้า</label><select id={`condition-${d.key}`} value={d.condition} onChange={(e) => patchDraft(d.key, { condition: e.target.value as ListingCondition })}>{LISTING_CONDITIONS.map((condition) => <option key={condition} value={condition}>{CONDITION_LABELS[condition]}</option>)}</select></>}
                 <label className="l" htmlFor={`description-${d.key}`}>รายละเอียด</label>
                 <textarea id={`description-${d.key}`} maxLength={500} value={d.description} placeholder="รายละเอียด ขนาด หรือตำหนิที่ควรรู้" onChange={(e) => patchDraft(d.key, { description: e.target.value })} />
@@ -316,7 +327,7 @@ export function SellEditPage() {
         {photos.length < 4 && <button type="button" className="listing-photo listing-photo-add" onClick={() => setCropOpen(true)} aria-label="เพิ่มรูปสินค้า">＋</button>}
       </div>
       <label className="l" htmlFor="edit-title">ชื่อสินค้า</label><input id="edit-title" maxLength={60} value={title} onChange={(e) => { setTitle(e.target.value); setBannedMsg(null); }} />
-      <label className="l" htmlFor="edit-category">หมวดหมู่</label><input id="edit-category" list="edit-categories" maxLength={30} value={category} onChange={(e) => setCategory(e.target.value)} /><datalist id="edit-categories">{LISTING_CATEGORIES.map((item) => <option key={item} value={item} />)}</datalist>
+      <label className="l">หมวดหมู่</label><CategoryPicker value={category} onChange={setCategory} />
       {kind === 'used' && <><label className="l" htmlFor="edit-condition">สภาพสินค้า</label><select id="edit-condition" value={condition} onChange={(e) => setCondition(e.target.value as ListingCondition)}>{LISTING_CONDITIONS.map((item) => <option key={item} value={item}>{CONDITION_LABELS[item]}</option>)}</select></>}
       <label className="l" htmlFor="edit-description">รายละเอียด</label><textarea id="edit-description" maxLength={500} value={description} onChange={(e) => { setDescription(e.target.value); setBannedMsg(null); }} />
       <div className="listing-fields-two"><div><label className="l" htmlFor="edit-price">ราคา (บาท)</label><input id="edit-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))} /></div><div><label className="l" htmlFor="edit-qty">จำนวน</label><input id="edit-qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} /></div></div>
