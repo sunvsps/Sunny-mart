@@ -57,8 +57,13 @@
 .ix .market-owner-heading h3{font:600 19px/1.3 Prompt,Sarabun,sans-serif;margin:0}
 .ix .market-owner-heading small{color:var(--mut);font-size:13px}
 .ix .market-status-tabs{margin:0 -16px}
+.ix .section-body .market-status-tabs{padding:0 16px 4px;scroll-padding-inline:16px}
 .ix .market-status-tabs .chip{gap:7px}
 .ix .market-status-tabs .chip span{font-size:12px;opacity:.75}
+.ix .market-status-tabs .chip-alert{font-style:normal;font-size:12px;font-weight:600;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#d93a22;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.ix .listing-orders-waiting{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:9px 10px;border:0;border-radius:12px;background:#fff6dc;color:#6b4e00;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;text-align:left}
+.ix .listing-orders-waiting i{width:8px;height:8px;flex:none;border-radius:50%;background:#e0a800}
+.ix .listing-orders-waiting span{flex:1;min-width:0}
 .ix .listing-manage-info strong{font:700 19px/1.2 Prompt,Sarabun,sans-serif}
 .ix .market-orders-section{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .ix .market-order-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:inherit}
