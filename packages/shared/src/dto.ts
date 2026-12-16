@@ -359,10 +359,18 @@ export type ThreadDto = {
   kind: 'market' | 'service';
   about: string;
   other: { id: string; nickname: string };
-  last: { body: string; at: string } | null;
+  last: { body: string; at: string; photo: boolean; mine: boolean } | null;
   /** Messages from the other side I have not opened yet. */
   unread: number;
 };
+/** Header of a market/service conversation: who it is with and what it is about. */
+export type ThreadInfoDto = {
+  id: string;
+  kind: 'market' | 'service';
+  role: 'buyer' | 'seller';
+  other: { id: string; nickname: string };
+  subject: { id: string; title: string; photoUrl: string | null; priceSatang: number | null; status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden'; qty: number };
+};
 /** Unread chat messages per section, for the footer badges. */
 export type UnreadChatsDto = { food: number; market: number; service: number };
-export type ThreadMessageDto = { id: string; mine: boolean; body: string; at: string };
+export type ThreadMessageDto = { id: string; mine: boolean; body: string; photoUrl: string | null; at: string; readAt: string | null };

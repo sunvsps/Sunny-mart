@@ -4,13 +4,15 @@ import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { notify } from '../lib/notifications.js';
 import { audit } from '../lib/audit.js';
+import { MIME_BY_EXT } from '../lib/storage.js';
+import { readImageUpload } from '../lib/upload.js';
 
 const person = { select: { id: true, nickname: true } };
 const idOf = (params: unknown) => z.object({ id: z.string() }).parse(params).id;
 const bookingInclude = { buyer: person, provider: { select: { id: true, name: true, ownerId: true } } };
 const channel = z.enum(['service', 'market']);
 export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
-  const { db } = app.deps;
+  const { db, storage } = app.deps;
   app.addHook('preHandler', async (req) => {
     if (req.method === 'GET' && ['/services', '/posts', '/posts/:id'].includes(req.routeOptions.url ?? '')) await app.browseAuthenticate(req);
     else await app.authenticate(req);
@@ -242,30 +244,86 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       kind,
       about: t.about,
       other: t.buyerId === id ? t.seller : t.buyer,
-      last: t.messages[0] ? { body: t.messages[0].body, at: t.messages[0].at } : null,
+      last: t.messages[0] ? { body: t.messages[0].body, at: t.messages[0].at, photo: !!t.messages[0].photoKey, mine: t.messages[0].fromBuyer === (t.buyerId === id) } : null,
       unread: unreadOf.get(t.id) ?? 0,
     }));
   });
-  app.get('/threads/:id', async (req) => {
+  /** A conversation the caller takes part in, or 404. */
+  async function myThread(req: { params: unknown; user?: { id: string; condoId: string } | null }) {
     const { id, condoId } = req.user!;
-    const t = await db.conversation.findFirst({
-      where: { id: idOf(req.params), ...participant(id, condoId) },
-      include: { messages: { orderBy: { at: 'asc' } } },
-    });
+    const t = await db.conversation.findFirst({ where: { id: idOf(req.params), ...participant(id, condoId) }, include: { buyer: person, seller: person } });
     if (!t) throw notFound();
-    // Opening the conversation reads what the other side sent.
-    await db.directMessage.updateMany({ where: { conversationId: t.id, fromBuyer: t.buyerId !== id, readAt: null }, data: { readAt: new Date() } });
-    return t.messages.map((m) => ({ id: m.id, body: m.body, at: m.at, mine: m.fromBuyer === (t.buyerId === id) }));
+    return { t, me: id, iAmBuyer: t.buyerId === id };
+  }
+  const messageDto = (
+    t: { id: string },
+    m: { id: string; body: string; photoKey: string | null; at: Date; readAt: Date | null; fromBuyer: boolean },
+    iAmBuyer: boolean,
+  ) => ({
+    id: m.id,
+    body: m.body,
+    photoUrl: m.photoKey ? `/threads/${t.id}/photos/${m.photoKey.split('/').pop()}` : null,
+    at: m.at.toISOString(),
+    readAt: m.readAt?.toISOString() ?? null,
+    mine: m.fromBuyer === iAmBuyer,
   });
-  app.post('/threads/:id', async (req) => {
-    const { id, condoId } = req.user!;
-    const t = await db.conversation.findFirst({ where: { id: idOf(req.params), ...participant(id, condoId) } });
-    if (!t) throw notFound();
+
+  /** Header of a conversation: who it is with and what it is about (the listing or the service shop). */
+  app.get('/threads/:id/info', async (req) => {
+    const { t, iAmBuyer } = await myThread(req);
+    const other = iAmBuyer ? t.seller : t.buyer;
+    if (t.kind === 'market') {
+      const l = await db.listing.findUnique({ where: { id: t.subjectId } });
+      return {
+        id: t.id,
+        kind: 'market' as const,
+        role: iAmBuyer ? ('buyer' as const) : ('seller' as const),
+        other,
+        subject: l && l.status !== 'hidden'
+          ? { id: l.id, title: l.title, photoUrl: l.photoUrls[0] ?? null, priceSatang: l.priceSatang, status: l.status, qty: l.qty }
+          : { id: t.subjectId, title: t.about, photoUrl: null, priceSatang: null, status: 'hidden' as const, qty: 0 },
+      };
+    }
+    const p = await db.provider.findUnique({ where: { id: t.subjectId } });
+    return {
+      id: t.id,
+      kind: 'service' as const,
+      role: iAmBuyer ? ('buyer' as const) : ('seller' as const),
+      other,
+      subject: { id: t.subjectId, title: p?.name ?? t.about, photoUrl: p?.photoUrl ?? null, priceSatang: null, status: p ? ('active' as const) : ('hidden' as const), qty: 0 },
+    };
+  });
+  app.get('/threads/:id', async (req) => {
+    const { t, iAmBuyer } = await myThread(req);
+    const messages = await db.directMessage.findMany({ where: { conversationId: t.id }, orderBy: { at: 'asc' }, take: 500 });
+    // Opening the conversation reads what the other side sent.
+    await db.directMessage.updateMany({ where: { conversationId: t.id, fromBuyer: !iAmBuyer, readAt: null }, data: { readAt: new Date() } });
+    return messages.map((m) => messageDto(t, m, iAmBuyer));
+  });
+  app.post('/threads/:id', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { t, iAmBuyer } = await myThread(req);
     const { body } = commentBody.parse(req.body);
-    await db.conversation.update({
-      where: { id: t.id },
-      data: { updatedAt: new Date(), messages: { create: { fromBuyer: t.buyerId === id, body } } },
-    });
-    return { ok: true };
+    const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: iAmBuyer, body } });
+    await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
+    reply.status(200);
+    return messageDto(t, m, iAmBuyer);
+  });
+  app.post('/threads/:id/photo', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { t, iAmBuyer } = await myThread(req);
+    const { file } = await readImageUpload(req);
+    const key = await storage.put('private', file!.ext, file!.data);
+    const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: iAmBuyer, body: '', photoKey: key } });
+    await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
+    reply.status(201);
+    return messageDto(t, m, iAmBuyer);
+  });
+  /** A photo sent in a conversation, only for its two participants. */
+  app.get('/threads/:id/photos/:name', async (req, reply) => {
+    const { t } = await myThread(req);
+    const { name } = z.object({ name: z.string().regex(/^[\w-]+\.(jpg|png|webp|heic)$/) }).parse(req.params);
+    const m = await db.directMessage.findFirst({ where: { conversationId: t.id, photoKey: `private/${name}` } });
+    const data = m && (await storage.get(m.photoKey!));
+    if (!data) throw notFound('ไม่พบรูป');
+    return reply.header('content-type', MIME_BY_EXT[name.split('.').pop()!] ?? 'image/jpeg').header('cache-control', 'private, no-store').send(data);
   });
 };

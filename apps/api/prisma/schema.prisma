@@ -200,6 +200,8 @@ model DirectMessage {
  conversation Conversation @relation(fields:[conversationId],references:[id])
  fromBuyer Boolean
  body String
+ /// Private photo (storage key under private/); body is empty for a photo-only message.
+ photoKey String?
  at DateTime @default(now())
  /// When the other side opened the conversation after this message arrived; null = unread.
  readAt DateTime?

@@ -29,6 +29,17 @@ it('keeps chat private, serializes bookings, and supports condo discussions', as
     expect((await b.call('GET', '/chats/unread')).json()).toMatchObject({ service: 0 });
     expect((await a.call('GET', path)).json()[0]).toMatchObject({ mine: false, body: 'Hello' });
     expect((await a.call('GET', '/chats/unread')).json()).toMatchObject({ service: 0 });
+    // The sender sees the message as read once the other side opened it.
+    expect((await b.call('GET', path)).json()[0]).toMatchObject({ mine: true, readAt: expect.any(String), photoUrl: null });
+    // Header: who the chat is with and what it is about.
+    expect((await b.call('GET', path + '/info')).json()).toMatchObject({ kind: 'service', role: 'buyer', other: { nickname: 'Shop' }, subject: { title: 'Swim' } });
+    expect((await c.call('GET', path + '/info')).statusCode).toBe(404);
+    // Photos: sent as a message, readable only by the two people in the chat.
+    const photo = (await a.upload(path + '/photo')).json();
+    expect(photo).toMatchObject({ mine: true, body: '', readAt: null });
+    expect((await b.call('GET', photo.photoUrl)).statusCode).toBe(200);
+    expect((await c.call('GET', photo.photoUrl)).statusCode).toBe(404);
+    expect((await b.call('GET', '/threads?kind=service')).json()[0]).toMatchObject({ unread: 1, last: { photo: true, mine: false } });
     expect((await c.call('GET', path)).statusCode).toBe(404);
     const post = (await a.call('POST', '/posts', { tag: 'q', title: 'Pool?' })).json();
     await c.call('POST', '/posts/' + post.id + '/comments', { body: 'Open' });

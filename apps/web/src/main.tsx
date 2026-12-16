@@ -6,6 +6,7 @@ import { LangProvider } from './lib/lang';
 import './styles.css';
 import './main.css';
 import './tabbar.css';
+import './chat.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
