@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ตัวอย่าง: หน้าออเดอร์ซื้อขาย และประวัติการขาย</title>
+<style>
+  :root { --brand:#16a36a; --deep:#08734f; --soft:#d8f3e6; --blue:#2f4fd0; --bsoft:#e8edff; --ink:#1d2a24; --mut:#66756d; --line:#e3e9e5; --card:#fff; --bg:#f4f7f5; --red:#d93a22; --amber:#b86e00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Sarabun,"Noto Sans Thai",system-ui,sans-serif; background:#e6ebe8; color:var(--ink); }
+  h1 { text-align:center; font-size:20px; margin:22px 12px 0; }
+  p.lead { text-align:center; color:var(--mut); margin:6px 12px 0; font-size:14px; }
+  .wrap { display:flex; flex-wrap:wrap; gap:26px; justify-content:center; padding:22px 12px 48px; align-items:flex-start; }
+  .col { width:360px; }
+  .col > .cap { font-weight:700; font-size:15px; margin:0 0 8px 6px; }
+  .col > .cap small { display:block; font-weight:400; color:var(--mut); font-size:13px; }
+  .phone { width:360px; background:var(--bg); border-radius:28px; overflow:hidden; box-shadow:0 10px 30px #0002; padding-bottom:16px; }
+  .bar { display:flex; align-items:center; gap:10px; padding:14px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  .bar .bk { font-size:22px; color:var(--ink); }
+  .bar b { font-size:17px; flex:1; }
+  .bar small { color:var(--mut); font-size:12px; }
+  .pad { padding:12px 14px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .hero { display:flex; gap:12px; align-items:center; border-radius:16px; padding:14px; margin-bottom:10px; background:var(--soft); color:var(--deep); }
+  .hero .ok { width:40px; height:40px; border-radius:50%; background:var(--brand); color:#fff; display:grid; place-items:center; font-size:22px; flex:none; }
+  .hero b { font-size:18px; display:block; }
+  .hero span { font-size:13px; color:#2f5d49; }
+  .tl { display:flex; justify-content:space-between; position:relative; margin:2px 0 0; }
+  .tl::before { content:""; position:absolute; left:16px; right:16px; top:9px; height:2px; background:var(--brand); }
+  .tl div { position:relative; text-align:center; font-size:11.5px; color:var(--mut); width:62px; }
+  .tl i { display:block; width:20px; height:20px; border-radius:50%; background:var(--brand); color:#fff; font-style:normal; font-size:12px; line-height:20px; margin:0 auto 4px; }
+  .tl b { display:block; color:var(--ink); font-size:12px; font-weight:600; }
+  .sec-t { font-size:13px; color:var(--mut); margin:0 0 8px; font-weight:600; }
+  .item { display:flex; gap:12px; align-items:center; }
+  .ph { width:64px; height:64px; border-radius:12px; flex:none; background:linear-gradient(135deg,#f3d7a6,#e3a75a); display:grid; place-items:center; font-size:28px; }
+  .item .t { flex:1; min-width:0; }
+  .item .t b { display:block; font-size:15px; }
+  .item .t small { color:var(--mut); font-size:12.5px; }
+  .item .p { font-weight:700; }
+  .kv { display:flex; justify-content:space-between; font-size:14px; padding:6px 0; }
+  .kv.tot { border-top:1px dashed var(--line); margin-top:6px; padding-top:10px; font-size:16px; font-weight:700; }
+  .kv .m { color:var(--mut); }
+  .paid { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--deep); background:var(--soft); border-radius:99px; padding:2px 8px; }
+  .who { display:flex; gap:12px; align-items:center; }
+  .av { width:44px; height:44px; border-radius:50%; background:#f4c542; display:grid; place-items:center; font-weight:700; font-size:18px; flex:none; }
+  .who .t { flex:1; }
+  .who .t b { display:block; }
+  .who .t small { color:var(--mut); font-size:12.5px; }
+  .chat { border:1px solid var(--line); background:#fff; border-radius:99px; padding:7px 14px; font:inherit; font-size:13px; font-weight:700; color:var(--blue); }
+  .pick { display:flex; gap:12px; align-items:center; }
+  .pick .shot { width:64px; height:64px; border-radius:12px; flex:none; background:linear-gradient(160deg,#9aa3a0,#cfd5d2 60%,#8b9390); position:relative; }
+  .pick .shot::after { content:"⤢"; position:absolute; right:4px; bottom:2px; color:#fff; font-size:13px; }
+  .pick .t b { display:block; font-size:14px; }
+  .pick .t small { color:var(--mut); font-size:12.5px; }
+  .btns { display:flex; gap:8px; margin-top:4px; }
+  .btn { flex:1; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:700; font-size:14px; text-align:center; }
+  .btn.y { background:var(--brand); color:#fff; }
+  .btn.g { background:#fff; border:1px solid var(--line); color:var(--ink); }
+  .link { display:block; text-align:center; color:var(--mut); font-size:13px; margin:12px 0 0; text-decoration:underline; }
+  .note { font-size:12px; color:var(--mut); margin:6px 2px 0; }
+  .net { color:var(--deep); }
+  /* seller history */
+  .seg { display:flex; background:#fff; border:1px solid var(--line); border-radius:12px; padding:3px; margin-bottom:10px; }
+  .seg span { flex:1; text-align:center; font-size:13.5px; padding:8px 0; border-radius:9px; color:var(--mut); font-weight:600; }
+  .seg span.on { background:var(--ink); color:#fff; }
+  .seg em { font-style:normal; font-size:11px; background:var(--red); color:#fff; border-radius:99px; padding:0 6px; margin-left:4px; }
+  .sum { display:flex; gap:8px; margin-bottom:10px; }
+  .sum div { flex:1; background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+  .sum small { color:var(--mut); font-size:12px; display:block; }
+  .sum b { font-size:18px; }
+  .month { font-size:12.5px; color:var(--mut); font-weight:700; margin:12px 2px 6px; }
+  .row { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:8px; }
+  .row .ph { width:48px; height:48px; font-size:22px; border-radius:10px; }
+  .row .t { flex:1; min-width:0; }
+  .row .t b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .t small { color:var(--mut); font-size:12px; }
+  .row .r { text-align:right; font-size:14px; font-weight:700; }
+  .row .r small { display:block; font-weight:600; font-size:11px; color:var(--deep); }
+  .row .r small.x { color:var(--mut); }
+  .row.cx { opacity:.6; }
+  .ph.b2 { background:linear-gradient(135deg,#bcd7f5,#6f9ad8); }
+  .ph.b3 { background:linear-gradient(135deg,#d8e7c4,#8fb36a); }
+  .ph.b4 { background:linear-gradient(135deg,#efc6d4,#d77b9b); }
+  .fix { max-width:1180px; margin:0 auto; padding:0 16px 40px; font-size:14px; line-height:1.65; }
+  .fix h2 { font-size:16px; margin:0 0 6px; }
+  .fix ol { margin:0; padding-left:20px; }
+</style>
+</head>
+<body>
+<h1>ตัวอย่าง: หน้าออเดอร์ซื้อขาย (ยังไม่แก้ในแอป)</h1>
+<p class="lead">ออเดอร์ #1 ที่สำเร็จแล้ว ดูจากฝั่งผู้ซื้อและฝั่งผู้ขาย และหน้าประวัติการขายของผู้ขาย</p>
+
+<div class="wrap">
+  <!-- 1. Buyer -->
+  <div class="col">
+    <div class="cap">① ผู้ซื้อ · ออเดอร์สำเร็จ<small>รวมการ์ดซ้ำ 3 ใบเป็นใบเดียว มีรูปสินค้า ใช้คำของซื้อขาย</small></div>
+    <div class="phone">
+      <div class="bar"><span class="bk">‹</span><b>คำสั่งซื้อ #1</b><small>16 ธ.ค. 13:07</small></div>
+      <div class="pad">
+        <div class="hero"><span class="ok">✓</span><div><b>ได้รับของแล้ว</b><span>ซื้อสำเร็จ · ขอบคุณที่อุดหนุนเพื่อนบ้าน</span></div></div>
+
+        <div class="card">
+          <div class="tl">
+            <div><i>✓</i><b>สั่งซื้อ</b>13:07</div>
+            <div><i>✓</i><b>ผู้ขายรับ</b>13:10</div>
+            <div><i>✓</i><b>วางของ</b>13:42</div>
+            <div><i>✓</i><b>จ่ายเงิน</b>13:50</div>
+            <div><i>✓</i><b>สำเร็จ</b>13:55</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">สินค้า</p>
+          <div class="item"><span class="ph">🍱</span><div class="t"><b>อาหารที่เหลืออยู่</b><small>พร้อมส่ง · 1 ชิ้น</small></div><span class="p">฿200</span></div>
+          <div class="kv tot"><span>ยอดชำระ</span><span>฿200</span></div>
+          <div class="kv"><span class="m">ชำระผ่าน PromptPay</span><span class="paid">✓ ผู้ขายยืนยันรับเงิน</span></div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">ผู้ขาย</p>
+          <div class="who"><span class="av">ซ</span><div class="t"><b>ซันนี่</b><small>ลูกบ้าน · ยืนยันเบอร์แล้ว</small></div><button class="chat">💬 แชท</button></div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">จุดรับของ</p>
+          <div class="pick"><span class="shot"></span><div class="t"><b>ล็อบบี้ (นัดรับ)</b><small>รูปจุดวางของจากผู้ขาย · แตะเพื่อดูรูปใหญ่</small></div></div>
+        </div>
+
+        <div class="btns"><span class="btn g">ดูประกาศนี้</span><span class="btn y">ดูของอื่นของซันนี่</span></div>
+        <span class="link">มีปัญหากับออเดอร์นี้? แจ้งปัญหา</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Seller -->
+  <div class="col">
+    <div class="cap">② ผู้ขาย · ออเดอร์เดียวกัน<small>เห็นผู้ซื้อ ห้อง และยอดที่ได้รับจริง</small></div>
+    <div class="phone">
+      <div class="bar"><span class="bk">‹</span><b>คำสั่งซื้อ #1</b><small>16 ธ.ค. 13:07</small></div>
+      <div class="pad">
+        <div class="hero"><span class="ok">✓</span><div><b>ขายสำเร็จ</b><span>ได้รับเงินแล้ว 13:50 · ส่งมอบแล้ว</span></div></div>
+
+        <div class="card">
+          <div class="tl">
+            <div><i>✓</i><b>สั่งซื้อ</b>13:07</div>
+            <div><i>✓</i><b>รับออเดอร์</b>13:10</div>
+            <div><i>✓</i><b>วางของ</b>13:42</div>
+            <div><i>✓</i><b>รับเงิน</b>13:50</div>
+            <div><i>✓</i><b>สำเร็จ</b>13:55</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">ผู้ซื้อ</p>
+          <div class="who"><span class="av" style="background:#cfe3ff">ม</span><div class="t"><b>มะลิ</b><small>ห้อง A-0501</small></div><button class="chat">💬 แชท</button></div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">สินค้า</p>
+          <div class="item"><span class="ph">🍱</span><div class="t"><b>อาหารที่เหลืออยู่</b><small>พร้อมส่ง · 1 ชิ้น</small></div><span class="p">฿200</span></div>
+          <div class="kv tot"><span>ยอดขาย</span><span>฿200</span></div>
+          <div class="kv"><span class="m">ค่า GP ตลาดลูกบ้าน</span><span class="m">−฿0</span></div>
+          <div class="kv"><b>คุณได้รับ</b><b class="net">฿200</b></div>
+          <div class="kv"><span class="m">PromptPay · สลิปจากผู้ซื้อ</span><span class="paid">ดูสลิป</span></div>
+        </div>
+
+        <div class="card">
+          <p class="sec-t">จุดส่งมอบ</p>
+          <div class="pick"><span class="shot"></span><div class="t"><b>ล็อบบี้ (นัดรับ)</b><small>รูปที่คุณถ่ายตอนวางของ</small></div></div>
+        </div>
+
+        <div class="btns"><span class="btn g">ดูประกาศ</span><span class="btn y">ลงขายชิ้นใหม่</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Seller history -->
+  <div class="col">
+    <div class="cap">③ ร้านค้าของฉัน (ซื้อขาย) · ประวัติการขาย<small>เพิ่มแท็บในส่วนออเดอร์: ต้องจัดการ / สำเร็จ / ยกเลิก</small></div>
+    <div class="phone">
+      <div class="bar"><span class="bk">‹</span><b>ร้านค้าของฉัน</b></div>
+      <div class="pad">
+        <p class="sec-t" style="margin-top:2px">ออเดอร์ขาย</p>
+        <div class="seg"><span>ต้องจัดการ<em>2</em></span><span class="on">สำเร็จ</span><span>ยกเลิก</span></div>
+        <div class="sum">
+          <div><small>ขายได้เดือนนี้</small><b>฿1,450</b></div>
+          <div><small>ออเดอร์สำเร็จ</small><b>6</b></div>
+        </div>
+
+        <div class="month">ธันวาคม 2569</div>
+        <div class="row"><span class="ph">🍱</span><div class="t"><b>อาหารที่เหลืออยู่ × 1</b><small>มะลิ · A-0501 · 16 ธ.ค. 13:55</small></div><div class="r">฿200<small>✓ สำเร็จ</small></div></div>
+        <div class="row"><span class="ph b2">🪑</span><div class="t"><b>เก้าอี้ทำงาน × 1</b><small>ต้น · B-1203 · 14 ธ.ค. 18:20</small></div><div class="r">฿650<small>✓ สำเร็จ</small></div></div>
+        <div class="row"><span class="ph b3">🪴</span><div class="t"><b>กระถางต้นไม้ × 2</b><small>นุ่น · A-0802 · 10 ธ.ค. 09:12</small></div><div class="r">฿300<small>✓ สำเร็จ</small></div></div>
+        <div class="row"><span class="ph b4">👗</span><div class="t"><b>เดรสผ้าฝ้าย × 1</b><small>แพร · B-0507 · 3 ธ.ค. 20:41</small></div><div class="r">฿300<small>✓ สำเร็จ</small></div></div>
+        <div class="month">พฤศจิกายน 2569</div>
+        <div class="row"><span class="ph b2">📚</span><div class="t"><b>หนังสือนิยาย × 5</b><small>บอส · A-1101 · 28 พ.ย. 16:03</small></div><div class="r">฿250<small>✓ สำเร็จ</small></div></div>
+        <p class="note">แตะแต่ละแถวเพื่อเปิดหน้าออเดอร์แบบ ② ได้</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="fix">
+  <h2>สิ่งที่เปลี่ยนจากหน้าปัจจุบัน</h2>
+  <ol>
+    <li>ชื่อสินค้าซ้ำ 3 การ์ด (ชื่อ → 1× ชื่อ → ยอดชำระ) รวมเป็นการ์ด "สินค้า" ใบเดียว มีรูปสินค้า</li>
+    <li>ใช้คำของซื้อขาย: "ร้าน" → "ผู้ขาย", "ร้านรับ" → "ผู้ขายรับ" และเปลี่ยนไอคอนหมวกเชฟเป็นวงกลมติ๊กถูก</li>
+    <li>ไทม์ไลน์มีเวลาใต้แต่ละขั้น ถ้าออเดอร์สำเร็จแล้วก็ยังย้อนดูได้ว่าแต่ละขั้นเกิดตอนไหน</li>
+    <li>แถบสีน้ำเงินด้านบน เปลี่ยนเป็นแถบสีเขียวแบบ "สำเร็จ" ที่เตี้ยลง</li>
+    <li>รูปจุดวางของที่เคยเต็มจอ ย่อเป็นรูปเล็ก แตะแล้วค่อยขยาย</li>
+    <li>มีปุ่มต่อหลังซื้อเสร็จ: ดูประกาศ / ดูของอื่นของผู้ขาย และย้ายปุ่มแจ้งปัญหาไปไว้เป็นลิงก์เล็กด้านล่าง</li>
+  </ol>
+</div>
+</body>
+</html>
