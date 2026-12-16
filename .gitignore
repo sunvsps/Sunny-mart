@@ -4,4 +4,7 @@ dist
 *.local
 coverage
 apps/api/src/generated
+apps/api/.agents/
+apps/api/.claude/
+apps/api/.windsurf/
 uploads-dev
