@@ -109,7 +109,6 @@ function MyShop() {
       {waiting.length > 1 && <button type="button" className="listing-orders-waiting" onClick={() => setTab('todo')}><i aria-hidden="true" /><span>{waiting.length} ออเดอร์ที่ต้องจัดการ</span>ดูออเดอร์ ›</button>}
       <div className="listing-manage-actions">
         <Link className="btn g sm" to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }}>ดูประกาศ</Link>
-        {['active', 'pending', 'sold'].includes(listing.status) && <select aria-label={`สถานะ ${listing.title}`} value={listing.status} disabled={busy} onChange={(e) => run(async () => { await api(`/my/listings/${listing.id}/status`, { method: 'PUT', body: { status: e.target.value } }); await listings.reload(); }, 'อัปเดตสถานะแล้ว').catch(() => {})}><option value="active">กำลังขาย</option><option value="pending">จองแล้ว</option><option value="sold">ขายแล้ว</option></select>}
         {listing.status === 'active' && <Link className="btn g sm" to={`/sell/edit/${listing.id}`}>แก้ไข</Link>}
       </div>
     </article>;
