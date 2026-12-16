@@ -11,14 +11,14 @@ const LAB = { today: 'วันนี้', '7d': '7 วัน', all: 'ทั้�
 export function SalesPage() {
   const [range, setRange] = useState<'today' | '7d' | 'all'>('today');
   const [page, setPage] = useState(1);
-  const { data } = useApi<SalesSummaryDto>(`/my/sales?range=${range}&page=${page}&pageSize=10`, { pollMs: 30_000 });
+  const { data } = useApi<SalesSummaryDto>(`/my/sales?range=${range}&kind=food&page=${page}&pageSize=10`, { pollMs: 30_000 });
   const pages = data ? Math.max(1, Math.ceil(data.orders.total / data.orders.pageSize)) : 1;
   const t = data?.totals;
   const max = data?.topItems[0]?.salesSatang || 1;
 
   const downloadCsv = async () => {
     try {
-      const blob = await fetchBlob(`/my/sales.csv?range=${range}`);
+      const blob = await fetchBlob(`/my/sales.csv?range=${range}&kind=food`);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `sunnymart-sales-${range}.csv`;
@@ -55,7 +55,7 @@ export function SalesPage() {
         <Loading />
       ) : (
         <div className="pad" style={{ paddingTop: 8 }}>
-          <div className="box" style={{ background: 'var(--sun)', color: '#1d1a10', border: 0 }}>
+          <div className="box" style={{ background: 'var(--brand-deep)', color: '#fff', border: 0 }}>
             <div>ยอดขาย{LAB[range]}</div>
             <div style={{ font: '700 40px/1.1 Prompt' }}>{formatBaht(t.paidSatang + t.outstandingSatang)}</div>
             <div>{t.orders} ออเดอร์</div>
@@ -69,7 +69,7 @@ export function SalesPage() {
             </div>
             <div className="box" style={{ margin: 0 }}>
               <div className="meta">ค้างรับเงิน</div>
-              <div className="price" style={{ fontSize: 22, color: 'var(--acc)' }}>
+              <div className="price" style={{ fontSize: 22, color: t.outstandingSatang > 0 ? 'var(--acc)' : 'var(--mut)' }}>
                 {formatBaht(t.outstandingSatang)}
               </div>
             </div>

@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { Ic } from './icons';
-import { Bar, Footer, Ix, MAIN_NAV } from './kit';
+import { Bar, Ix, MainFooter } from './kit';
 
 type NotificationRow = {
   id: string;
@@ -73,7 +73,7 @@ export function NotificationsPage() {
           ))}
         </div>
       )}
-      <Footer items={MAIN_NAV} />
+      <MainFooter />
     </Ix>
   );
 }

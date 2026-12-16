@@ -152,6 +152,7 @@ model Post {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
+ deletedAt DateTime? @map("deleted_at")
  comments Comment[]
  likes PostLike[]
  reports Report[]
@@ -199,7 +200,11 @@ model DirectMessage {
  conversation Conversation @relation(fields:[conversationId],references:[id])
  fromBuyer Boolean
  body String
+ /// Private photo (storage key under private/); body is empty for a photo-only message.
+ photoKey String?
  at DateTime @default(now())
+ /// When the other side opened the conversation after this message arrived; null = unread.
+ readAt DateTime?
  @@index([conversationId,at])
 }
 
@@ -272,6 +277,8 @@ model Shop {
   name        String
   category    String
   photoUrl    String?    @map("photo_url")
+  /** Short intro the shop writes about itself, shown on its page */
+  bio         String?
   mode        ShopMode   @default(now)
   status      ShopStatus @default(paused)
   availabilityMode ShopAvailabilityMode @default(schedule) @map("availability_mode")

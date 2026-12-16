@@ -4,7 +4,10 @@ import { otpLogin, resident, setupApp } from './helpers.js';
 let ctx: Awaited<ReturnType<typeof setupApp>>;
 
 beforeEach(async () => {
-  if (ctx) await ctx.app.close();
+  if (ctx) {
+    await ctx.app.close();
+    await ctx.db.$disconnect();
+  }
   ctx = await setupApp();
 });
 afterAll(async () => {

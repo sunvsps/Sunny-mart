@@ -36,13 +36,13 @@ function HealthTab() {
   if (!data) return <Loading />;
   return (
     <section className="pad">
-      <div className="two">
+      <div className="two adm-stats">
         <div><b>{data.ordersToday}</b><span>ออเดอร์วันนี้</span></div>
         <div><b>{data.openShops}</b><span>ร้านเปิด</span></div>
         <div><b>{data.slipsWaiting}</b><span>สลิปรอตรวจ</span></div>
         <div><b>{data.openReports}</b><span>รายงานค้าง</span></div>
       </div>
-      <div className={`banner ${data.otpAlert ? 'banner-bad' : ''}`}>OTP วันนี้ {data.otpToday} ครั้ง · ไม่สำเร็จ {data.otpFailRate}%{data.otpAlert && ' · เกิน 20% ตรวจผู้ให้บริการ SMS'}</div>
+      <div className={`banner ${data.otpAlert ? 'banner-bad' : ''}`}>รหัสยืนยัน (OTP) วันนี้ {data.otpToday} ครั้ง · ไม่สำเร็จ {data.otpFailRate}%{data.otpAlert && ' · เกิน 20% ตรวจผู้ให้บริการ SMS'}</div>
       <p className="note">สมาชิกใหม่วันนี้ {data.newUsers} คน</p>
       <p className="note">ฐานข้อมูลตอบกลับ {data.dbMs} ms · uptime {Math.floor(data.uptimeSeconds / 3600)} ชม. · requests {data.requests} · errors {data.errors}</p>
     </section>

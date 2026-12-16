@@ -6,6 +6,8 @@ import { orderInclude, toOrderDto } from '../lib/order-dto.js';
 
 const q = z.object({
   range: z.enum(['today', '7d', 'all']).default('today'),
+  /** food = shop orders, market = listing orders; omitted = both. */
+  kind: z.enum(['food', 'market']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -25,19 +27,19 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
   const { db, cipher } = app.deps;
   app.addHook('preHandler', app.authenticate);
 
-  function whereFor(req: FastifyRequest, range: 'today' | '7d' | 'all'): Prisma.OrderWhereInput {
+  function whereFor(req: FastifyRequest, range: 'today' | '7d' | 'all', kind?: 'food' | 'market'): Prisma.OrderWhereInput {
     const me = req.user!.id;
     const since = range === 'today' ? bangkokStartOfDay() : range === '7d' ? new Date(bangkokStartOfDay().getTime() - 6 * 86400_000) : undefined;
     return {
-      OR: [{ shop: { ownerId: me } }, { listing: { sellerId: me } }],
+      OR: kind === 'food' ? [{ shop: { ownerId: me } }] : kind === 'market' ? [{ listing: { sellerId: me } }] : [{ shop: { ownerId: me } }, { listing: { sellerId: me } }],
       status: { notIn: ['cancelled', 'rejected'] },
       ...(since ? { placedAt: { gte: since } } : {}),
     };
   }
 
   app.get('/my/sales', async (req): Promise<SalesSummaryDto> => {
-    const { range, page, pageSize } = q.parse(req.query);
-    const where = whereFor(req, range);
+    const { range, kind, page, pageSize } = q.parse(req.query);
+    const where = whereFor(req, range, kind);
     const all = await db.order.findMany({ where, select: { id: true, totalSatang: true, gpSatang: true, payRequestedAt: true, payment: { select: { status: true } } } });
     const paid = all.filter((o) => o.payment?.status === 'confirmed');
     const outstanding = all.filter((o) => o.payRequestedAt && o.payment?.status !== 'confirmed');
@@ -92,8 +94,8 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get('/my/sales.csv', async (req, reply) => {
-    const { range } = q.parse(req.query);
-    const rows = await db.order.findMany({ where: whereFor(req, range), include: orderInclude, orderBy: { placedAt: 'asc' } });
+    const { range, kind } = q.parse(req.query);
+    const rows = await db.order.findMany({ where: whereFor(req, range, kind), include: orderInclude, orderBy: { placedAt: 'asc' } });
     const esc = (v: string | number) => {
       const s = String(v);
       // Neutralise spreadsheet formulas and quote everything.

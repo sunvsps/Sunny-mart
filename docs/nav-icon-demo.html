@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ตัวอย่าง Footer: 3 แบบ</title>
+<style>
+  :root { --brand:#18a66a; --brand-soft:#d9f3e6; --ink:#10251b; --mut:#6b7a73; --line:#e6ebe8; --card:#fff; --bg:#f4f7f5; --red:#d93a22; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:Prompt,Sarabun,system-ui,sans-serif; background:#e9eeeb; color:var(--ink); }
+  .wrap { display:flex; flex-wrap:wrap; gap:24px; justify-content:center; padding:24px 12px 48px; }
+  h1 { text-align:center; font-size:20px; margin:20px 0 0; }
+  p.lead { text-align:center; color:var(--mut); margin:6px 12px 0; font-size:14px; }
+  .phone { width:360px; background:var(--bg); border-radius:28px; overflow:hidden; box-shadow:0 10px 30px #0002; display:flex; flex-direction:column; }
+  .phone header { padding:16px 18px 6px; }
+  .phone header b { font-size:17px; display:block; }
+  .phone header small { color:var(--mut); font-size:13px; line-height:1.5; display:block; margin-top:4px; }
+  .screen { flex:1; padding:12px 18px; min-height:190px; }
+  .screen .now { font-size:28px; font-weight:700; margin:8px 0 4px; }
+  .screen .hint { color:var(--mut); font-size:13px; }
+  .screen button.add { margin-top:14px; border:0; background:var(--ink); color:#fff; border-radius:12px; padding:10px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  nav { position:relative; display:grid; grid-template-columns:repeat(5,1fr); background:var(--card); border-top:1px solid var(--line); padding:6px 4px 10px; }
+  nav button { position:relative; border:0; background:none; font:inherit; font-size:12px; color:var(--mut); display:flex; flex-direction:column; align-items:center; gap:3px; min-height:56px; padding:4px 0; cursor:pointer; transition:transform .12s ease; }
+  nav button:active { transform:scale(.9); }
+  nav button.on { color:var(--ink); font-weight:600; }
+  nav .ic { position:relative; display:grid; place-items:center; width:56px; height:32px; }
+  nav svg { width:24px; height:24px; position:relative; z-index:1; transition:transform .25s cubic-bezier(.3,1.6,.5,1); }
+  nav button.on svg { transform:scale(1.08); }
+  .bdg { position:absolute; z-index:2; top:-2px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--red); color:#fff; font-size:11px; font-weight:600; display:grid; place-items:center; border:2px solid var(--card); }
+  .bdg.bump { animation:bump .4s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes bump { 0%{transform:scale(1)} 40%{transform:scale(1.45)} 100%{transform:scale(1)} }
+
+  /* A: pill expands behind a solid icon */
+  .A .ic::before { content:''; position:absolute; inset:0; border-radius:999px; background:var(--brand-soft); transform:scaleX(.3); opacity:0; transition:transform .28s cubic-bezier(.2,.9,.3,1.2), opacity .2s; }
+  .A button.on .ic::before { transform:scaleX(1); opacity:1; }
+  .A button.on { color:var(--ink); }
+  .A button.on svg { color:#0d7a4c; }
+
+  /* B: an indicator line slides along the top, icon turns brand green */
+  .B .bar { position:absolute; top:-1px; height:3px; border-radius:0 0 3px 3px; background:var(--brand); transition:left .3s cubic-bezier(.2,.9,.3,1), width .3s; }
+  .B button.on { color:var(--brand); }
+
+  /* C: floating bar, a dot appears under the chosen tab */
+  .C nav { margin:0 12px 14px; border:0; border-radius:22px; box-shadow:0 6px 20px #10251b22; padding:6px 4px; }
+  .C button.on { color:var(--ink); }
+  .C button::after { content:''; width:5px; height:5px; border-radius:50%; background:var(--brand); transform:scale(0); transition:transform .25s cubic-bezier(.3,1.6,.5,1); }
+  .C button.on::after { transform:scale(1); }
+  .C .lbl { display:none; }
+  .C button.on .lbl { display:block; }
+  .C button { min-height:52px; justify-content:center; }
+
+  .note { width:360px; font-size:13px; color:var(--ink); line-height:1.6; margin-top:10px; }
+  .note b { color:var(--brand); }
+  .col { display:flex; flex-direction:column; align-items:center; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<h1>Footer: 3 แบบให้ลองกด</h1>
+<p class="lead">ลองกดไอคอน กดซ้ำไอคอนที่เลือกอยู่ และกด “เพิ่มลงตะกร้า” เพื่อดูตัวเลขเด้ง</p>
+<div class="wrap" id="wrap"></div>
+<script>
+// Each icon: solid = main shape (outline when off, filled when on),
+// knock = inner details (drawn in the background colour on a filled icon),
+// outer = details outside the shape (always lines).
+const I = {
+  market:{ solid:'M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l8 8a1 1 0 0 1 0 1.4l-7.7 7.7a1 1 0 0 1-1.4 0l-8-8a1 1 0 0 1-.3-.7z', knock:'M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z' },
+  cart:{ solid:'M3 9.5h18l-1.6 9.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8z', knock:'M9.5 13v4M14.5 13v4', outer:'M8 9.5 10.5 4M16 9.5 13.5 4' },
+  orders:{ solid:'M6 4.5h12A1.5 1.5 0 0 1 19.5 6v13.5A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 6 4.5z', knock:'M8 11l1.5 1.5L12 10M14.5 11.3h2M8 16l1.5 1.5L12 15M14.5 16.3h2', outer:'M9 3h6v3H9z' },
+  chat:{ solid:'M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z', knock:'M8.5 11h.01M12 11h.01M15.5 11h.01' },
+  shop:{ solid:'M5 11.8V20h14v-8.2z', knock:'M10 20v-4.5h4V20', outer:'M3.5 9 5 4.5h14L20.5 9M3.5 9a2.83 2.83 0 0 0 5.67 0 2.83 2.83 0 0 0 5.66 0 2.83 2.83 0 0 0 5.67 0' },
+};
+const TABS = [['market','หน้าแรก'],['cart','รถเข็น'],['orders','รายการ'],['chat','แชท'],['shop','ร้านฉัน']];
+const svg = (k, on, knockColor) => {
+  const s = I[k], p = (d, extra='') => d ? `<path d="${d}" ${extra}/>` : '';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${
+    on ? p(s.solid,'fill="currentColor"') + p(s.knock,`stroke="${knockColor}" stroke-width="2"`) + p(s.outer)
+       : p(s.solid) + p(s.knock) + p(s.outer)}</svg>`;
+};
+const DEMOS = [
+  { id:'A', title:'แบบ A · ไอคอนทึบ + แคปซูลขยาย (แนะนำ)', sub:'ไอคอนเปลี่ยนจากเส้นเป็นทึบ แคปซูลสีอ่อนขยายออกจากกลาง เด้งเล็กน้อย', knock:'#d9f3e6',
+    note:'<b>ดีตรงไหน:</b> ดูออกว่าอยู่หน้าไหนแม้ไม่มองสี (เส้น→ทึบ), ใกล้กับดีไซน์เดิม (แคปซูลเขียว) จึงเปลี่ยนน้อย, เป็นแบบที่คนคุ้นจาก Android/Material 3 และ Grab/LINE MAN' },
+  { id:'B', title:'แบบ B · เส้นบอกตำแหน่งเลื่อนตาม', sub:'เส้นสีเขียวด้านบนเลื่อนไปหาแท็บที่กด ไอคอนและตัวหนังสือเป็นสีเขียว', knock:'#fff',
+    note:'<b>ดีตรงไหน:</b> เรียบ สะอาด ภาพเคลื่อนไหวบอกทิศทางว่าย้ายจากไหนไปไหน แต่จุดที่เลือกเด่นน้อยกว่า A' },
+  { id:'C', title:'แบบ C · แถบลอย + จุด', sub:'แถบลอยมุมมน โชว์ชื่อเฉพาะแท็บที่เลือก มีจุดเขียวเด้งขึ้นมา', knock:'#fff',
+    note:'<b>ดีตรงไหน:</b> ดูทันสมัย พื้นที่จอเหลือมาก <b>ข้อเสีย:</b> แท็บอื่นไม่มีชื่อ ผู้ใช้สูงวัยในคอนโดอาจเดาไอคอนไม่ออก จึงไม่แนะนำเป็นตัวหลัก' },
+];
+const wrap = document.getElementById('wrap');
+for (const d of DEMOS) {
+  const col = document.createElement('div'); col.className = 'col';
+  col.innerHTML = `<div class="phone ${d.id}"><header><b>${d.title}</b><small>${d.sub}</small></header>
+    <div class="screen"><div class="hint">หน้าปัจจุบัน</div><div class="now">หน้าแรก</div><div class="hint msg">กดแท็บเดิมซ้ำ = เลื่อนขึ้นบนสุด / รีเฟรช</div><button class="add">＋ เพิ่มลงตะกร้า</button></div>
+    <nav>${d.id==='B'?'<span class="bar"></span>':''}</nav></div><div class="note">${d.note}</div>`;
+  wrap.appendChild(col);
+  const nav = col.querySelector('nav'), now = col.querySelector('.now'), msg = col.querySelector('.msg');
+  let cur = 0, cart = 2, chat = 1;
+  const draw = () => {
+    nav.querySelectorAll('button').forEach(b => b.remove());
+    TABS.forEach(([k, label], i) => {
+      const b = document.createElement('button'); const on = i === cur;
+      b.className = on ? 'on' : ''; b.setAttribute('aria-current', on ? 'page' : 'false'); b.setAttribute('aria-label', label);
+      const n = k === 'cart' ? cart : k === 'chat' ? chat : 0;
+      b.innerHTML = `<span class="ic">${svg(k, on, d.knock)}${n ? `<span class="bdg">${n > 9 ? '9+' : n}</span>` : ''}</span><span class="lbl">${label}</span>`;
+      b.onclick = () => {
+        if (navigator.vibrate) navigator.vibrate(8);
+        if (i === cur) { msg.textContent = '↑ เลื่อนกลับบนสุดแล้ว'; setTimeout(() => msg.textContent = 'กดแท็บเดิมซ้ำ = เลื่อนขึ้นบนสุด / รีเฟรช', 1200); return; }
+        cur = i; if (k === 'chat') chat = 0; now.textContent = label; draw();
+      };
+      nav.appendChild(b);
+    });
+    const bar = nav.querySelector('.bar');
+    if (bar) { const b = nav.querySelectorAll('button')[cur]; bar.style.left = (b.offsetLeft + b.offsetWidth * .25) + 'px'; bar.style.width = (b.offsetWidth * .5) + 'px'; }
+  };
+  col.querySelector('.add').onclick = () => {
+    cart++; draw();
+    const el = nav.querySelectorAll('button')[1].querySelector('.bdg'); el.classList.add('bump');
+  };
+  requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>

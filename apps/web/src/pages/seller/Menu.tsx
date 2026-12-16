@@ -277,7 +277,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
           <span className="meta">{BANNED_RULE_TEXT}</span>
           {bannedMsg && (
             <div style={{ marginTop: 8 }}>
-              <b style={{ color: '#c4282d' }}>{bannedMsg}</b>
+              <b style={{ color: 'var(--acc)' }}>{bannedMsg}</b>
               <span className="meta">ถ้าไม่ใช่ของห้ามขาย กดบันทึกอีกครั้งเพื่อยืนยัน</span>
             </div>
           )}
@@ -286,7 +286,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
           <button
             type="button"
             className="btn g"
-            style={{ marginTop: 22, color: '#d93a22' }}
+            style={{ marginTop: 22, color: 'var(--acc)' }}
             disabled={busy}
             onClick={() => run(() => api(`/my/shop/menu/${existing.id}`, { method: 'DELETE' }), 'ลบเมนูแล้ว').then(() => nav('/seller/menu', { replace: true })).catch(() => undefined)}
           >
