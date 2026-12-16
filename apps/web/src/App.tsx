@@ -19,7 +19,7 @@ import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/
 import { HomePage } from './ix/Home';
 import { AccountSettingsPage, MePage, PaymentSettingsPage } from './ix/Me';
 import { NotificationsPage } from './ix/Notifications';
-import { MainOrdersPage } from './ix/Orders';
+import { MainOrdersPage, MarketOrdersPage } from './ix/Orders';
 import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
 import { OrderPage } from './pages/Order';
@@ -79,6 +79,7 @@ function Shell() {
           <Route path="/market/mine" element={<Market mine />} />
           <Route path="/market/item/:id" element={<MarketItem />} />
           <Route path="/market/cart" element={<MarketCart />} />
+          <Route path="/market/orders" element={<MarketOrdersPage />} />
           <Route path="/svc" element={<Services />} />
           <Route path="/svc/p/:id" element={<Provider />} />
           <Route path="/svc/cart" element={<ServiceCart />} />
