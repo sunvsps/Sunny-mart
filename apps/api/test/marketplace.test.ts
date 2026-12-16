@@ -42,6 +42,21 @@ describe('seller setup', () => {
     expect(shop.menu[0].name).toBe('กะเพราหมูสับ');
   });
 
+  it('saves a shop bio and shows it to buyers', async () => {
+    const { seller } = await sellerWithMenu();
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    expect((await seller.call('GET', '/my/shop')).json().bio).toBeNull();
+    const res = await seller.call('PATCH', '/my/shop', { bio: '  ทำเองทุกวัน ไม่ใส่ผงชูรส  ' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    // A patch that leaves bio out keeps it
+    await seller.call('PATCH', '/my/shop', { payFirst: true });
+    const buyer = await resident(ctx.app, '0822222222', 'มะลิ', 'A-0501');
+    expect((await buyer.call('GET', `/shops/${shopId}`)).json().bio).toBe('ทำเองทุกวัน ไม่ใส่ผงชูรส');
+    expect((await seller.call('PATCH', '/my/shop', { bio: 'ก'.repeat(301) })).statusCode).toBe(400);
+    expect((await seller.call('PATCH', '/my/shop', { bio: '' })).json().bio).toBeNull();
+  });
+
   it('warns about banned items until the seller confirms', async () => {
     const { seller } = await sellerWithMenu();
     const beer = { ...kaprao, name: 'เบียร์เย็น ๆ', optionGroups: [] };

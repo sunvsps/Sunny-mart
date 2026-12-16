@@ -277,6 +277,8 @@ model Shop {
   name        String
   category    String
   photoUrl    String?    @map("photo_url")
+  /** Short intro the shop writes about itself, shown on its page */
+  bio         String?
   mode        ShopMode   @default(now)
   status      ShopStatus @default(paused)
   availabilityMode ShopAvailabilityMode @default(schedule) @map("availability_mode")

@@ -580,3 +580,8 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .ix .install-card-copy small{font-size:13px;line-height:1.4;color:#436957}
 .ix .install-card-arrow{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#ffffffb8;border:1px solid #b5dec9;color:#08734f;font:25px/1 system-ui,sans-serif}
 .ix .install-app-card:active{background:#d6efdf}
+.fx .sbio{margin:8px 0 4px;padding:10px 12px;background:var(--bg,#f6f7f5);border-radius:12px}
+.fx .sbio p{margin:0;font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.fx .sbio p.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fx .sbio-more{background:none;border:0;padding:4px 0 0;font-size:13px;font-weight:700;color:var(--brand-deep);cursor:pointer}
+.fx .sfcount{display:flex;justify-content:space-between;margin:4px 0 0}

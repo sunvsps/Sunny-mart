@@ -117,6 +117,7 @@ export function ShopPage() {
           )}
           {shop.ownerNickname}
         </div>
+        {shop.bio && <ShopBio text={shop.bio} />}
         <div className="meta">
           <span className={shop.orderable ? 'open' : 'closed'}>{shop.orderable ? 'เปิดอยู่' : 'ปิดแล้ว'}</span>
           {shop.hours ? ` · รับออเดอร์ ${shop.hours.open}–${shop.hours.close}` : ''}
@@ -264,6 +265,22 @@ function ShopDetailSkeleton() {
 }
 
 /** Rating summary and review cards in a swipe row (prototype `revStrip`). */
+/** The shop's own intro; long text folds to three lines with a toggle. */
+function ShopBio({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  const long = text.length > 110 || text.split('\n').length > 3;
+  return (
+    <div className="sbio">
+      <p className={more || !long ? '' : 'clamp'}>{text}</p>
+      {long && (
+        <button type="button" className="sbio-more" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? 'ย่อ' : 'อ่านต่อ'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
   if (!shop.rating) return null;
   return (

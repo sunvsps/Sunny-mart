@@ -37,6 +37,7 @@ export const shopUpsertBody = z.object({
   bankAccountName: z.string().trim().max(80).nullish().transform((v) => v || null),
   bankAccountNo: z.string().trim().max(30).nullish().transform((v) => v || null),
   photoUrl: z.string().max(300).nullish(),
+  bio: z.string().trim().max(300, 'แนะนำร้านได้ไม่เกิน 300 ตัวอักษร').nullish().transform((v) => (v === undefined ? undefined : v || null)),
   zones: z.array(z.enum(ZONES)).min(1, 'เลือกจุดส่งอย่างน้อย 1 จุด'),
   hours: z.object({ open: hhmm, close: hhmm }).nullable(),
   payFirst: z.boolean().default(false),
@@ -171,6 +172,8 @@ export type ShopCardDto = {
 };
 
 export type ShopDetailDto = ShopCardDto & {
+  /** The shop's own short intro, null when not written */
+  bio: string | null;
   hours: { open: string; close: string } | null;
   busyUntil: string | null;
   payFirst: boolean;
