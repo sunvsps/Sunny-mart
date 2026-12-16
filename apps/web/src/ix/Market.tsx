@@ -47,7 +47,7 @@ export function Market({ mine = false }: { mine?: boolean }) {
           </button>
         ))}
       </div>
-      {!ready ? <MarketGridSkeleton /> : <div className="grid market-reveal">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
+      {!ready ? <MarketGridSkeleton /> : <div className="grid reveal">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
       {ready && items?.length === 0 && <p className="empty">{filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
       </>}
     </SectionPage>
@@ -59,8 +59,8 @@ function MarketGridSkeleton() {
     <div className="grid market-skeleton" role="status" aria-label="กำลังโหลดสินค้า">
       {Array.from({ length: 10 }, (_, i) => (
         <div className="card" key={i} aria-hidden="true">
-          <i className="sk-img" />
-          <div className="b"><i className="sk-line price" /><i className="sk-line" /><i className="sk-line short" /></div>
+          <i className="sk sk-img" />
+          <div className="b"><i className="sk sk-line price" /><i className="sk sk-line" /><i className="sk sk-line short" /></div>
         </div>
       ))}
     </div>
