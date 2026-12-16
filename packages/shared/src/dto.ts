@@ -217,7 +217,7 @@ export type OrderDto = {
   cancelledAt: string | null;
   readyBy: string | null;
   shop: { id: string; name: string; mode: ShopMode } | null;
-  listing: { id: string; title: string } | null;
+  listing: { id: string; title: string; kind: 'used' | 'preorder'; photoUrl: string | null } | null;
   round: { id: string; name: string; deliverAt: string } | null;
   buyer: { id: string; nickname: string; building: Building; room: string };
   seller: { id: string; nickname: string };

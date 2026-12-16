@@ -8,7 +8,7 @@ import { AuthImage, PhotoPicker, Sheet } from './ui';
 const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
-export function SellerOrderActions({ order, onChange }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean }) {
+export function SellerOrderActions({ order, onChange, market = false }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean; market?: boolean }) {
   const { busy, run } = useAction();
   const [rejecting, setRejecting] = useState(false);
   const [slot, setSlot] = useState(order.slot ?? '');
@@ -122,7 +122,7 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
           <>
             <div className="box">
               <b>วางของไว้ที่ {dropText(order)}</b>
-              {order.deliveryPhotoUrl && (
+              {!market && order.deliveryPhotoUrl && (
                 <div className="zph" style={{ marginTop: 8 }}>
                   <AuthImage path={order.deliveryPhotoUrl} alt="รูปของที่วาง" />
                 </div>
@@ -153,6 +153,6 @@ export function SellerOrderActions({ order, onChange }: { order: OrderDto; onCha
       </>
     );
   }
-  if (order.status === 'completed') return <p className="ok">ออเดอร์สำเร็จ ได้รับเงินแล้ว</p>;
+  if (order.status === 'completed') return market ? null : <p className="ok">ออเดอร์สำเร็จ ได้รับเงินแล้ว</p>;
   return null;
 }

@@ -20,8 +20,7 @@ export function Market({ mine = false }: { mine?: boolean }) {
   const { L } = useLang(),
     { run, busy } = useAction();
   const [q, set] = useState(''),
-    [filter, choose] = useState(''),
-    [showAllOrders, setShowAllOrders] = useState(false);
+    [filter, choose] = useState('');
   const listingsPath = mine ? '/my/listings' : filter === 'favorite' ? '/my/favorites' : '/listings';
   const { data, error, reload } = useApi<ListingDto[]>(listingsPath);
   const sales = useApi<Paged<OrderDto>>(mine ? '/orders?scope=seller&kind=market&tab=active&pageSize=100' : null, { pollMs: 15000 });
@@ -81,22 +80,70 @@ export function Market({ mine = false }: { mine?: boolean }) {
         </div>
       </article>)}</div> : <div className="grid">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
       {items?.length === 0 && <p className="empty">{!mine && filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
-      {mine && <section className="market-orders-section">
-        <div className="market-owner-heading"><div><h3>ออเดอร์ที่ต้องจัดการ</h3><small>{sales.data?.total ?? 0} ออเดอร์ที่ยังดำเนินการ</small></div>{(sales.data?.total ?? 0) > 3 && <button className="ib t" onClick={() => setShowAllOrders((show) => !show)}>{showAllOrders ? 'ย่อรายการ' : 'ดูทั้งหมด'}</button>}</div>
-        {sales.error ? <p className="err">{sales.error}</p> : sales.data?.items.slice(0, showAllOrders ? 100 : 3).map((order) => {
-          const product = data?.find((listing) => listing.id === order.listing?.id);
-          const status = order.status === 'pending' ? 'ใหม่' : order.status === 'accepted' ? 'กำลังนัดรับ' : order.payment?.status === 'confirmed' ? 'รอส่งมอบ' : 'รอชำระเงิน';
-          return <Link className="market-order-card" key={order.id} to={`/order/${order.id}`}>
-            <img src={product?.photoUrls[0] ? apiUrl(product.photoUrls[0]) : ''} alt="" />
-            <span className="market-order-copy"><b>{order.listing?.title ?? order.items[0]?.name} × {order.items.reduce((total, item) => total + item.qty, 0)}</b><small>{order.buyer.nickname} · ห้อง {order.buyer.room} · {status}</small><strong>{formatBaht(order.totalSatang)}</strong></span>
-            <span className={`order-state ${order.status === 'pending' ? 'new' : ''}`}>{status}</span>
-          </Link>;
-        })}
-        {sales.data?.items.length === 0 && <p className="empty">ยังไม่มีออเดอร์ที่ต้องจัดการ</p>}
-      </section>}
+      {mine && <MarketSales active={sales} />}
     </SectionPage>
   );
 }
+type SalesTab = 'todo' | 'done' | 'cancel';
+const monthKey = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' });
+const when = (iso: string) => new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+const todoStatus = (order: OrderDto) => order.status === 'pending' ? 'ใหม่' : order.status === 'accepted' ? 'กำลังนัดรับ' : order.payment?.status === 'slip_uploaded' ? 'รอยืนยันสลิป' : order.payment?.status === 'confirmed' ? 'รอส่งมอบ' : 'รอชำระเงิน';
+
+/** The seller's market orders: what to do now, sales that went through, and ones that were called off. */
+function MarketSales({ active }: { active: ReturnType<typeof useApi<Paged<OrderDto>>> }) {
+  const [tab, setTab] = useState<SalesTab>('todo');
+  const [showAll, setShowAll] = useState(false);
+  const past = useApi<Paged<OrderDto>>(tab === 'todo' ? null : '/orders?scope=seller&kind=market&tab=past&pageSize=100');
+  const todo = active.data?.items ?? [];
+  const done = (past.data?.items ?? []).filter((o) => o.status === 'completed');
+  const called = (past.data?.items ?? []).filter((o) => o.status !== 'completed');
+  const at = (o: OrderDto) => o.completedAt ?? o.cancelledAt ?? o.placedAt;
+  const thisMonth = monthKey(new Date().toISOString());
+  const monthDone = done.filter((o) => monthKey(at(o)) === thisMonth);
+  const rows = tab === 'done' ? done : called;
+  const groups = new Map<string, OrderDto[]>();
+  for (const o of rows) groups.set(monthKey(at(o)), [...(groups.get(monthKey(at(o))) ?? []), o]);
+  const card = (o: OrderDto, right: React.ReactNode, sub: string) => (
+    <Link className={`market-order-card ${o.status === 'completed' || tab === 'todo' ? '' : 'off'}`} key={o.id} to={`/order/${o.id}`}>
+      <img src={o.listing?.photoUrl ? apiUrl(o.listing.photoUrl) : ''} alt="" />
+      <span className="market-order-copy"><b>{o.listing?.title ?? o.items[0]?.name} × {o.items.reduce((n, i) => n + i.qty, 0)}</b><small>{sub}</small><strong>{formatBaht(o.totalSatang)}</strong></span>
+      {right}
+    </Link>
+  );
+  return (
+    <section className="market-orders-section">
+      <div className="market-owner-heading"><div><h3>ออเดอร์ขาย</h3><small>{tab === 'todo' ? `${active.data?.total ?? 0} ออเดอร์ที่ยังดำเนินการ` : tab === 'done' ? 'ขายสำเร็จแล้ว' : 'ยกเลิกหรือปฏิเสธ'}</small></div>
+        {tab === 'todo' && todo.length > 3 && <button className="ib t" onClick={() => setShowAll((x) => !x)}>{showAll ? 'ย่อรายการ' : 'ดูทั้งหมด'}</button>}</div>
+      <div className="sales-seg" role="tablist" aria-label="ออเดอร์ขาย">
+        {([['todo', 'ต้องจัดการ'], ['done', 'สำเร็จ'], ['cancel', 'ยกเลิก']] as const).map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {t}{k === 'todo' && !!todo.length && <em>{todo.length}</em>}
+          </button>
+        ))}
+      </div>
+      {tab === 'todo' ? <>
+        {active.error ? <p className="err">{active.error}</p> : todo.slice(0, showAll ? 100 : 3).map((o) => {
+          const st = todoStatus(o);
+          return card(o, <span className={`order-state ${o.status === 'pending' ? 'new' : ''}`}>{st}</span>, `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${st}`);
+        })}
+        {active.data && !todo.length && <p className="empty">ยังไม่มีออเดอร์ที่ต้องจัดการ</p>}
+      </> : <>
+        {tab === 'done' && past.data && <div className="sales-sum">
+          <div><small>ขายได้เดือนนี้</small><b>{formatBaht(monthDone.reduce((n, o) => n + o.totalSatang - o.gpSatang, 0))}</b></div>
+          <div><small>ออเดอร์สำเร็จเดือนนี้</small><b>{monthDone.length}</b></div>
+        </div>}
+        {past.error && <p className="err">{past.error}</p>}
+        {!past.data && !past.error && <p className="empty">กำลังโหลด…</p>}
+        {[...groups].map(([month, list]) => <div key={month} className="sales-month">
+          <h4>{month}</h4>
+          {list.map((o) => card(o, <span className={`order-state ${o.status === 'completed' ? 'done' : 'off'}`}>{o.status === 'completed' ? '✓ สำเร็จ' : o.status === 'rejected' ? 'ปฏิเสธ' : 'ยกเลิก'}</span>, `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${when(at(o))}`))}
+        </div>)}
+        {past.data && !rows.length && <p className="empty">{tab === 'done' ? 'ยังไม่มีออเดอร์ที่ขายสำเร็จ' : 'ไม่มีออเดอร์ที่ถูกยกเลิก'}</p>}
+      </>}
+    </section>
+  );
+}
+
 export function MarketItem() {
   const { id } = useParams(),
     location = useLocation(),
@@ -117,7 +164,7 @@ export function MarketItem() {
     if (l) { setFavorite(l.isFavorited); setInterestCount(l.interestCount); }
   }, [l?.id, l?.isFavorited, l?.interestCount]);
   const from = (location.state as { from?: string } | null)?.from;
-  const back = from === '/market/mine' || from === '/market/cart' ? from : '/market';
+  const back = from === '/market/mine' || from === '/market/cart' || from?.startsWith('/order/') ? from : '/market';
   const zone = selection && l?.pickup.includes(selection) ? selection : l?.pickup[0];
   const closed = !!l?.closeAt && Date.parse(l.closeAt) <= Date.now();
   const active = l && l.status === 'active' && l.qty > 0 && !closed;
