@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
-import { Bar, Ix, Sheet } from './kit';
+import { Bar, Ix, PhotoGallery, Sheet } from './kit';
 import { Ic } from './icons';
 import { EmptyState } from '../components/EmptyState';
 import { ChatButton, SectionPage, useBasket } from './Sections';
@@ -244,12 +244,9 @@ export function MarketItem() {
         />
       ) : (l && zone && (
           <div className="section-body mitem">
-            <div className="mitem-photos">
-              {l.photoUrls.map((url, i) => (
-                <img key={url} src={apiUrl(url)} alt={`${l.title} ${i + 1}/${l.photoUrls.length}`} />
-              ))}
+            <PhotoGallery urls={l.photoUrls.map(apiUrl)} alt={l.title}>
               {unavailable && <span className="mitem-sold">{L(...unavailable)}</span>}
-            </div>
+            </PhotoGallery>
             <div className="mitem-head">
               <h2>{l.title}</h2>
               <b className="price mitem-price">{formatBaht(l.priceSatang)}</b>
