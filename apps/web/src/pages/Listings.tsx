@@ -334,6 +334,13 @@ export function SellEditPage() {
       <div className="ban">🚫 {BANNED_RULE_TEXT}</div>
       {bannedMsg && <div className="ban">{bannedMsg}</div>}
       <button className="btn y" disabled={busy || !valid || listing.status !== 'active'} onClick={() => void save()}>{busy ? 'กำลังบันทึก…' : bannedMsg ? 'ยืนยันและบันทึก' : 'บันทึกการแก้ไข'}</button>
+      {listing.status === 'active' && <>
+        <button className="btn g" style={{ marginTop: 10 }} disabled={busy} onClick={() => {
+          if (!window.confirm(`ปิดการขาย “${listing.title}” ใช่ไหม? ประกาศจะไม่แสดงให้คนอื่นสั่งซื้ออีก`)) return;
+          void run(async () => { await api(`/my/listings/${listing.id}/status`, { method: 'PUT', body: { status: 'sold' } }); nav('/market/mine', { replace: true }); }, 'ปิดการขายแล้ว').catch(() => undefined);
+        }}>ปิดการขาย</button>
+        <p className="meta" style={{ textAlign: 'center' }}>ใช้เมื่อขายของชิ้นนี้ไปแล้วนอกแอป ประกาศจะย้ายไปอยู่ในแท็บ “สำเร็จ”</p>
+      </>}
     </main>
     <PhotoCrop open={cropOpen} onClose={() => setCropOpen(false)} kind="square" onDone={(blob, url) => { setPhotos((rows) => rows.length < 4 ? [...rows, { blob, url }] : rows); setCropOpen(false); }} />
   </Ix>;
