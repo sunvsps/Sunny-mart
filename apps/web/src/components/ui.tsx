@@ -30,7 +30,8 @@ export function TopBar({ title, back = true, right }: { title?: ReactNode; back?
 /** Footer of the food section: อาหาร · รถเข็น · รายการ · แชท · ร้านฉัน. */
 export function BottomNav() {
   const { L } = useLang();
-  const { count } = useCart();
+  // Count cart lines (ข้าวผัด ×3 + ชาเย็น ×1 = 2), the same way the market and services carts count.
+  const lines = useCart().shops.reduce((n, s) => n + s.lines.length, 0);
   const toPay = useToPayCount('food');
   const newSales = useNewSalesCount('food');
   const unread = useUnreadChats().food;
@@ -39,7 +40,7 @@ export function BottomNav() {
       label={L('เมนูอาหาร', 'Food menu')}
       tabs={[
         { to: '/food', icon: 'food', label: L('อาหาร', 'Food') },
-        { to: '/cart', icon: 'cart', label: L('รถเข็น', 'Cart'), badge: count },
+        { to: '/cart', icon: 'cart', label: L('รถเข็น', 'Cart'), badge: lines },
         { to: '/food/orders', icon: 'orders', label: L('รายการ', 'Orders'), badge: toPay },
         { to: '/food/chat', icon: 'chat', label: L('แชท', 'Chat'), badge: unread },
         { to: '/seller', icon: 'shop', label: L('ร้านฉัน', 'My shop'), badge: newSales },

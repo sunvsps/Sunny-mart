@@ -32,7 +32,7 @@ export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
           >
             <span className="tb-i">
               <NavIcon n={t.icon} on={on} />
-              <Badge id={t.to + ':' + t.icon} n={t.badge ?? 0} />
+              <Badge id={t.to + ':' + t.icon} n={t.badge ?? 0} info={t.icon === 'cart'} />
             </span>
             <span className="tb-l">{t.label}</span>
           </button>
@@ -42,9 +42,10 @@ export function TabBar({ tabs, label }: { tabs: Tab[]; label: string }) {
   );
 }
 
-/** Red count on a tab. It bumps when the number goes up, also across page changes
- * (the last number seen is kept for the session), so adding to the cart and coming back shows it. */
-function Badge({ id, n }: { id: string; n: number }) {
+/** Count on a tab. Red means something is waiting for you (pay, read, accept); the cart is
+ * green (`info`) because it only shows what you put there yourself. It bumps when the number
+ * goes up, also across page changes (the last number seen is kept for the session). */
+function Badge({ id, n, info = false }: { id: string; n: number; info?: boolean }) {
   const key = 'sm.tab.' + id;
   const seen = useRef<number>(Number(sessionStorage.getItem(key) ?? n));
   const [bump, setBump] = useState(false);
@@ -61,7 +62,7 @@ function Badge({ id, n }: { id: string; n: number }) {
   }, [key, n]);
   if (!n) return null;
   return (
-    <span className={`tb-bdg${bump ? ' bump' : ''}`} aria-hidden="true">
+    <span className={`tb-bdg${info ? ' info' : ''}${bump ? ' bump' : ''}`} aria-hidden="true">
       {n > 9 ? '9+' : n}
     </span>
   );

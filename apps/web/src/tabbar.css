@@ -13,6 +13,7 @@
 :is(.ix,.fx) .nav.tabbar svg .k{stroke:var(--tab-pill);stroke-width:2}
 :is(.ix,.fx) .nav.tabbar .tb-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 :is(.ix,.fx) .nav.tabbar .tb-bdg{position:absolute;z-index:2;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;border:2px solid var(--card);box-sizing:content-box;font:600 11px/1 Prompt,Sarabun,sans-serif;display:grid;place-items:center}
+:is(.ix,.fx) .nav.tabbar .tb-bdg.info{background:var(--brand-deep,#08734f)}
 :is(.ix,.fx) .nav.tabbar .tb-bdg.bump{animation:tb-bump .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes tb-bump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){:is(.ix,.fx) .nav.tabbar *,:is(.ix,.fx) .nav.tabbar button,:is(.ix,.fx) .nav.tabbar .tb-i::before{transition:none!important;animation:none!important}}
