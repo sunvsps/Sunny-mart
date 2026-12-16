@@ -78,7 +78,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
           </div>
         ) : (
           <div className="hmhint">
-            {shop.mode === 'now' ? shop.availabilityMode === 'schedule' ? 'เปิด–ปิดรับตามเวลาในตั้งค่าร้าน' : 'รับออเดอร์ตามสถานะที่เลือก' : 'ลูกค้าจองล่วงหน้าถึงเวลาปิดรับ แล้วทำส่งพร้อมกัน'}
+            {shop.mode === 'now' ? shop.availabilityMode === 'schedule' ? 'เปิด–ปิดรับตามเวลาในตั้งค่าร้าน' : 'รับออเดอร์ตามสถานะที่เลือก' : 'ลูกค้าจองสั่งล่วงหน้า ถึงเวลาปิดรับ'}
             {locked && (
               <>
                 {' · '}
