@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+export class LineLoginError extends Error {
+  constructor(readonly stage: 'token_exchange' | 'token_verification') {
+    super(`LINE ${stage} failed`);
+  }
+}
+
 export const newLineState = () => ({
   state: randomBytes(24).toString('hex'),
   nonce: randomBytes(24).toString('hex'),
@@ -18,21 +24,31 @@ export function lineAuthorizeUrl(config: { channelId: string; redirectUri: strin
 }
 
 export async function exchangeLineCode(config: { channelId: string; secret: string; redirectUri: string }, code: string, verifier: string, nonce: string) {
-  const tokenResponse = await fetch('https://api.line.me/oauth2/v2.1/token', {
-    method: 'POST', body: new URLSearchParams({
-      grant_type: 'authorization_code', code, redirect_uri: config.redirectUri,
-      client_id: config.channelId, client_secret: config.secret, code_verifier: verifier,
-    }), signal: AbortSignal.timeout(10000),
-  });
-  if (!tokenResponse.ok) throw new Error('LINE token exchange failed');
-  const tokens = await tokenResponse.json() as { id_token?: string };
-  if (!tokens.id_token) throw new Error('LINE ID token missing');
-  const verification = await fetch('https://api.line.me/oauth2/v2.1/verify', {
-    method: 'POST', body: new URLSearchParams({ id_token: tokens.id_token, client_id: config.channelId, nonce }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!verification.ok) throw new Error('LINE token verification failed');
-  const identity = await verification.json() as { sub?: string };
-  if (!identity.sub || typeof identity.sub !== 'string') throw new Error('LINE subject missing');
-  return identity.sub;
+  let idToken: string;
+  try {
+    const response = await fetch('https://api.line.me/oauth2/v2.1/token', {
+      method: 'POST', body: new URLSearchParams({
+        grant_type: 'authorization_code', code, redirect_uri: config.redirectUri,
+        client_id: config.channelId, client_secret: config.secret, code_verifier: verifier,
+      }), signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error();
+    const tokens = await response.json() as { id_token?: string };
+    if (!tokens.id_token) throw new Error();
+    idToken = tokens.id_token;
+  } catch {
+    throw new LineLoginError('token_exchange');
+  }
+  try {
+    const response = await fetch('https://api.line.me/oauth2/v2.1/verify', {
+      method: 'POST', body: new URLSearchParams({ id_token: idToken, client_id: config.channelId, nonce }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error();
+    const identity = await response.json() as { sub?: string };
+    if (!identity.sub || typeof identity.sub !== 'string') throw new Error();
+    return identity.sub;
+  } catch {
+    throw new LineLoginError('token_verification');
+  }
 }

@@ -1,0 +1,167 @@
+/* Fresh Neighbourhood palette. Warm yellow remains available for highlights. */
+:root {
+  --bg: #f5f8f6;
+  --out: #e8f1ec;
+  --card: #ffffff;
+  --ink: #202c27;
+  --mut: #52655b;
+  --line: #dce7e0;
+  --sun: #16a36a;
+  --primary: #08734f;
+  --primary-hover: #065b3f;
+  --mint: #d8f3e6;
+  --aqua: #dceff2;
+  --yellow: #ffc61a;
+  --soft: #e5f5ec;
+  --ok: #08734f;
+}
+
+body { background: var(--out); }
+.ix { --mint: #d8f3e6; --blue: #dceff2; --peach: #f8e7d7; color: var(--ink); }
+.ix .home-page > .top {
+  background: linear-gradient(145deg, #ccebd9 0%, #e4f4eb 55%, var(--bg) 100%);
+  color: var(--ink);
+  padding: 20px 16px 18px;
+  border-radius: 0 0 26px 26px;
+}
+.ix .home-page .home-brand { align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.ix .home-page .home-brand > svg { width: 34px; height: 34px; flex: none; }
+.ix .home-page .logo { color: var(--primary); }
+.ix .home-page .home-brand small { color: var(--mut); }
+.ix .home-page .home-header-actions .ib {
+  background: #ffffffbd;
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  color: var(--primary);
+}
+.ix .home-page .search {
+  border: 1px solid #c8ddcf;
+  background: var(--card);
+  box-shadow: 0 3px 12px #17492b0a;
+}
+.ix .home-page .search input { color: var(--ink); }
+.ix .qt .t1 { background: #fff0c4; }
+.ix .qt .t2 { background: #dceff2; }
+.ix .qt .t3 { background: #d8f3e6; }
+.ix .qt .t4 { background: #f8e7d7; }
+.ix .home-page > .qt button { border: 1px solid #ffffffa6; box-shadow: 0 3px 9px #17492b0a; }
+.ix .home-page > .qt {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 16px 4px;
+}
+.ix .home-page > .qt button, .ix .home-page > .qt .preview-tile {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px;
+  min-height: 68px;
+  height: auto;
+  border-radius: 18px;
+  font-size: 15px;
+}
+.ix .home-page > .qt .tile-art { width: 42px; height: 42px; flex: none; }
+.ix .home-page .strip.hs > .home-food-card { flex-basis: 46%; }
+.ix .home-page .strip.hi > .card { flex-basis: 46%; }
+.ix .card, .ix .row, .ix .box, .fx .card, .fx .sc {
+  border-color: var(--line);
+  box-shadow: 0 2px 8px #17492b08;
+}
+.ix .home-page .sec > h2 .home-more { background: var(--mint); color: var(--primary); }
+.ix .hm button.on { border-color: var(--primary); background: var(--soft); color: var(--primary); }
+.ix .chip.on, .ix .check.on i, .ix .gopt i.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+.ix .btn.y, .fx .btn.y, .ix .topic-reply-actions button {
+  background: var(--primary);
+  color: white;
+}
+.ix .btn:not(.g):not(.r):not(.demo):not(.y),
+.fx .btn:not(.g):not(.sim):not(.y) {
+  background: var(--primary);
+  color: white;
+}
+.ix .btn.y:hover, .fx .btn.y:hover,
+.ix .btn:not(.g):not(.r):not(.demo):not(.y):hover,
+.fx .btn:not(.g):not(.sim):not(.y):hover { background: var(--primary-hover); }
+.ix .nav {
+  width: calc(100% - 24px);
+  max-width: 416px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 5px 8px;
+  border: 1px solid #ffffff;
+  border-radius: 28px;
+  background: #ffffffed;
+  box-shadow: 0 5px 22px #17492b24;
+}
+.ix .nav button.on { color: var(--primary); }
+.ix .nav button.on svg { color: var(--primary); background: var(--mint); }
+.ix .nav button { color: var(--mut); }
+.ix .nav button.on { color: var(--primary); }
+.ix :focus-visible, .fx :focus-visible { outline-color: var(--primary); }
+.ix .stars, .fx .stars, .ix .home-food-card .stars { color: #a66a00; }
+.ix .preb { background: var(--primary); color: white; }
+
+/* Login uses a softly tinted backdrop and a clearly outlined form surface. */
+.fx .onb {
+  background:
+    radial-gradient(ellipse at 0% 0%, #ccebd9 0%, transparent 47%),
+    radial-gradient(ellipse at 100% 38%, #dceff2 0%, transparent 48%),
+    var(--bg);
+}
+.fx .onb .top {
+  background: transparent;
+  color: var(--ink);
+  padding: 42px 22px 22px;
+  text-align: center;
+}
+.fx .onb .logo { justify-content: center; flex-direction: column; color: var(--primary); }
+.fx .onb .logo svg { width: 52px; height: 52px; }
+.fx .onb .logo svg circle { fill: var(--yellow); }
+.fx .onb .condo { margin: 4px 0 0; color: var(--mut); }
+.fx .onb .top h1 { font-size: clamp(26px, 7vw, 36px); line-height: 1.25; margin: 16px 0 8px; }
+.fx .onb .lang { top: 24px; right: 16px; background: #ffffffc9; border: 1px solid white; }
+.fx .onb .lang button { color: var(--mut); }
+.fx .onb .lang button.on { background: var(--primary); color: white; }
+.fx .onb > .pad {
+  margin: 4px 16px 24px;
+  padding: 12px 4px;
+  background: #ffffffc9;
+  border: 1px solid white;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px #17492b12;
+  backdrop-filter: blur(12px);
+}
+.fx .onb input { background: white; border-color: #c8ddcf; }
+.fx .onb .btn.y { border-radius: 16px; }
+@media (prefers-reduced-transparency: reduce) {
+  .fx .onb > .pad, .ix .nav { background: white; backdrop-filter: none; }
+}
+.ix .preview-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  border-radius: 18px;
+  font: 600 13px/1.2 Prompt, Sarabun, sans-serif;
+}
+.ix .preview-tile.t1 { background: #fff0c4; }
+.ix .preview-tile.t2 { background: #dceff2; }
+.ix .preview-tile.t3 { background: #d8f3e6; }
+.ix .preview-tile.t4 { background: #f8e7d7; }
+.preview-more { color: var(--primary); background: var(--mint); border-radius: 50%; padding: 3px 11px; }
+.ix .preview-search-submit { border: 0; background: var(--soft); color: var(--primary); border-radius: 10px; padding: 6px 9px; cursor: pointer; }
+.ix .preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ix .preview-entry, .ix .home-food-card { display: block; color: var(--ink); text-decoration: none; }
+.ix .preview-entry > img { width: 100%; aspect-ratio: 1.4; object-fit: cover; }
+.ix .preview-entry > .b { padding: 10px; }
+.ix .preview-entry h3 { font-size: 16px; }
+.ix .preview-placeholder { display: grid; place-items: center; min-height: 90px; background: var(--mint); }
+.ix .preview-more { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; }
+.ix .preview-detail > img { display: block; width: 100%; max-height: 280px; object-fit: cover; border-radius: 14px; margin-bottom: 12px; }
+.ix .preview-detail .btn { margin-top: 14px; }
+.ix .home-food-card, .ix .preview-more { cursor: pointer; }
