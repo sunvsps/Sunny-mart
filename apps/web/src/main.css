@@ -559,9 +559,19 @@
 
 /* Market item page */
 .ix .mitem{gap:16px;padding-bottom:120px}
-.ix .mitem-photos{position:relative;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-16px -16px 0;scrollbar-width:none}
-.ix .mitem-photos img{flex:none;width:100%;aspect-ratio:1;object-fit:cover;scroll-snap-align:center;background:var(--soft)}
-.ix .mitem-photos:has(img+img) img{width:88%}
+.ix .photo-gallery{position:relative;margin:-16px -16px 0}
+.ix .mitem .photo-gallery{flex:none}
+.ix .pg-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ix .pg-track::-webkit-scrollbar,.ix .pv-track::-webkit-scrollbar{display:none}
+.ix .pg-slide{flex:0 0 100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:var(--soft);scroll-snap-align:center;cursor:zoom-in;display:block}
+.ix .pg-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .pg-count{position:absolute;right:12px;bottom:12px;background:#000a;color:#fff;font:600 13px Prompt;border-radius:999px;padding:3px 10px;pointer-events:none}
+.ix .photo-viewer{position:fixed;inset:0;z-index:1000;background:#000;display:flex}
+.ix .pv-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.ix .pv-slide{flex:0 0 100%;position:relative;scroll-snap-align:center}
+.ix .pv-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ix .pv-close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff3;color:#fff;font:400 30px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.ix .pv-count{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:50%;transform:translateX(-50%);color:#fff;font:600 15px Prompt}
 .ix .mitem-sold{position:absolute;top:14px;left:14px;background:var(--ink);color:var(--bg);font:600 14px Prompt;border-radius:999px;padding:4px 12px}
 .ix .mitem-head{display:flex;flex-direction:column;gap:8px}
 .ix .mitem-head h2{font-size:21px;line-height:1.3}

@@ -8,6 +8,62 @@ import { Ic } from './icons';
 import { type NavIconName } from '../components/navIcons';
 import { TabBar, useToPayCount } from '../components/TabBar';
 
+/** Swipeable photo strip at a fixed square size; tapping a photo opens it full screen. */
+export function PhotoGallery({ urls, alt, children }: { urls: string[]; alt: string; children?: ReactNode }) {
+  const { L } = useLang();
+  const [i, setI] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <>
+      <div className="photo-gallery">
+        <div className="pg-track" onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+          {urls.map((url, n) => (
+            <button type="button" key={url} className="pg-slide" onClick={() => setOpen(n)} aria-label={L(`ดูรูปที่ ${n + 1} เต็มจอ`, `View photo ${n + 1} full screen`)}>
+              <img src={url} alt={`${alt} ${n + 1}/${urls.length}`} />
+            </button>
+          ))}
+        </div>
+        {urls.length > 1 && <span className="pg-count">{i + 1}/{urls.length}</span>}
+        {children}
+      </div>
+      {open !== null && <PhotoViewer urls={urls} start={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+/** Full-screen photo viewer: photo centred on black, swipe between photos, × or Esc to close. */
+export function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
+  const { L } = useLang();
+  const track = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(start);
+  useEffect(() => {
+    const el = track.current;
+    if (el) el.scrollLeft = start * el.clientWidth;
+  }, [start]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = overflow; };
+  }, [onClose]);
+  return (
+    <div className="ix">
+      <div className="photo-viewer" role="dialog" aria-modal="true" aria-label={L('ดูรูป', 'Photos')}>
+        <div className="pv-track" ref={track} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+          {urls.map((url) => (
+            <div className="pv-slide" key={url}>
+              <img src={url} alt="" />
+            </div>
+          ))}
+        </div>
+        <button type="button" className="pv-close" onClick={onClose} aria-label={L('ปิด', 'Close')}>×</button>
+        {urls.length > 1 && <span className="pv-count">{i + 1} / {urls.length}</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Page root for the main screens: scopes main.css. */
 export const Ix = ({ children }: { children: ReactNode }) => <div className="ix">{children}</div>;
 
