@@ -626,3 +626,11 @@
 .ix .order-state.done{background:#d8f3e6;color:#08734f}
 .ix .order-state.off{background:#eceeec;color:#5d6561}
 .ix .market-order-card.off{opacity:.7}
+/* Notifications page: day headings, kind icon, unread dot. */
+.ix .ntf-day{margin:0;padding:14px 16px 6px;font:600 13px Prompt,sans-serif;color:var(--mut)}
+.ix .li.ntf{align-items:flex-start;text-decoration:none}
+.ix .li.ntf.read{opacity:.7}
+.ix .li.ntf:not(.read){background:#fffbea}
+.ix .ntf-ic{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft,#f4f4f4);display:grid;place-items:center}
+.ix .ntf-ic svg{width:20px;height:20px}
+.ix .ntf-dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:#d93a22}

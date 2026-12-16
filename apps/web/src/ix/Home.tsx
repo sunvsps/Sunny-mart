@@ -10,6 +10,7 @@ import { InstallApp } from '../components/InstallApp';
 import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
+import { BellLink } from '../components/ui';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -91,7 +92,6 @@ export function HomePage() {
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
-  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -134,10 +134,7 @@ export function HomePage() {
           </div>
           <div className="home-header-actions">
             {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
-            <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
-              <Ic n="bell" />
-              {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>}
+            <BellLink />}
           </div>
         </div>
         <form

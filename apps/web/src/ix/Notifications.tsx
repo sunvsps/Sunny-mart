@@ -1,36 +1,59 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../lib/api';
-import { useAction, useApi } from '../lib/hooks';
+import { useAction } from '../lib/hooks';
+import { markAllNotificationsRead, markNotificationRead, reloadNotifications, useNotifications, type NotificationRow } from '../lib/inbox';
 import { useLang } from '../lib/lang';
-import { Ic } from './icons';
+import { Ic, type IcName } from './icons';
 import { Bar, Ix, MainFooter } from './kit';
 
-type NotificationRow = {
-  id: string;
-  title: string;
-  body: string;
-  href: string | null;
-  readAt: string | null;
-  createdAt: string;
-};
+const TZ = 'Asia/Bangkok';
+const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ });
+
+/** Icon and colour for each kind of notification. */
+function kindIcon(kind: string): { n: IcName; color: string } {
+  if (kind === 'order_rejected' || kind === 'order_cancelled') return { n: 'x', color: 'var(--acc)' };
+  if (kind === 'payment_not_received') return { n: 'x', color: 'var(--acc)' };
+  if (kind === 'payment_confirmed') return { n: 'check', color: '#17804a' };
+  if (kind.startsWith('payment_')) return { n: 'bank', color: '#1f4fd1' };
+  if (kind.startsWith('order_')) return { n: 'bag', color: '#1f4fd1' };
+  if (kind.startsWith('booking_')) return { n: 'cal', color: '#1f4fd1' };
+  if (kind === 'post_comment') return { n: 'cmt', color: 'var(--ink)' };
+  if (kind.startsWith('report_')) return { n: 'mega', color: 'var(--ink)' };
+  return { n: 'bell', color: 'var(--ink)' };
+}
+
+/** Rows grouped under วันนี้ / เมื่อวาน / a date, newest first. */
+export function groupByDay(rows: NotificationRow[], now: Date, L: (th: string, en: string) => string, locale: string) {
+  const today = dayKey(now);
+  const yesterday = dayKey(new Date(now.getTime() - 86_400_000));
+  const groups: { label: string; rows: NotificationRow[] }[] = [];
+  for (const n of rows) {
+    const d = new Date(n.createdAt);
+    const k = dayKey(d);
+    const label = k === today ? L('วันนี้', 'Today') : k === yesterday ? L('เมื่อวาน', 'Yesterday') : d.toLocaleDateString(locale, { dateStyle: 'medium', timeZone: TZ });
+    const last = groups.at(-1);
+    if (last?.label === label) last.rows.push(n);
+    else groups.push({ label, rows: [n] });
+  }
+  return groups;
+}
 
 export function NotificationsPage() {
   const { L, lang } = useLang();
+  const locale = lang === 'th' ? 'th-TH' : 'en-GB';
   const { busy, run } = useAction();
-  const notifications = useApi<NotificationRow[]>('/notifications', { pollMs: 30_000 });
-  const rows = notifications.data ?? [];
+  const data = useNotifications();
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'all' | 'unread'>('all');
+  useEffect(() => {
+    // The app polls these every 30 s; fetch now so the page opens up to date.
+    void reloadNotifications().catch(() => setError(L('โหลดการแจ้งเตือนไม่สำเร็จ', 'Could not load notifications')));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = data ?? [];
   const unread = rows.filter((n) => !n.readAt).length;
+  const shown = tab === 'unread' ? rows.filter((n) => !n.readAt) : rows;
 
-  const markRead = (id: string) => {
-    notifications.setData((current) => current?.map((n) => n.id === id ? { ...n, readAt: new Date().toISOString() } : n) ?? null);
-    void api('/notifications/read', { body: { id } }).catch(() => void notifications.reload());
-  };
-
-  const markAllRead = () =>
-    void run(async () => {
-      await api('/notifications/read', { body: {} });
-      await notifications.reload();
-    }, L('อ่านการแจ้งเตือนทั้งหมดแล้ว', 'All notifications marked as read')).catch(() => undefined);
+  const markAllRead = () => void run(markAllNotificationsRead, L('อ่านการแจ้งเตือนทั้งหมดแล้ว', 'All notifications marked as read')).catch(() => undefined);
 
   return (
     <Ix>
@@ -44,35 +67,49 @@ export function NotificationsPage() {
           </button>
         ) : undefined}
       />
-      {notifications.loading && !notifications.data && <p className="hint" style={{ padding: 16 }}>{L('กำลังโหลด…', 'Loading…')}</p>}
-      {notifications.error && <p className="hint" style={{ padding: 16 }}>{notifications.error}</p>}
-      {!notifications.loading && rows.length === 0 && (
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
+          {L('ทั้งหมด', 'All')}
+        </button>
+        <button role="tab" aria-selected={tab === 'unread'} className={tab === 'unread' ? 'on' : ''} onClick={() => setTab('unread')}>
+          {L('ยังไม่อ่าน', 'Unread')}
+          <span className={'n' + (unread ? '' : ' z')}>{unread}</span>
+        </button>
+      </div>
+      {!data && !error && <p className="hint" style={{ padding: 16 }}>{L('กำลังโหลด…', 'Loading…')}</p>}
+      {error && !data && <p className="hint" style={{ padding: 16 }}>{error}</p>}
+      {data && shown.length === 0 && (
         <div className="empty">
           <Ic n="bell" />
-          <p>{L('ยังไม่มีการแจ้งเตือน', 'No notifications yet')}</p>
+          <p>{tab === 'unread' ? L('อ่านครบทุกรายการแล้ว', "You're all caught up") : L('ยังไม่มีการแจ้งเตือน', 'No notifications yet')}</p>
         </div>
       )}
-      {rows.length > 0 && (
-        <div className="lst">
-          {rows.map((n) => (
-            <Link
-              key={n.id}
-              className="li"
-              to={n.href ?? '/'}
-              onClick={() => { if (!n.readAt) markRead(n.id); }}
-              style={{ alignItems: 'flex-start', opacity: n.readAt ? .72 : 1, textDecoration: 'none' }}
-            >
-              <Ic n={n.readAt ? 'bell' : 'info'} style={{ marginTop: 3, color: n.readAt ? 'var(--mut)' : 'var(--blue)' }} />
-              <div className="b">
-                <b>{n.title}</b>
-                <small>{n.body}</small>
-                <small>{new Date(n.createdAt).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })}</small>
-              </div>
-              {!n.readAt && <span className="pill ok">{L('ใหม่', 'New')}</span>}
-            </Link>
-          ))}
-        </div>
-      )}
+      {groupByDay(shown, new Date(), L, locale).map((g) => (
+        <section key={g.label}>
+          <h4 className="ntf-day">{g.label}</h4>
+          <div className="lst">
+            {g.rows.map((n) => {
+              const icon = kindIcon(n.kind);
+              return (
+                <Link
+                  key={n.id}
+                  className={'li ntf' + (n.readAt ? ' read' : '')}
+                  to={n.href ?? '/notifications'}
+                  onClick={() => markNotificationRead(n.id)}
+                >
+                  <span className="ntf-ic" style={{ color: icon.color }}><Ic n={icon.n} /></span>
+                  <div className="b">
+                    <b>{n.title}</b>
+                    <small>{n.body}</small>
+                    <small>{new Date(n.createdAt).toLocaleTimeString(locale, { timeStyle: 'short', timeZone: TZ })}</small>
+                  </div>
+                  {!n.readAt && <span className="ntf-dot" aria-label={L('ยังไม่อ่าน', 'Unread')} />}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
       <MainFooter />
     </Ix>
   );

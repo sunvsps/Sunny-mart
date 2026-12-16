@@ -100,10 +100,14 @@ export function ChatView({
     return new Date(iso).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
   };
 
+  // Step back to wherever the chat was opened from (order page, chat list, a heads-up).
+  // Only when the chat is the first page of the visit, swap it for `back` so back never loops.
+  const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(back, { replace: true }));
+
   return (
     <div className="cv">
       <header className="cv-head">
-        <button type="button" className="cv-back" aria-label={L('กลับ', 'Back')} onClick={() => nav(back)}>
+        <button type="button" className="cv-back" aria-label={L('กลับ', 'Back')} onClick={goBack}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
         <span className="cv-av" aria-hidden="true">{title.trim().charAt(0).toUpperCase() || '?'}</span>

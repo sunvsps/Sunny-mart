@@ -10,6 +10,7 @@ import { ItemCard } from './Home';
 import { Bar, Ix, PhotoGallery, Sheet } from './kit';
 import { Ic } from './icons';
 import { EmptyState } from '../components/EmptyState';
+import { BellLink } from '../components/ui';
 import { ChatButton, SectionPage, useBasket } from './Sections';
 
 type Line = { id: string; title: string; price: number; qty: number; zone: Zone };
@@ -29,7 +30,7 @@ export function Market({ mine = false }: { mine?: boolean }) {
       section="market"
       title={mine ? L('ร้านค้าของฉัน', 'My shop') : L('ซื้อขาย', 'Buy & sell')}
       back={mine ? '/market' : '/'}
-      right={mine ? null : <Link className="btn sm y" to="/market/mine">＋ {L('ลงขาย', 'Sell')}</Link>}
+      right={mine ? <BellLink /> : <><BellLink /><Link className="btn sm y" to="/market/mine">＋ {L('ลงขาย', 'Sell')}</Link></>}
     >
       {mine ? <MyShop /> : <>
       <input type="search" placeholder={L('ค้นหาสินค้า', 'Search listings')} value={q} onChange={(e) => set(e.target.value)} />
