@@ -2,7 +2,7 @@ import { formatBaht, formatThaiTime, type MyShopDto, type OrderDto, type Paged, 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { dayLabel } from '../../components/cards';
-import { IconBack, IconEye, IconSun } from '../../components/icons';
+import { IconBack, IconEye, IconGear } from '../../components/icons';
 import { ErrorBox, Img, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
@@ -151,7 +151,8 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
             <div className="two" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
               <Link className="kpi" to="/seller/sales">
                 <span>ยอดขายวันนี้</span>
-                <b>{formatBaht(t?.paidSatang ?? 0)}</b>
+                {/* Same total as the sales page: money received plus money still to collect. */}
+                <b>{formatBaht((t?.paidSatang ?? 0) + (t?.outstandingSatang ?? 0))}</b>
               </Link>
               <Link className="kpi" to="/seller/sales">
                 <span>ออเดอร์</span>
@@ -178,18 +179,16 @@ function NewOrderAlert() {
   const list = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=food&tab=new&pageSize=20', { pollMs: 10_000 });
   const nw = list.data?.items ?? [];
   if (!nw.length) return null;
-  const o = nw[0]!;
   return (
-    <Link className="alert" to={`/order/${o.id}`}>
-      <span style={{ fontSize: 22 }}>🔔</span>
-      <span>
-        <b>ออเดอร์ใหม่ {nw.length} รายการ</b>
-        <div className="meta">
-          #{o.number} · {o.buyer.nickname} · {formatBaht(o.totalSatang)}
-        </div>
-        <div className="meta">กด “รับออเดอร์” ในรายการด้านล่างได้เลย</div>
-      </span>
-    </Link>
+    <div className="sec neworders" role="region" aria-label="ออเดอร์ใหม่รอรับ">
+      <div className="kv" style={{ padding: '0 2px 6px' }}>
+        <b>🔔 ออเดอร์ใหม่ รอรับ {nw.length} รายการ</b>
+      </div>
+      {nw.slice(0, 3).map((o) => (
+        <SellerOrderCard key={o.id} order={o} onChange={() => void list.reload()} />
+      ))}
+      {nw.length > 3 && <div className="meta">อีก {nw.length - 3} รายการในช่อง “ใหม่” ด้านล่าง</div>}
+    </div>
   );
 }
 
@@ -208,8 +207,9 @@ function HubHead({ shop }: { shop: MyShopDto }) {
         <IconEye />
         มุมมองลูกค้า
       </Link>
-      <Link className="hb i" to="/seller/settings" aria-label="ตั้งค่าร้าน">
-        <IconSun />
+      <Link className="hb" to="/seller/settings">
+        <IconGear />
+        ตั้งค่าร้าน
       </Link>
     </div>
   );
@@ -271,27 +271,24 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
   const now = useNow(30_000);
   const { busy, run } = useAction();
   const nav = useNavigate();
-  const accept = (e: React.MouseEvent) => {
+  /** One tap accepts with the prep time the seller picked. */
+  const accept = (e: React.MouseEvent, prepMinutes: number) => {
     e.preventDefault();
     e.stopPropagation();
-    void run(async () => onChange?.(await api<OrderDto>(`/orders/${o.id}/accept`, { body: { prepMinutes: 20 } })), 'รับแล้ว ย้ายไปช่อง “กำลังทำ”').catch(() => undefined);
+    if (busy) return;
+    void run(async () => onChange?.(await api<OrderDto>(`/orders/${o.id}/accept`, { body: { prepMinutes } })), `รับแล้ว ทำให้เสร็จใน ${prepMinutes} นาที`).catch(() => undefined);
   };
   const quick =
     o.status === 'pending' ? (
-      <span className="qas">
-        <span
-          className="qa g"
-          role="button"
-          onClick={(e) => {
-            e.preventDefault();
-            nav(`/order/${o.id}`);
-          }}
-        >
-          ปฏิเสธ
-        </span>
-        <span className="qa" role="button" aria-disabled={busy} onClick={accept}>
-          รับออเดอร์
-        </span>
+      <span
+        className="qa g"
+        role="button"
+        onClick={(e) => {
+          e.preventDefault();
+          nav(`/order/${o.id}?reject=1`);
+        }}
+      >
+        ปฏิเสธ
       </span>
     ) : o.status === 'accepted' ? (
       <span className="qa">แจ้งวางของ</span>
@@ -307,8 +304,17 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
         </b>
         <span className="meta">{ago(o.placedAt)}</span>
       </div>
-      <div className="meta">{o.items.map((i) => `${i.name} × ${i.qty}${i.options.length ? ` (${i.options.map((x) => x.name).join(', ')})` : ''}`).join(', ')}</div>
-      {o.note && <div className="meta">📝 {o.note}</div>}
+      {o.items.map((i, k) => (
+        <div key={k}>
+          <div className="meta">
+            {i.name} × {i.qty}
+            {i.options.length ? ` (${i.options.map((x) => x.name).join(', ')})` : ''}
+          </div>
+          {/* Per-dish notes can be allergies: show them on the card, not only on the detail page. */}
+          {i.note && <div className="lnote">⚠ {i.name}: {i.note}</div>}
+        </div>
+      ))}
+      {o.note && <div className="lnote">📝 {o.note}</div>}
       {due !== null && <div className={`due ${due < 0 ? 'late' : ''}`}>{due < 0 ? `เลยเวลา ${Math.ceil(-due / 60000)} นาที` : `วางของภายใน ${Math.ceil(due / 60000)} นาที`}</div>}
       <div className="kv" style={{ padding: '6px 0 0', alignItems: 'center' }}>
         <span>
@@ -316,6 +322,16 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
         </span>
         {quick}
       </div>
+      {o.status === 'pending' && (
+        <div className="prep" onClick={(e) => e.preventDefault()}>
+          <span className="meta">รับออเดอร์ · ทำเสร็จใน</span>
+          {[10, 20, 30, 45].map((m) => (
+            <button key={m} type="button" className="qa" disabled={busy} onClick={(e) => accept(e, m)}>
+              {m} นาที
+            </button>
+          ))}
+        </div>
+      )}
     </Link>
   );
 }

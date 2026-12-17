@@ -1,3 +1,4 @@
+import { verifiedBy } from '../lib/verified.js';
 import type { ShopDetailDto } from '@sunnymart/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -76,6 +77,7 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
       busyUntil: shop.busyUntil?.toISOString() ?? null,
       payFirst: shop.payFirst,
       bio: shop.bio,
+      ownerVerified: verifiedBy(await db.user.findUniqueOrThrow({ where: { id: shop.ownerId }, select: { phoneHash: true, emailVerifiedAt: true } })),
       menu,
       reviews: shop.reviews.map((r) => ({
         rating: r.rating,

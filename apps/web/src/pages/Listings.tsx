@@ -5,6 +5,7 @@ import { ErrorBox, Img, Loading, Money, TopBar } from '../components/ui';
 import { ApiFailure, api, apiUrl, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAction, useApi } from '../lib/hooks';
+import { useAskPhoneOnOpen } from '../components/PhoneVerify';
 import { Bar, Ix, PhotoCrop } from '../ix/kit';
 
 const CONDITION_LABELS: Record<ListingCondition, string> = { new: 'ใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ/ผ่านการใช้งาน' };
@@ -62,7 +63,10 @@ export function ListingPage() {
       <section className="pad">
         <h2>{l.title}</h2>
         <div className="price big"><Money satang={l.priceSatang} /></div>
-        <div className="note">{l.seller.nickname} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span></div>
+        <div className="note">
+          {l.seller.nickname}
+          {l.seller.verified && <> · <span className="ok">✓ ลูกบ้าน {l.seller.verified === 'phone' ? 'ยืนยันเบอร์แล้ว' : 'ยืนยันอีเมลแล้ว'}</span></>}
+        </div>
         {l.condition && <p className="note">สภาพสินค้า: {CONDITION_LABELS[l.condition]}</p>}
         {l.description && <p>{l.description}</p>}
         <p className="note">
@@ -108,6 +112,7 @@ export function SellNewPage() {
   const [cropKey, setCropKey] = useState<string | null>(null);
   const [pickup, setPickup] = useState<Zone[]>(['A', 'B']);
   const [bannedMsg, setBannedMsg] = useState<string | null>(null);
+  useAskPhoneOnOpen();
   const { busy, run } = useAction();
   const active = drafts.find((d) => d.key === activeKey) ?? drafts[0]!;
   const patchDraft = (key: string, patch: Partial<ListingDraft>) => {

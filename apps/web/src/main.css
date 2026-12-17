@@ -580,7 +580,7 @@
 .ix .photo-viewer{position:fixed;inset:0;z-index:1000;background:#000;display:flex}
 .ix .pv-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
 .ix .pv-slide{flex:0 0 100%;position:relative;scroll-snap-align:center}
-.ix .pv-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ix .pv-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.ix .pv-slide{touch-action:pan-x pinch-zoom}
 .ix .pv-close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff3;color:#fff;font:400 30px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
 .ix .pv-count{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:50%;transform:translateX(-50%);color:#fff;font:600 15px Prompt}
 .ix .mitem-sold{position:absolute;top:14px;left:14px;background:var(--ink);color:var(--bg);font:600 14px Prompt;border-radius:999px;padding:4px 12px}
@@ -657,3 +657,12 @@
 .ix .ntf-ic{flex:none;width:36px;height:36px;border-radius:50%;background:var(--mint);display:grid;place-items:center}
 .ix .ntf-ic svg{width:20px;height:20px}
 .ix .ntf-dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--brand)}
+
+.ix .ab .abpay{margin-left:auto;flex:none;background:var(--sun);color:#202c27;font:600 14px Prompt,sans-serif;padding:8px 12px;border-radius:12px}
+.ix .mitem-was{font-size:15px;color:var(--mut,#888);font-weight:500;margin-right:4px}
+.ix .pill.agreed{display:inline-block;margin-top:6px;background:#e8f6ec;color:#1d7a3a}
+.ix .unread-chats{display:flex;align-items:center;gap:12px;margin:10px 16px 0;padding:12px 14px;border:1.5px solid #ffc233;background:#fff8e1;color:inherit;text-decoration:none}
+.ix .unread-chats svg{width:24px;height:24px;flex:none}
+.ix .unread-chats span{display:flex;flex-direction:column;flex:1;min-width:0}
+.ix .unread-chats small{font-size:12.5px;opacity:.75}
+.ix .unread-chats em{font-style:normal;font-weight:700;font-size:13.5px}

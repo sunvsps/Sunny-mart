@@ -6,6 +6,7 @@ import type { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { notify } from '../lib/notifications.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { requirePhoneVerified } from '../lib/verified.js';
 import { orderInclude, sellerIdOf, toOrderDto, viewerRole, type OrderFull } from '../lib/order-dto.js';
 import {
   CHAT_TTL_MS,
@@ -13,6 +14,7 @@ import {
   UNPAID_CANCEL_AFTER_MS,
   endOrder,
   ensurePayment,
+  freePayment,
   maybeComplete,
 } from '../lib/order-flow.js';
 import { effectiveSoldOut, isNowOrderable, menuInclude, roundOrderedCounts } from '../lib/shop.js';
@@ -28,6 +30,12 @@ const sellerTabs = {
 
 /** What the buyer calls the other side: a food shop, or a neighbour selling an item. */
 const sellerWord = (o: { listingId: string | null }) => (o.listingId ? 'ผู้ขาย' : 'ร้าน');
+
+/** "ข้าวผัด ×2, ชาเย็น" — tells the seller which order a notification is about. */
+const itemsSummary = (items: { name: string; qty: number }[]) => {
+  const text = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)).join(', ');
+  return text.length > 60 ? `${text.slice(0, 58)}…` : text;
+};
 
 /** Where an order chat photo is served (checked against the order, see the route below). */
 const chatPhotoUrl = (orderId: string, key: string) => `/orders/${orderId}/messages/photos/${key.split('/').pop()}`;
@@ -75,6 +83,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   // ───── checkout: a multi-shop cart becomes one order per shop ─────
 
   app.post('/checkout', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const body = checkoutBody.parse(req.body);
     const buyer = req.user!;
     const checkoutId = randomUUID();
@@ -142,7 +151,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         }
 
         const gpSatang = Math.round((subtotal * shop.gpBps) / 10_000);
-        const payNow = !!round && shop.payFirst;
+        const payNow = !!round && shop.payFirst && subtotal > 0; // nothing to pay for a free order
         if (payNow && shop.paymentMethod === 'external') throw badRequest('invalid_shop_payment', 'ร้านอาหารต้องตั้งค่า PromptPay หรือบัญชีธนาคาร');
         const order = await tx.order.create({
           data: {
@@ -174,7 +183,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           after: { shopId: shop.id, roundId: round?.id ?? null, totalSatang: subtotal, lines: lines.length },
           ip: req.ip,
         });
-        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: 'มีออเดอร์ใหม่จากลูกบ้าน', href: `/order/${order.id}` });
+        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: `ออเดอร์ใหม่ #${order.number} · ห้อง ${buyer.room}`, body: itemsSummary(lines), href: `/order/${order.id}` });
         ids.push(order.id);
       }
       return ids;
@@ -311,6 +320,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       }
     });
     await logStatus(req, o, 'order.accept', { status: 'accepted', prepMinutes });
+    if (o.listingId) await closeOrdersThatNoLongerFit(req, o.listingId);
     await notify(db, {
       userId: o.buyerId,
       kind: 'order_accepted',
@@ -321,11 +331,39 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     return dto(req, o.id);
   });
 
+  /**
+   * Once a listing's stock is taken, pending orders asking for more than is left can never be
+   * accepted: close them now so those buyers are not left waiting.
+   */
+  async function closeOrdersThatNoLongerFit(req: FastifyRequest, listingId: string) {
+    const listing = await db.listing.findUnique({ where: { id: listingId } });
+    if (!listing) return;
+    const waiting = await db.order.findMany({ where: { listingId, status: 'pending' }, include: orderInclude });
+    for (const w of waiting) {
+      const qty = w.items.reduce((sum, i) => sum + i.qty, 0);
+      if (qty <= listing.qty) continue;
+      const reason = listing.qty === 0 ? 'ของหมดแล้ว มีคนซื้อไปก่อน' : `ของเหลือไม่พอ (เหลือ ${listing.qty} ชิ้น)`;
+      const ended = await endOrder(db, w.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() }, 'pending');
+      if (!ended) continue;
+      await audit(db, { condoId: w.condoId, actorId: req.user!.id, action: 'order.auto_reject', targetType: 'order', targetId: w.id, before: { status: 'pending' }, after: { status: 'rejected', reason } });
+      await notify(db, { userId: w.buyerId, kind: 'order_rejected', title: `${listing.title}: ${reason}`, body: 'ออเดอร์นี้ถูกยกเลิกให้อัตโนมัติ ยังไม่มีการเก็บเงิน', href: '/order/' + w.id });
+    }
+  }
+
   app.post('/orders/:id/reject', async (req) => {
     const o = await asSeller(req);
     const { reason } = z.object({ reason: z.string().trim().min(1, 'กรุณาบอกเหตุผล').max(120) }).parse(req.body);
     if (o.status !== 'pending' && o.status !== 'accepted') throw conflict('bad_state', 'ยกเลิกออเดอร์นี้ไม่ได้แล้ว');
-    await endOrder(db, o.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() });
+    await db.$transaction(async (tx) => {
+      const ended = await endOrder(tx, o.id, { status: 'rejected', cancelReason: reason, cancelledAt: new Date() }, o.status);
+      if (!ended) throw conflict('bad_state', 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+      // An accepted market order had taken the stock: put it back on sale.
+      if (o.status === 'accepted' && o.listingId) {
+        const qty = o.items.reduce((sum, i) => sum + i.qty, 0);
+        await tx.listing.update({ where: { id: o.listingId }, data: { qty: { increment: qty } } });
+        await tx.listing.updateMany({ where: { id: o.listingId, status: 'sold' }, data: { status: 'active' } });
+      }
+    });
     await logStatus(req, o, 'order.reject', { status: 'rejected', reason });
     await notify(db, { userId: o.buyerId, kind: 'order_rejected', title: `${sellerWord(o)}ปฏิเสธออเดอร์`, body: reason, href: '/order/' + o.id });
     return dto(req, o.id);
@@ -335,25 +373,40 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.post('/orders/:id/drop', async (req) => {
     const o = await asSeller(req);
     if (o.status !== 'accepted') throw conflict('bad_state', 'ต้องรับออเดอร์ก่อนวางของ');
-    const { file, fields } = await readImageUpload(req);
-    const slot = z.string().trim().min(1, 'กรุณาใส่เลขช่อง').max(20).parse(fields.slot ?? '');
-    const marketPay = o.listingId ? z.object({
+    const { file, fields } = await readImageUpload(req, { required: false });
+    // Market items can be handed over in person: a place and time instead of a slot and bag photo.
+    const meet = o.listingId && fields.handover === 'meet'
+      ? z.object({
+          meetPlace: z.string().trim().min(1, 'กรุณาบอกจุดนัด').max(60),
+          meetAt: z.string().trim().max(40).optional(),
+        }).parse(fields)
+      : null;
+    if (!meet && !file) throw badRequest('photo_required', 'กรุณาถ่ายรูปของที่วาง');
+    const slot = meet ? null : z.string().trim().min(1, 'กรุณาใส่เลขช่อง').max(20).parse(fields.slot ?? '');
+    const marketPay = o.listingId && o.totalSatang > 0 ? z.object({
       method: z.enum(['promptpay', 'bank_transfer', 'external']).optional(),
       promptpayId: z.string().trim().max(40).optional(),
       bankName: z.string().trim().max(80).optional(),
       bankAccountName: z.string().trim().max(100).optional(),
       bankAccountNumber: z.string().trim().max(40).optional(),
       instructions: z.string().trim().max(300).optional(),
-    }).parse(Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'slot'))) : null;
-    const key = await storage.put('private', file!.ext, file!.data);
+    }).parse(Object.fromEntries(Object.entries(fields).filter(([key]) => !['slot', 'handover', 'meetPlace', 'meetAt'].includes(key)))) : null;
+    const key = file ? await storage.put('private', file.ext, file.data) : null;
     const now = new Date();
-    const requestPay = !o.roundId; // rounds notify everyone in one tap later
-    const paymentInfo = o.listingId ? null : await paymentInfoOf(o);
+    const free = o.totalSatang <= 0;
+    const requestPay = !o.roundId && !free; // rounds notify everyone in one tap later; free orders never ask
+    const paymentInfo = o.listingId || free ? null : await paymentInfoOf(o);
     await db.$transaction(async (tx) => {
-      await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot } });
+      if (key) await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot: slot ?? '' } });
       await tx.order.update({
         where: { id: o.id },
-        data: { status: 'dropped', slot, droppedAt: now, ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}) },
+        data: {
+          status: 'dropped',
+          slot,
+          droppedAt: now,
+          ...(meet ? { handover: 'meet', meetPlace: meet.meetPlace, meetAt: meet.meetAt || null } : {}),
+          ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}),
+        },
       });
       if (o.listingId && marketPay) {
         const sellerId = sellerIdOf(o);
@@ -379,17 +432,21 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           instructions = instructions || 'ผู้ซื้อและผู้ขายนัดหมายวิธีโอนเงินกันเอง';
         }
         const encryptedInstructions = instructions ? cipher.encrypt(instructions) : null;
-        await tx.payment.upsert({ where: { orderId: o.id }, create: { orderId: o.id, amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions }, update: { amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions } });
-      } else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
+        const promptpay = method === 'promptpay' ? { promptpayId: marketPay.promptpayId || saved.promptpayId, promptpayName: saved.nickname } : { promptpayId: null, promptpayName: null };
+        await tx.payment.upsert({ where: { orderId: o.id }, create: { orderId: o.id, amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions, ...promptpay }, update: { amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions, ...promptpay } });
+      } else if (free) await freePayment(tx, o.id);
+      else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
       await maybeComplete(tx, o.id);
     });
-    await logStatus(req, o, 'order.drop', { status: 'dropped', slot });
+    await logStatus(req, o, 'order.drop', { status: 'dropped', slot, ...(meet ? { handover: 'meet' } : {}) });
     // Rounds tell everyone to pay in one tap later (see notify-pay); a normal order asks right away.
     await notify(db, {
       userId: o.buyerId,
       kind: requestPay ? 'order_pay_requested' : 'order_dropped',
-      title: requestPay ? 'ของมาถึงแล้ว จ่ายเงินได้เลย' : 'ของมาถึงแล้ว',
-      body: `${sellerWord(o)}วางของไว้ที่ ${o.zone === 'door' ? 'ล็อบบี้' : `ตึก ${o.zone} ช่อง ${slot}`}`,
+      title: meet ? 'ผู้ขายนัดส่งของแล้ว' : requestPay ? 'ของมาถึงแล้ว จ่ายเงินได้เลย' : 'ของมาถึงแล้ว',
+      body: (meet
+        ? `นัดรับที่ ${meet.meetPlace}${meet.meetAt ? ` · ${meet.meetAt}` : ''}`
+        : `${sellerWord(o)}วางของไว้ที่ ${o.zone === 'door' ? 'ล็อบบี้' : `ตึก ${o.zone} ช่อง ${slot}`}`) + (free ? ' · ไม่มีค่าใช้จ่าย' : ''),
       href: '/order/' + o.id,
     });
     return dto(req, o.id);
@@ -451,7 +508,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (!cancelled) throw conflict('bad_state', 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
     await logStatus(req, o, 'order.cancel_by_buyer', { status: 'cancelled' });
     const sellerId = o.shop?.ownerId ?? o.listing?.sellerId;
-    if (sellerId) await notify(db, { userId: sellerId, kind: 'order_cancelled', title: 'ลูกค้ายกเลิกออเดอร์', body: 'ออเดอร์ถูกยกเลิกแล้ว', href: '/order/' + o.id });
+    if (sellerId) await notify(db, { userId: sellerId, kind: 'order_cancelled', title: `ลูกค้ายกเลิกออเดอร์ #${o.number}`, body: itemsSummary(o.items), href: '/order/' + o.id });
     return dto(req, o.id);
   });
 

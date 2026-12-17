@@ -217,6 +217,8 @@ export function MarketItem() {
       setInterestCount(result.interestCount);
     }, favorite ? L('นำออกจากรายการถูกใจแล้ว', 'Removed from favorites') : L('บันทึกในรายการถูกใจแล้ว', 'Added to favorites')).catch(() => undefined);
   };
+  // The price agreed in chat replaces the listed one for this buyer.
+  const unit = l ? l.myPriceSatang ?? l.priceSatang : 0;
   const placeOrder = () => {
     if (!l || !zone) return;
     void run(async () => {
@@ -254,7 +256,10 @@ export function MarketItem() {
             </PhotoGallery>
             <div className="mitem-head">
               <h2>{l.title}</h2>
-              <b className="price mitem-price">{formatBaht(l.priceSatang)}</b>
+              <b className="price mitem-price">
+                {l.myPriceSatang != null ? <><s className="mitem-was">{formatBaht(l.priceSatang)}</s> {formatBaht(l.myPriceSatang)}</> : formatBaht(l.priceSatang)}
+              </b>
+              {l.myPriceSatang != null && <span className="pill agreed">🤝 {L('ราคาที่ตกลงกับผู้ขายในแชท', 'Price agreed with the seller in chat')}</span>}
               <div className="mitem-tags">
                 <span className="pill">{l.kind === 'preorder' ? L('พรีออเดอร์', 'Pre-order') : l.condition ? CONDITION_LABEL[l.condition] : L('พร้อมส่ง', 'In stock')}</span>
                 {l.category && <span className="pill">{l.category}</span>}
@@ -321,14 +326,14 @@ export function MarketItem() {
                   <button
                     className="btn g"
                     onClick={() => {
-                      add({ id: l.id, price: l.priceSatang, title: l.title, zone, qty });
+                      add({ id: l.id, price: unit, title: l.title, zone, qty });
                       toast(inBasket ? L('อัปเดตรถเข็นแล้ว', 'Cart updated') : L('ใส่รถเข็นแล้ว', 'Added to cart'));
                     }}
                   >
                     {inBasket ? L('อัปเดตรถเข็น', 'Update cart') : L('ใส่รถเข็น', 'Add to cart')}
                   </button>
                   <button className="btn y" disabled={busy || qty > l.qty} onClick={() => { if (requireLogin()) setConfirming(true); }}>
-                    {L('สั่งซื้อ', 'Buy')} · {formatBaht(l.priceSatang * qty)}
+                    {L('สั่งซื้อ', 'Buy')} · {formatBaht(unit * qty)}
                   </button>
                 </div>
               </>
@@ -336,7 +341,7 @@ export function MarketItem() {
             <Sheet open={confirming} onClose={() => setConfirming(false)}>
               <h2>{L('ยืนยันคำสั่งซื้อ', 'Confirm order')}</h2>
               <div className="box">
-                <div className="kv"><span>{l.title}{qty > 1 ? ` × ${qty}` : ''}</span><b>{formatBaht(l.priceSatang * qty)}</b></div>
+                <div className="kv"><span>{l.title}{qty > 1 ? ` × ${qty}` : ''}</span><b>{formatBaht(unit * qty)}</b></div>
                 <div className="kv"><span>{L('ผู้ขาย', 'Seller')}</span><span>{l.seller.nickname}</span></div>
                 <div className="kv"><span>{L('รับของที่', 'Pick up at')}</span><span>{zoneName(zone)}</span></div>
               </div>

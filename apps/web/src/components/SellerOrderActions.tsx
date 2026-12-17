@@ -1,16 +1,29 @@
 import { ZONE_LABELS, formatBaht, type OrderDto } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, upload } from '../lib/api';
 import { useAction, useNow } from '../lib/hooks';
 import { dropText } from './OrderBits';
-import { AuthImage, PhotoPicker, Sheet } from './ui';
+import { AuthImage, PhotoPicker, Sheet, ZoomAuthImage } from './ui';
 
-const REJECT_REASONS = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
+const FOOD_REJECT = ['ของหมด', 'ร้านยุ่งมาก รับไม่ไหว', 'ไม่ส่งจุดนี้', 'ใกล้ปิดร้านแล้ว'];
+const MARKET_REJECT = ['ขายไปแล้ว', 'ของมีปัญหา ขายไม่ได้', 'นัดส่งไม่สะดวก', 'เปลี่ยนใจไม่ขายแล้ว'];
+/** Reasons for cancelling after accepting (the buyer has not paid yet). */
+const FOOD_CANCEL = ['วัตถุดิบหมดกะทันหัน', 'ทำไม่ทันเวลา', 'ติดธุระด่วน'];
+const MARKET_CANCEL = ['ขายไปแล้ว', 'ของมีปัญหา', 'นัดกันไม่ได้'];
+const PREP_CHOICES = [10, 20, 30, 45];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
 export function SellerOrderActions({ order, onChange, market = false }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean; market?: boolean }) {
   const { busy, run } = useAction();
-  const [rejecting, setRejecting] = useState(false);
+  const [params] = useSearchParams();
+  // The order card's "ปฏิเสธ" opens this page with ?reject=1: go straight to the reasons.
+  const [rejecting, setRejecting] = useState(params.get('reject') === '1' && order.status === 'pending');
+  const [cancelling, setCancelling] = useState(false);
+  const [prep, setPrep] = useState(20);
+  const [handover, setHandover] = useState<'meet' | 'drop'>(order.listing ? 'meet' : 'drop');
+  const [meetPlace, setMeetPlace] = useState(order.zone === 'door' ? 'ล็อบบี้' : `ล็อบบี้ ตึก ${order.zone}`);
+  const [meetAt, setMeetAt] = useState('');
   const [slot, setSlot] = useState(order.slot ?? '');
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [method, setMethod] = useState<'promptpay' | 'bank_transfer' | 'external'>('promptpay');
@@ -24,22 +37,35 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
   const now = useNow(1000);
   const act = (path: string, body?: object, ok?: string) => run(async () => onChange(await api<OrderDto>(`/orders/${order.id}/${path}`, { body: body ?? {} })), ok).catch(() => undefined);
 
+  const rejectReasons = order.listing ? MARKET_REJECT : FOOD_REJECT;
   if (order.status === 'pending') {
-    // ตลาดลูกบ้าน: no accept countdown and no prep-time step; accepting moves the order to กำลังทำ.
+    // Market items have no prep time; food asks how long it will take so the buyer knows.
     return (
       <>
-        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: 20 }, order.listing ? 'รับออเดอร์แล้ว นัดส่งมอบได้เลย' : 'รับแล้ว ย้ายไปช่อง “กำลังทำ”')}>
-          รับออเดอร์
+        {!order.listing && !order.round && (
+          <>
+            <label>จะทำเสร็จในกี่นาที</label>
+            <div className="seg-row" role="radiogroup" aria-label="เวลาทำ">
+              {PREP_CHOICES.map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={prep === m} className={prep === m ? 'on' : ''} onClick={() => setPrep(m)}>
+                  {m} นาที
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: order.listing ? 20 : prep }, order.listing ? 'รับออเดอร์แล้ว นัดส่งมอบได้เลย' : `รับแล้ว ทำให้เสร็จใน ${prep} นาที`)}>
+          {order.listing ? 'รับออเดอร์' : `รับออเดอร์ · เสร็จใน ${prep} นาที`}
         </button>
         <p className="meta" style={{ textAlign: 'center' }}>
           {order.listing ? 'กดรับแล้วสต็อกจะถูกกันไว้ให้ลูกค้าคนนี้ ทักแชทนัดส่งมอบได้เลย' : 'กดรับแล้วออเดอร์ย้ายไปช่อง “กำลังทำ” ทันที'}
         </p>
         <div style={{ height: 8 }} />
         <button className="btn g" disabled={busy} onClick={() => setRejecting(true)}>
-          ปฏิเสธ (ของหมด / ไม่สะดวก)
+          {order.listing ? 'ปฏิเสธ (ขายไปแล้ว / ไม่สะดวก)' : 'ปฏิเสธ (ของหมด / ไม่สะดวก)'}
         </button>
         <Sheet open={rejecting} onClose={() => setRejecting(false)} title="ปฏิเสธเพราะอะไร">
-          {REJECT_REASONS.map((r) => (
+          {rejectReasons.map((r) => (
             <button key={r} className="btn g" style={{ marginTop: 8 }} disabled={busy} onClick={() => act('reject', { reason: r }, 'ปฏิเสธออเดอร์แล้ว').then(() => setRejecting(false))}>
               {r}
             </button>
@@ -52,20 +78,55 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
   if (order.status === 'accepted') {
     const late = order.readyBy && new Date(order.readyBy).getTime() < now;
     const isRound = !!order.round;
-    const ready = !!photo && (order.zone === 'door' || !!slot.trim());
+    const meet = !!order.listing && handover === 'meet';
+    const ready = meet ? !!meetPlace.trim() : !!photo && (order.zone === 'door' || !!slot.trim());
+    const cancelReasons = order.listing ? MARKET_CANCEL : FOOD_CANCEL;
+    const send = () => {
+      const fields: Record<string, string> = meet
+        ? { handover: 'meet', meetPlace: meetPlace.trim(), meetAt: meetAt.trim() }
+        : { slot: slot.trim() || 'ล็อบบี้' };
+      if (order.listing) Object.assign(fields, { method, ...payment });
+      const ok = meet ? 'ส่งนัดให้ผู้ซื้อแล้ว' : isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว';
+      return run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, meet ? null : photo!.blob, fields)), ok).catch(() => undefined);
+    };
     return (
+      <>
       <div className="box">
         <b>{order.listing ? 'ส่งมอบของ' : 'แจ้งจุดวางของ'}</b>
         <div className="meta">ลูกค้าขอรับที่ {ZONE_LABELS[order.zone]}</div>
-        {order.readyBy && !isRound && <div className={`due ${late ? 'late' : ''}`}>{late ? 'เลยเวลาที่บอกลูกค้าแล้ว' : `ควรวางของภายใน ${Math.ceil((new Date(order.readyBy).getTime() - now) / 60_000)} นาที`}</div>}
-        {order.zone !== 'door' && (
+        {order.listing && (
           <>
-            <label htmlFor={`slot-${order.id}`}>ช่องที่</label>
-            <input id={`slot-${order.id}`} inputMode="numeric" maxLength={20} placeholder="เช่น 12" value={slot} onChange={(e) => setSlot(e.target.value)} />
+            <label>จะส่งของยังไง</label>
+            <div className="seg-row two" role="radiogroup" aria-label="วิธีส่งมอบ">
+              <button type="button" role="radio" aria-checked={handover === 'meet'} className={handover === 'meet' ? 'on' : ''} onClick={() => setHandover('meet')}>
+                🤝 นัดเจอส่งเอง
+              </button>
+              <button type="button" role="radio" aria-checked={handover === 'drop'} className={handover === 'drop' ? 'on' : ''} onClick={() => setHandover('drop')}>
+                📦 วางไว้ที่ช่องรับของ
+              </button>
+            </div>
           </>
         )}
-        <label>รูปถ่ายของที่วาง</label>
-        <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture />
+        {meet ? (
+          <>
+            <label htmlFor={`meet-${order.id}`}>นัดที่ไหน</label>
+            <input id={`meet-${order.id}`} maxLength={60} placeholder="เช่น ล็อบบี้ ตึก A" value={meetPlace} onChange={(e) => setMeetPlace(e.target.value)} />
+            <label htmlFor={`meetat-${order.id}`}>วันและเวลา</label>
+            <input id={`meetat-${order.id}`} maxLength={40} placeholder="เช่น วันนี้ 18:00" value={meetAt} onChange={(e) => setMeetAt(e.target.value)} />
+          </>
+        ) : (
+          <>
+            {order.readyBy && !isRound && !order.listing && <div className={`due ${late ? 'late' : ''}`}>{late ? 'เลยเวลาที่บอกลูกค้าแล้ว' : `ควรวางของภายใน ${Math.ceil((new Date(order.readyBy).getTime() - now) / 60_000)} นาที`}</div>}
+            {order.zone !== 'door' && (
+              <>
+                <label htmlFor={`slot-${order.id}`}>ช่องที่</label>
+                <input id={`slot-${order.id}`} inputMode="numeric" maxLength={20} placeholder="เช่น 12" value={slot} onChange={(e) => setSlot(e.target.value)} />
+              </>
+            )}
+            <label>รูปถ่ายของที่วาง</label>
+            <PhotoPicker value={photo?.url ?? null} onChange={(blob, url) => setPhoto({ blob, url })} capture />
+          </>
+        )}
         {order.listing && <>
           <label htmlFor={`payment-${order.id}`}>แจ้งวิธีรับเงิน</label>
           <select id={`payment-${order.id}`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
@@ -83,16 +144,25 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
           <small className="meta">ข้อมูลที่กรอกจะบันทึกไว้ใน “ฉัน” เพื่อใช้ครั้งต่อไป</small>
         </>}
         <div style={{ height: 10 }} />
-        <button
-          className="btn y"
-          disabled={busy || !ready}
-          onClick={() =>
-            run(async () => onChange(await upload<OrderDto>(`/orders/${order.id}/drop`, photo!.blob, { slot: slot.trim() || 'ล็อบบี้', ...(order.listing ? { method, ...payment } : {}) })), isRound ? 'วางแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงินแล้ว').catch(() => undefined)
-          }
-        >
-          {!ready ? (order.zone === 'door' ? 'ถ่ายรูปของก่อน' : 'ถ่ายรูปและใส่เลขช่องก่อน') : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}
+        <button className="btn y" disabled={busy || !ready} onClick={send}>
+          {meet
+            ? ready ? 'ส่งนัดให้ผู้ซื้อ' : 'บอกจุดนัดก่อน'
+            : !ready ? (order.zone === 'door' ? 'ถ่ายรูปของก่อน' : 'ถ่ายรูปและใส่เลขช่องก่อน') : isRound ? 'วางของแล้ว' : 'วางของแล้ว แจ้งลูกค้าจ่ายเงิน'}
         </button>
       </div>
+      {/* Plans change: the seller can still cancel before handing over (no money has moved yet). */}
+      <button className="btn g" style={{ color: 'var(--acc)' }} disabled={busy} onClick={() => setCancelling(true)}>
+        ยกเลิกออเดอร์นี้
+      </button>
+      <Sheet open={cancelling} onClose={() => setCancelling(false)} title="ยกเลิกเพราะอะไร">
+        <p className="meta" style={{ marginTop: 0 }}>{order.buyer.nickname} จะได้รับแจ้งพร้อมเหตุผล ยังไม่มีการเก็บเงิน</p>
+        {cancelReasons.map((r) => (
+          <button key={r} className="btn g" style={{ marginTop: 8 }} disabled={busy} onClick={() => act('reject', { reason: r }, 'ยกเลิกออเดอร์แล้ว').then(() => setCancelling(false))}>
+            {r}
+          </button>
+        ))}
+      </Sheet>
+      </>
     );
   }
 
@@ -105,9 +175,7 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
           <>
             <div className="box">
               <b>สลิปจาก {order.buyer.nickname}</b>
-              <div className="ph" style={{ aspectRatio: '3/2', marginTop: 8 }}>
-                <AuthImage path={`/orders/${order.id}/slip`} alt="สลิปโอนเงิน" />
-              </div>
+              <ZoomAuthImage path={`/orders/${order.id}/slip`} alt="สลิปโอนเงิน" />
               <p className="note">ยอด {formatBaht(p.amountSatang)} · เช็กยอดในแอปธนาคารของคุณก่อนกดยืนยัน</p>
             </div>
             <button className="btn y" disabled={busy} onClick={() => act('confirm-payment', {}, 'ยืนยันรับเงินแล้ว ออเดอร์สำเร็จ')}>
@@ -121,7 +189,7 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
         ) : p.status !== 'confirmed' ? (
           <>
             <div className="box">
-              <b>วางของไว้ที่ {dropText(order)}</b>
+              <b>{order.meet ? dropText(order) : `วางของไว้ที่ ${dropText(order)}`}</b>
               {!market && order.deliveryPhotoUrl && (
                 <div className="zph" style={{ marginTop: 8 }}>
                   <AuthImage path={order.deliveryPhotoUrl} alt="รูปของที่วาง" />
