@@ -1,5 +1,6 @@
 import { formatBaht, formatThaiTime, type OrderDto, type Paged } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
+import { EmptyOrders } from '../components/EmptyOrders';
 import { DeliveryPhotoButton, ErrorBox, Loading, StatusPill, TopBar } from '../components/ui';
 import { useApi } from '../lib/hooks';
 
@@ -46,7 +47,9 @@ export function OrdersPage() {
             {past.data.items.map(row)}
           </>
         )}
-        {active.data && past.data && !active.data.items.length && !past.data.items.length && <div className="empty">ยังไม่มีออเดอร์</div>}
+        {active.data && past.data && !active.data.items.length && !past.data.items.length && (
+          <EmptyOrders hint="เมื่อคุณสั่งอาหาร ออเดอร์ของคุณจะแสดงที่นี่" action={<Link className="btn g empty-orders-go" to="/food">ดูร้านอาหาร</Link>} />
+        )}
       </div>
     </>
   );

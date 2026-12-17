@@ -6,6 +6,7 @@ import { IconBack, IconPlus, IconX } from '../components/icons';
 import { ErrorBox, Img } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { toast, useApi } from '../lib/hooks';
+import { ShareButton } from '../components/ShareButton';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { PhotoViewer } from '../ix/kit';
@@ -88,7 +89,7 @@ export function ShopPage() {
   const addBtn = (it: MenuItemDto) => {
     const n = inCart(it.id);
     return (
-      <span className={`add ${n ? 'n' : ''}`} aria-hidden="true">
+      <span className={`add ${n ? 'n' : ''} ${shop.orderable ? '' : 'dis'}`} aria-hidden="true">
         {n || <IconPlus />}
       </span>
     );
@@ -102,13 +103,22 @@ export function ShopPage() {
           <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
             <IconBack />
           </button>
+          <span style={{ flex: 1 }} />
+          <ShareButton title={shop.name} path={`/shop/${shop.id}`} />
         </div>
         <div className="shead">
           <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
         </div>
       </div>
       <div className="sinfo">
-        {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
+        {/* A closed shop says so first, with when it opens; no "open" tag next to it. */}
+        {!shop.orderable && (
+          <div className="closedbar" role="status">
+            <b>😴 {shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง' : 'ร้านพักอยู่'}{shop.hours ? ` · เปิดรับ ${shop.hours.open}–${shop.hours.close}` : ''}</b>
+            <span>ดูเมนูได้ แต่สั่งได้ตอนร้านเปิด</span>
+          </div>
+        )}
+        {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : shop.orderable && <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
         <h1 className="big">{shop.name}</h1>
         <div className="meta">
           {shop.rating && (
@@ -124,9 +134,9 @@ export function ShopPage() {
           {shop.hours ? ` · รับออเดอร์ ${shop.hours.open}–${shop.hours.close}` : ''}
           {shop.status === 'busy' ? ' · ร้านยุ่ง (+15 นาที)' : ''}
         </div>
-        {!shop.orderable && <div className="closed">{shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง ดูเมนูไว้ก่อนได้' : 'ร้านพักอยู่ ยังสั่งไม่ได้'}</div>}
         <div className="meta">
-          {shop.zones.map((z) => ZONE_LABELS[z]).join(' / ')} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span>
+          {shop.zones.map((z) => ZONE_LABELS[z]).join(' / ')}
+          {shop.ownerVerified && <> · <span className="ok">✓ ลูกบ้าน {shop.ownerVerified === 'phone' ? 'ยืนยันเบอร์แล้ว' : 'ยืนยันอีเมลแล้ว'}</span></>}
         </div>
       </div>
       {r && (
@@ -229,6 +239,7 @@ export function ShopPage() {
 
       {picked && (
         <ItemSheet
+          shopId={shop.id}
           item={picked}
           onClose={() => setPicked(null)}
           onAdd={(line) => {
@@ -314,13 +325,21 @@ function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
 type Line = { itemId: string; name: string; photoUrl: string; qty: number; optionIds: string[]; optionLabels: string[]; unitSatang: number; note: string };
 
 /** Dish sheet with option groups (prototype `sheet`). */
-function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
+const IconWarn = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.5 1.5 21h21L12 2.5Zm-1 7h2v6h-2v-6Zm0 8h2v2h-2v-2Z" />
+  </svg>
+);
+
+function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const chosen = item.optionGroups.flatMap((g) => g.options.filter((o) => sel[g.id]?.includes(o.id)));
   const unit = item.priceSatang + chosen.reduce((s, o) => s + o.extraSatang, 0);
   const missing = item.optionGroups.filter((g) => g.required && !sel[g.id]?.length);
+  // Set when the buyer taps "add" with a required choice still empty: the missing groups turn red.
+  const [tried, setTried] = useState(false);
   const max = item.remaining ?? 50;
   const [viewing, setViewing] = useState(false);
   useEffect(() => {
@@ -331,7 +350,7 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
 
   return (
     <div className="shade item-shade">
-      <div className="sheet item-full" role="dialog" aria-modal="true" aria-label={item.name}>
+      <div className="sheet item-sheet" role="dialog" aria-modal="true" aria-label={item.name}>
         {item.photoUrl ? (
           <button type="button" className="hero-btn" onClick={() => setViewing(true)} aria-label={`ดูรูป ${item.name} เต็มจอ`}>
             <Img src={item.photoUrl} alt={item.name} className="hero" />
@@ -341,22 +360,31 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
         <button className="ib x" aria-label="ปิด" onClick={onClose}>
           <IconX />
         </button>
-        <div className="pad">
+        <ShareButton className="ib x item-share" title={item.name} path={`/shop/${shopId}?item=${item.id}`} />
+        <div className="item-head">
           <div className="kv">
             <h2 style={{ margin: 0, fontSize: 21 }}>{item.name}</h2>
             <b style={{ fontSize: 21 }}>{item.priceSatang / 100}</b>
           </div>
+          {item.optionGroups.some((g) => g.options.some((o) => o.extraSatang > 0)) && <p className="meta item-from">ราคาเริ่มต้น</p>}
           {item.description && <p className="meta" style={{ margin: '6px 0 0' }}>{item.description}</p>}
+        </div>
+        <div className="pad">
           {item.optionGroups.map((g) => {
             const done = !!sel[g.id]?.length;
+            const warn = tried && g.required && !done;
             return (
-              <div key={g.id}>
+              <div key={g.id} id={`og-${g.id}`}>
                 <div className="kv" style={{ marginTop: 14, alignItems: 'center' }}>
                   <b>{g.name}</b>
                   {g.required ? (
-                    <span className={done ? 'meta' : 'reqp'}>{done ? '✓ เลือกแล้ว' : g.multi ? 'ต้องเลือก' : 'ต้องเลือก 1'}</span>
+                    <span className={warn ? 'reqp warn' : done ? 'reqp done' : 'reqp'} role={warn ? 'alert' : undefined}>
+                      {warn && <IconWarn />}
+                      {done && '✓ '}
+                      {g.multi ? 'เลือกอย่างน้อย 1' : 'เลือก 1'}
+                    </span>
                   ) : (
-                    <span className="meta">{g.multi ? 'เลือกได้หลายอย่าง · ' : ''}ไม่บังคับ</span>
+                    <span className="meta">ไม่จำเป็นต้องระบุ{g.multi ? '' : ', สูงสุด 1'}</span>
                   )}
                 </div>
                 {g.options.map((o) => {
@@ -367,6 +395,10 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
                         type={g.multi ? 'checkbox' : 'radio'}
                         name={g.id}
                         checked={on}
+                        onClick={() => {
+                          // An optional single choice can be tapped again to clear it.
+                          if (!g.multi && !g.required && on) setSel((s) => ({ ...s, [g.id]: [] }));
+                        }}
                         onChange={() =>
                           setSel((s) => ({
                             ...s,
@@ -400,12 +432,18 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
           <button
             className="btn y"
             style={{ flex: 1 }}
-            disabled={missing.length > 0}
-            onClick={() =>
-              onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() })
-            }
+            aria-disabled={missing.length > 0}
+            onClick={() => {
+              if (missing.length > 0) {
+                // Stay tappable so the buyer learns what is missing instead of a button that does nothing.
+                setTried(true);
+                document.getElementById(`og-${missing[0]!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+              }
+              onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() });
+            }}
           >
-            {missing.length ? `เลือก${missing[0]!.name}ก่อน` : `เพิ่มลงตะกร้า · ${formatBaht(unit * qty)}`}
+            เพิ่มลงตะกร้า · {formatBaht(unit * qty)}
           </button>
         </div>
       </div>

@@ -63,7 +63,10 @@ export function ListingPage() {
       <section className="pad">
         <h2>{l.title}</h2>
         <div className="price big"><Money satang={l.priceSatang} /></div>
-        <div className="note">{l.seller.nickname} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span></div>
+        <div className="note">
+          {l.seller.nickname}
+          {l.seller.verified && <> · <span className="ok">✓ ลูกบ้าน {l.seller.verified === 'phone' ? 'ยืนยันเบอร์แล้ว' : 'ยืนยันอีเมลแล้ว'}</span></>}
+        </div>
         {l.condition && <p className="note">สภาพสินค้า: {CONDITION_LABELS[l.condition]}</p>}
         {l.description && <p>{l.description}</p>}
         <p className="note">
@@ -128,6 +131,15 @@ export function SellNewPage() {
     setDrafts(remain);
     if (!remain.some((row) => row.key === activeKey)) setActiveKey(remain[0]!.key);
   };
+  const missingOf = (d: ListingDraft) => [
+    !d.photos.length && 'รูป',
+    !d.title.trim() && 'ชื่อสินค้า',
+    !d.category.trim() && 'หมวด',
+    !(/^\d+(\.\d{1,2})?$/.test(d.price) && Number(d.price) <= 1_000_000) && 'ราคา',
+    !(Number(d.qty) >= 1 && Number(d.qty) <= 999) && 'จำนวน',
+    d.kind === 'preorder' && !(d.closeAt && Date.parse(d.closeAt) > Date.now()) && 'วันปิดรับ (ต้องเป็นอนาคต)',
+    d.kind === 'preorder' && !!d.closeAt && !!d.deliverAt && Date.parse(d.deliverAt) <= Date.parse(d.closeAt) && 'วันส่งต้องหลังวันปิดรับ',
+  ].filter(Boolean) as string[];
   const isReady = (d: ListingDraft) => d.title.trim() && d.category.trim() && d.photos.length > 0 && /^\d+(\.\d{1,2})?$/.test(d.price) && Number(d.price) <= 1_000_000 && Number(d.qty) >= 1 && Number(d.qty) <= 999 && (d.kind !== 'preorder' || (!!d.closeAt && Date.parse(d.closeAt) > Date.now() && (!d.deliverAt || Date.parse(d.deliverAt) > Date.parse(d.closeAt))));
 
   const save = () =>
@@ -220,7 +232,15 @@ export function SellNewPage() {
             </div>)}
           </div>
           <div className="ban">🚫 {BANNED_RULE_TEXT}</div>
-          {(!pickup.length || drafts.some((d) => !isReady(d))) && <p className="meta">กรอกชื่อ รูป ราคา จำนวน และข้อมูลที่จำเป็นของทุกรายการก่อนตรวจตัวอย่าง</p>}
+          {(!pickup.length || drafts.some((d) => !isReady(d))) && (
+            <div className="listing-missing" role="status">
+              <b>ยังขาดข้อมูล</b>
+              <ul>
+                {!pickup.length && <li>เลือกจุดรับของอย่างน้อย 1 จุด</li>}
+                {drafts.map((d, i) => { const m = missingOf(d); return m.length ? <li key={d.key}>รายการ {i + 1}{d.title.trim() ? ` (${d.title.trim()})` : ''}: {m.join(', ')}</li> : null; })}
+              </ul>
+            </div>
+          )}
           <button className="btn y" disabled={drafts.length >= 20 || !pickup.length} onClick={addDraft}>＋ เพิ่มรายการสินค้า</button>
           <button className="btn y" disabled={drafts.some((d) => !isReady(d)) || !pickup.length} onClick={() => { setBannedMsg(null); setStep('preview'); window.scrollTo(0, 0); }}>ตรวจสอบ {drafts.length} รายการ</button>
         </> : <>

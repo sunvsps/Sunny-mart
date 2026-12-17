@@ -1,4 +1,4 @@
-import { type OrderDto } from '@sunnymart/shared';
+import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
 import { IconBag } from '../components/icons';
 import { orderHeadline } from '../components/ui';
@@ -9,15 +9,16 @@ export function ActiveBanner({ orders }: { orders: OrderDto[] }) {
   const rank = (o: OrderDto) => (o.payRequestedAt && o.payment?.status !== 'confirmed' ? 0 : o.status === 'dropped' ? 1 : o.status === 'accepted' ? 2 : 3);
   const sorted = [...orders].sort((a, b) => rank(a) - rank(b));
   const o = sorted[0]!;
+  const who = o.listing && !o.shop ? 'ผู้ขาย' : 'ร้าน';
   const msg =
     rank(o) === 0
       ? o.payment?.status === 'slip_uploaded'
-        ? 'รอร้านยืนยันรับเงิน'
-        : 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย'
+        ? `รอ${who}ยืนยันรับเงิน`
+        : who === 'ผู้ขาย' ? 'ได้ของแล้ว จ่ายเงินได้เลย' : 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย'
       : o.status === 'accepted'
-        ? 'ร้านกำลังเตรียมของ'
+        ? who === 'ผู้ขาย' ? 'ผู้ขายรับออเดอร์แล้ว' : 'ร้านกำลังเตรียมของ'
         : o.status === 'pending'
-          ? 'รอร้านยืนยัน'
+          ? `รอ${who}ยืนยัน`
           : orderHeadline(o).text;
   return (
     <Link className="ab" to={`/order/${o.id}`}>
@@ -26,11 +27,16 @@ export function ActiveBanner({ orders }: { orders: OrderDto[] }) {
         <b>{msg}</b>
         <small>
           {o.shop?.name ?? o.listing?.title}
-          {o.status === 'dropped' && o.zone !== 'door' ? ` · ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}` : ''}
+          {o.status === 'dropped' && o.meet ? ` · นัดรับ ${o.meet.place}` : o.status === 'dropped' && o.zone !== 'door' ? ` · ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}` : ''}
           {sorted.length > 1 ? ` · และอีก ${sorted.length - 1} ออเดอร์` : ''}
         </small>
       </span>
-      <span className="go">›</span>
+      {/* When money is due, the next step is right on the banner. */}
+      {rank(o) === 0 && o.payment && o.payment.status !== 'slip_uploaded' ? (
+        <span className="abpay">จ่าย {formatBaht(o.payment.amountSatang)}</span>
+      ) : (
+        <span className="go">›</span>
+      )}
     </Link>
   );
 }

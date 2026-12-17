@@ -1,3 +1,4 @@
+import type { Verified } from '@sunnymart/shared';
 import type { User } from '../db.js';
 import type { Env } from '../env.js';
 import { forbidden } from './errors.js';
@@ -33,3 +34,7 @@ export function mustVerifyPhone(env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVID
 export function requirePhoneVerified(env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER'>, user: PhoneOwner): void {
   if (mustVerifyPhone(env, user)) throw forbidden('phone_unverified', 'ยืนยันเบอร์มือถือด้วย OTP ก่อนลงขาย เปิดร้าน หรือสั่งอาหาร');
 }
+
+/** The badge a resident earned: a phone OTP beats an email OTP; neither means no badge. */
+export const verifiedBy = (u: { phoneHash: string | null; emailVerifiedAt: Date | null }): Verified =>
+  isPhoneVerified(u) ? 'phone' : u.emailVerifiedAt ? 'email' : null;

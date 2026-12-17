@@ -257,11 +257,13 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   }
   const messageDto = (
     t: { id: string },
-    m: { id: string; body: string; photoKey: string | null; at: Date; readAt: Date | null; fromBuyer: boolean },
+    m: { id: string; body: string; photoKey: string | null; offerSatang?: number | null; at: Date; readAt: Date | null; fromBuyer: boolean },
     iAmBuyer: boolean,
   ) => ({
     id: m.id,
     body: m.body,
+    offerSatang: m.offerSatang ?? null,
+    offerFromBuyer: m.offerSatang != null ? m.fromBuyer : null,
     photoUrl: m.photoKey ? `/threads/${t.id}/photos/${m.photoKey.split('/').pop()}` : null,
     at: m.at.toISOString(),
     readAt: m.readAt?.toISOString() ?? null,
@@ -279,6 +281,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
         kind: 'market' as const,
         role: iAmBuyer ? ('buyer' as const) : ('seller' as const),
         other,
+        agreedPriceSatang: t.agreedPriceSatang,
         subject: l && l.status !== 'hidden'
           ? { id: l.id, title: l.title, photoUrl: l.photoUrls[0] ?? null, priceSatang: l.priceSatang, status: l.status, qty: l.qty }
           : { id: t.subjectId, title: t.about, photoUrl: null, priceSatang: null, status: 'hidden' as const, qty: 0 },
@@ -298,22 +301,93 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const messages = await db.directMessage.findMany({ where: { conversationId: t.id }, orderBy: { at: 'asc' }, take: 500 });
     // Opening the conversation reads what the other side sent.
     await db.directMessage.updateMany({ where: { conversationId: t.id, fromBuyer: !iAmBuyer, readAt: null }, data: { readAt: new Date() } });
+    // ...and clears the bell's "new message" entry for it.
+    await db.notification.updateMany({ where: { userId: req.user!.id, kind: 'chat_message', href: `/${t.kind === 'market' ? 'market' : 'svc'}/chat/${t.id}`, readAt: null }, data: { readAt: new Date() } });
     return messages.map((m) => messageDto(t, m, iAmBuyer));
   });
+  /**
+   * Tells the other side a message arrived. One unread notification per conversation is enough:
+   * later messages refresh it instead of filling the list.
+   */
+  async function notifyMessage(t: { id: string; kind: string; about: string; buyerId: string; sellerId: string; buyer: { nickname: string }; seller: { nickname: string } }, iAmBuyer: boolean, preview: string) {
+    const to = iAmBuyer ? t.sellerId : t.buyerId;
+    const from = iAmBuyer ? t.buyer.nickname : t.seller.nickname;
+    const href = `/${t.kind === 'market' ? 'market' : 'svc'}/chat/${t.id}`;
+    const title = `${from} · ${t.about}`;
+    const body = preview.length > 80 ? `${preview.slice(0, 78)}…` : preview;
+    const open = await db.notification.findFirst({ where: { userId: to, kind: 'chat_message', href, readAt: null } });
+    if (open) await db.notification.update({ where: { id: open.id }, data: { title, body, createdAt: new Date() } });
+    else await notify(db, { userId: to, kind: 'chat_message', title, body, href });
+  }
+
   app.post('/threads/:id', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { t, iAmBuyer } = await myThread(req);
     const { body } = commentBody.parse(req.body);
     const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: iAmBuyer, body } });
     await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
+    await notifyMessage(t, iAmBuyer, body);
     reply.status(200);
     return messageDto(t, m, iAmBuyer);
   });
+
+  /**
+   * A price offer card in a market chat. The seller's offer is the agreed price for this buyer right
+   * away; a buyer's offer waits until the seller taps "ตกลง".
+   */
+  app.post('/threads/:id/offer', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { t, iAmBuyer } = await myThread(req);
+    if (t.kind !== 'market') throw badRequest('not_market', 'ต่อราคาได้เฉพาะของในตลาด');
+    const { priceSatang } = z.object({ priceSatang: z.number().int().min(100, 'ราคาต้องไม่ต่ำกว่า 1 บาท').max(100_000_000) }).parse(req.body);
+    const baht = (priceSatang / 100).toLocaleString('th-TH');
+    const m = await db.directMessage.create({
+      data: { conversationId: t.id, fromBuyer: iAmBuyer, body: iAmBuyer ? `ขอเสนอราคา ฿${baht}` : `ผู้ขายเสนอราคา ฿${baht}`, offerSatang: priceSatang },
+    });
+    await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date(), ...(iAmBuyer ? {} : { agreedPriceSatang: priceSatang }) } });
+    if (!iAmBuyer) await repriceOpenOrders(t, priceSatang, false);
+    await notifyMessage(t, iAmBuyer, m.body);
+    reply.status(201);
+    return messageDto(t, m, iAmBuyer);
+  });
+
+  /** The seller agrees to the buyer's offer: it becomes this buyer's price. */
+  app.post('/threads/:id/offer/:messageId/accept', async (req) => {
+    const { t, iAmBuyer } = await myThread(req);
+    const { messageId } = z.object({ messageId: z.uuid() }).parse(req.params);
+    if (iAmBuyer) throw badRequest('seller_only', 'ผู้ขายเป็นคนกดตกลงราคา');
+    const offer = await db.directMessage.findFirst({ where: { id: messageId, conversationId: t.id, fromBuyer: true, offerSatang: { not: null } } });
+    if (!offer) throw notFound('ไม่พบข้อเสนอนี้');
+    const price = offer.offerSatang!;
+    const baht = (price / 100).toLocaleString('th-TH');
+    await db.conversation.update({ where: { id: t.id }, data: { agreedPriceSatang: price, updatedAt: new Date() } });
+    const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: false, body: `✓ ตกลงราคา ฿${baht} กดสั่งซื้อได้เลย` } });
+    await repriceOpenOrders(t, price, true);
+    await notifyMessage(t, false, m.body);
+    return messageDto(t, m, false);
+  });
+
+  /**
+   * Orders this buyer already placed for the item, not yet asked to pay, follow the agreed price.
+   * A seller's own offer only ever lowers them; a price the buyer offered may also raise them.
+   */
+  async function repriceOpenOrders(t: { subjectId: string; buyerId: string }, unitSatang: number, buyerAgreed: boolean) {
+    const open = await db.order.findMany({ where: { listingId: t.subjectId, buyerId: t.buyerId, status: { in: ['pending', 'accepted'] }, payment: null }, include: { items: true } });
+    for (const o of open) {
+      const item = o.items[0];
+      if (!item || (!buyerAgreed && unitSatang >= item.unitPriceSatang)) continue;
+      const total = unitSatang * item.qty;
+      await db.$transaction([
+        db.orderItem.update({ where: { id: item.id }, data: { unitPriceSatang: unitSatang } }),
+        db.order.update({ where: { id: o.id }, data: { subtotalSatang: total, totalSatang: total } }),
+      ]);
+    }
+  }
   app.post('/threads/:id/photo', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { t, iAmBuyer } = await myThread(req);
     const { file } = await readImageUpload(req);
     const key = await storage.put('private', file!.ext, file!.data);
     const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: iAmBuyer, body: '', photoKey: key } });
     await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
+    await notifyMessage(t, iAmBuyer, '📷 ส่งรูปมา');
     reply.status(201);
     return messageDto(t, m, iAmBuyer);
   });

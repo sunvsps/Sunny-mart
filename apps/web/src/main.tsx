@@ -8,6 +8,7 @@ import './main.css';
 import './tabbar.css';
 import './chat.css';
 import './market-order.css';
+import './responsive.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

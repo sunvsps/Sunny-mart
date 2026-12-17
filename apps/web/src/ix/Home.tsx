@@ -1,4 +1,4 @@
-import { formatBaht, formatThaiTime, type ListingDto, type ShopCardDto } from '@sunnymart/shared';
+import { formatBaht, formatThaiTime, type ListingDto, type OrderDto, type Paged, type ShopCardDto } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
@@ -7,9 +7,12 @@ import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
+import { ActiveBanner } from '../pages/Home';
 import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
+import { BellLink } from '../components/ui';
+import { useUnreadChats } from '../components/TabBar';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -91,7 +94,7 @@ export function HomePage() {
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
-  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
+  const active = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&pageSize=10' : null, { pollMs: 20_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -129,15 +132,12 @@ export function HomePage() {
       <header className="top">
         <div className="r">
           <div className="home-brand">
-            <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
+            <div className="logo">{L('ตลาดลูกบ้าน', 'Talat Luk Baan')}</div>
             <small>Life Sathorn Sierra Condo</small>
           </div>
           <div className="home-header-actions">
             {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
-            <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
-              <Ic n="bell" />
-              {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>}
+            <BellLink />}
           </div>
         </div>
         <form
@@ -152,6 +152,8 @@ export function HomePage() {
           {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
+      <ActiveBanner orders={active.data?.items ?? []} />
+      {me && <UnreadChatsCard />}
       {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
@@ -225,5 +227,25 @@ export function HomePage() {
       <MainFooter />
       </div>
     </Ix>
+  );
+}
+
+/** "You have new messages" on the home page, so a buyer's question is not missed. */
+function UnreadChatsCard() {
+  const { L } = useLang();
+  const u = useUnreadChats();
+  const total = u.food + u.market + u.service;
+  if (!total) return null;
+  // Go straight to the section with messages; the busiest one when there are several.
+  const to = u.market >= u.food && u.market >= u.service ? '/market/chat' : u.food >= u.service ? '/food/chat' : '/svc/chat';
+  return (
+    <Link className="box unread-chats" to={to}>
+      <Ic n="chat" />
+      <span>
+        <b>{L(`มีข้อความใหม่ ${total} ข้อความ`, `${total} new message${total > 1 ? 's' : ''}`)}</b>
+        <small>{[u.food && L(`อาหาร ${u.food}`, `Food ${u.food}`), u.market && L(`ตลาด ${u.market}`, `Market ${u.market}`), u.service && L(`บริการ ${u.service}`, `Services ${u.service}`)].filter(Boolean).join(' · ')}</small>
+      </span>
+      <em>{L('เปิดอ่าน', 'Open')} ›</em>
+    </Link>
   );
 }

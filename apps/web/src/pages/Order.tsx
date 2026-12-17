@@ -5,10 +5,10 @@ import { Stepper, dropText } from '../components/OrderBits';
 import { SellerOrderActions } from '../components/SellerOrderActions';
 import { dayLabel } from '../components/cards';
 import { IconChat } from '../components/icons';
-import { AuthImage, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, orderHeadline } from '../components/ui';
+import { AuthImage, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, copyText, orderHeadline, saveQrImage } from '../components/ui';
 import { api, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
-import { useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi } from '../lib/hooks';
 import { MarketOrderView } from './MarketOrder';
 
 /** Food orders come from a ร้าน; market orders come from a neighbour, the ผู้ขาย. */
@@ -23,6 +23,9 @@ function buyerHead(o: OrderDto): [string, string] {
   if (o.payRequestedAt && o.payment?.status !== 'confirmed')
     return o.status === 'dropped' ? ['ของมาถึงแล้ว ไปรับและจ่ายเงินได้เลย', dropText(o)] : ['จ่ายเงินได้เลย', `${who}เก็บเงินก่อนทำ`];
   if (o.status === 'dropped') return [`${who}วางของแล้ว`, `${dropText(o)} · รอ${who}แจ้งให้จ่ายเงิน`];
+  // A free order (฿0) is never asked to pay; say so instead of "pay after you get it".
+  if (o.totalSatang <= 0 && (o.status === 'accepted' || o.status === 'pending'))
+    return [o.status === 'pending' ? `รอ${who}ยืนยันออเดอร์` : o.listing ? 'ผู้ขายรับออเดอร์แล้ว' : 'ร้านกำลังเตรียมของ', 'รายการนี้ฟรี ไม่ต้องจ่ายเงิน'];
   if (o.status === 'accepted')
     return o.round
       ? ['จองรอบส่งแล้ว', `ส่ง${dayLabel(o.round.deliverAt)} ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]
@@ -54,7 +57,7 @@ export function OrderPage() {
   return (
     <>
       <TopBar title={`ออเดอร์ #${o.number}`} />
-      <div className="pad">
+      <div className="pad order-page">
         <StatusPill order={o} /> <span className="meta">สั่งเมื่อ {formatThaiTime(o.placedAt)}</span>
         {!seller ? (
           <>
@@ -62,11 +65,14 @@ export function OrderPage() {
               <b>{h1}</b>
               <div>{h2}</div>
             </div>
+            {/* Paying is the one thing to do now: it goes first, not under the receipt. */}
+            {mustPayNow(o) && <PayBox o={o} onChange={setData} />}
             {!ended && (
               <div className="box stpbox">
                 <Stepper o={o} />
               </div>
             )}
+            {o.status === 'completed' && !o.review && o.viewerRole === 'buyer' && <ReviewBox o={o} onChange={setData} />}
           </>
         ) : (
           !ended && (
@@ -151,7 +157,7 @@ export function OrderPage() {
           )}
         </div>
 
-        {seller ? <SellerOrderActions order={o} onChange={setData} /> : <BuyerActions o={o} onChange={setData} />}
+        {seller ? <SellerOrderActions order={o} onChange={setData} /> : <BuyerActions o={o} onChange={setData} payShown />}
 
         {o.review && (
           <div className="box">
@@ -171,16 +177,15 @@ export function OrderPage() {
 }
 
 /** `market` leaves out what the market order page already shows: the drop photo and the done line. */
-export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onChange: (o: OrderDto) => void; market?: boolean }) {
+export function BuyerActions({ o, onChange, market = false, payShown = false }: { o: OrderDto; onChange: (o: OrderDto) => void; market?: boolean; payShown?: boolean }) {
   const { busy, run } = useAction();
-  const file = useRef<HTMLInputElement>(null);
   const cancel = () => {
     if (!window.confirm('ยกเลิกออเดอร์นี้ใช่ไหม? ยกเลิกแล้วต้องสั่งใหม่')) return;
     void run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/cancel`, { body: {} })), 'ยกเลิกออเดอร์แล้ว').catch(() => undefined);
   };
   const ended = o.status === 'cancelled' || o.status === 'rejected';
   const p = o.payment;
-  const mustPay = !ended && !!o.payRequestedAt && !!p && (p.status === 'awaiting_slip' || p.status === 'not_received');
+  const mustPay = mustPayNow(o);
 
   return (
     <>
@@ -216,39 +221,10 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
           {o.droppedAt && <div className="meta">วางเมื่อ {formatThaiTime(o.droppedAt)}</div>}
         </div>
       )}
-      {mustPay && p && (
-        <>
-          <div className="box" style={{ textAlign: 'center' }}>
-            <b>{o.status === 'dropped' ? 'รับของแล้ว สแกนจ่ายได้เลย' : 'สแกนจ่ายได้เลย'}</b>
-            <div className="meta">วิธีชำระเงิน · {p.method === 'promptpay' ? 'PromptPay' : p.method === 'bank_transfer' ? 'โอนบัญชีธนาคาร' : 'นัดโอนกันเอง'}</div>
-            {p.qrPayload && <QrCode payload={p.qrPayload} size={200} />}
-            {p.instructions && <p className="note" style={{ whiteSpace: 'pre-line' }}>{p.instructions}</p>}
-            <div className="price" style={{ fontSize: 24 }}>
-              {formatBaht(p.amountSatang)}
-            </div>
-            <p className="note">โอนเงินให้ผู้ขายโดยตรง แอปไม่เก็บเงิน</p>
-          </div>
-          {p.method !== 'external' && <button className="btn y" disabled={busy} onClick={() => file.current?.click()}>
-            {busy ? 'กำลังส่งสลิป…' : 'แนบสลิปการโอน'}
-          </button>}
-          <input
-            ref={file}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              const blob = await compressImage(f);
-              await run(async () => onChange(await upload<OrderDto>(`/orders/${o.id}/slip`, blob)), 'ส่งสลิปแล้ว รอร้านยืนยัน').catch(() => undefined);
-            }}
-          />
-        </>
-      )}
+      {mustPay && !payShown && <PayBox o={o} onChange={onChange} />}
       {p?.status === 'slip_uploaded' && !ended && <p className="meta">ส่งสลิปแล้ว รอ {o.seller.nickname} ยืนยันรับเงิน</p>}
-      {o.status === 'dropped' && !o.payRequestedAt && <p className="meta">วางของแล้ว รอร้านแจ้งให้จ่ายเงิน</p>}
-      {o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
+      {o.status === 'dropped' && !o.payRequestedAt && <p className="meta">วางของแล้ว รอ{sellerWord(o)}แจ้งให้จ่ายเงิน</p>}
+      {market && o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
       {!market && o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ {sellerWord(o)}ได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
       {o.status === 'completed' && o.shop && (
         <Link className="btn g" style={{ marginTop: 8 }} to={`/shop/${o.shop.id}`}>
@@ -256,6 +232,82 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
         </Link>
       )}
     </>
+  );
+}
+
+/** The buyer has been asked to pay and has not sent a slip that is waiting for a check. */
+const mustPayNow = (o: OrderDto) =>
+  o.viewerRole === 'buyer' && o.status !== 'cancelled' && o.status !== 'rejected' && !!o.payRequestedAt && !!o.payment && (o.payment.status === 'awaiting_slip' || o.payment.status === 'not_received');
+
+/**
+ * Everything needed to pay from the phone in hand: amount, the payee's name and number to copy,
+ * the QR with a save button (bank apps scan from a saved image), then the slip with a preview.
+ */
+function PayBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => void }) {
+  const p = o.payment!;
+  const { busy, run } = useAction();
+  const file = useRef<HTMLInputElement>(null);
+  const [slip, setSlip] = useState<{ blob: Blob; url: string } | null>(null);
+  const who = sellerWord(o);
+  const send = () =>
+    slip && run(async () => onChange(await upload<OrderDto>(`/orders/${o.id}/slip`, slip.blob)), `ส่งสลิปแล้ว รอ${who}ยืนยัน`).then(() => setSlip(null)).catch(() => undefined);
+  return (
+    <div className="box paybox">
+      <div className="kv" style={{ alignItems: 'baseline' }}>
+        <b>{o.status === 'dropped' ? 'รับของแล้ว โอนเงินได้เลย' : 'โอนเงินได้เลย'}</b>
+        <span className="payamt">{formatBaht(p.amountSatang)}</span>
+      </div>
+      {p.status === 'not_received' && <p className="warnline">{who}แจ้งว่ายอดยังไม่เข้า ตรวจสอบแล้วแนบสลิปใหม่</p>}
+      {p.method === 'promptpay' && (p.promptpayId || p.promptpayName) && (
+        <div className="payee">
+          <div>
+            <div className="meta">พร้อมเพย์ของ{who}</div>
+            {p.promptpayId && <b className="payid">{p.promptpayId}</b>}
+            {p.promptpayName && <div className="meta">ชื่อบัญชี: {p.promptpayName}</div>}
+          </div>
+          {p.promptpayId && (
+            <button type="button" className="copybtn" onClick={async () => toast((await copyText(p.promptpayId!)) ? 'คัดลอกเลขพร้อมเพย์แล้ว' : 'คัดลอกไม่สำเร็จ')}>
+              คัดลอกเลข
+            </button>
+          )}
+        </div>
+      )}
+      {p.qrPayload && (
+        <div style={{ textAlign: 'center' }}>
+          <QrCode payload={p.qrPayload} size={180} />
+          <button type="button" className="btn g" onClick={() => void saveQrImage(p.qrPayload!, `จ่าย-${o.shop?.name ?? o.seller.nickname}-${p.amountSatang / 100}บาท`).then(() => toast('บันทึก QR แล้ว เปิดแอปธนาคารแล้วเลือกสแกนจากรูปได้เลย'))}>
+            ⬇ บันทึก QR ลงเครื่อง
+          </button>
+          <p className="meta howto">จ่ายจากมือถือเครื่องนี้: บันทึก QR ▸ เปิดแอปธนาคาร ▸ สแกน ▸ เลือกรูปจากอัลบั้ม</p>
+        </div>
+      )}
+      {p.instructions && p.method !== 'promptpay' && <p className="note" style={{ whiteSpace: 'pre-line' }}>{p.instructions}</p>}
+      <p className="meta" style={{ textAlign: 'center' }}>โอนให้{who}โดยตรง แอปไม่เก็บเงิน</p>
+      {p.method !== 'external' && (
+        slip ? (
+          <div className="slipprev">
+            <img src={slip.url} alt="สลิปที่เลือก" />
+            <button className="btn y" disabled={busy} onClick={send}>{busy ? 'กำลังส่งสลิป…' : 'ส่งสลิปนี้'}</button>
+            <button className="btn g" disabled={busy} onClick={() => file.current?.click()}>เลือกรูปใหม่</button>
+          </div>
+        ) : (
+          <button className="btn y" disabled={busy} onClick={() => file.current?.click()}>📎 แนบสลิปการโอน</button>
+        )
+      )}
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const blob = await compressImage(f);
+          setSlip({ blob, url: URL.createObjectURL(blob) });
+        }}
+      />
+    </div>
   );
 }
 

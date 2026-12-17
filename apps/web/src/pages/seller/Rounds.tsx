@@ -46,7 +46,7 @@ export function RoundNewPage() {
   return (
     <>
       <TopBar title="ตั้งรอบส่ง" />
-      <form className="pad" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="pad narrow" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <label>ชื่อรอบ</label>
         <div className="chips">
           {NAMES.map((n) => (
