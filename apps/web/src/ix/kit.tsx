@@ -210,15 +210,29 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
   const drag = useRef<[number, number] | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  // The photo at "cover" size for the frame (zoom 1): whatever spills past the frame can be dragged into view.
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [frame, setFrame] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setFrame({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [r]);
+  const cover = nat && frame ? Math.max(frame.w / nat.w, frame.h / nat.h) : 0;
+  const shown = nat && cover ? { w: nat.w * cover, h: nat.h * cover } : null;
+  useEffect(() => { setPos((p) => clamp(p.x, p.y)); }, [shown?.w, shown?.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const distance = () => {
     const pts = [...pointers.current.values()];
     return pts.length >= 2 ? Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y) : 0;
   };
   const clamp = (x: number, y: number, zoom = z) => {
-    const el = box.current;
-    if (!el) return { x, y };
-    const mx = (el.clientWidth * zoom - el.clientWidth) / 2;
-    const my = (el.clientHeight * zoom - el.clientHeight) / 2;
+    if (!shown || !frame) return { x: 0, y: 0 };
+    const mx = Math.max(0, (shown.w * zoom - frame.w) / 2);
+    const my = Math.max(0, (shown.h * zoom - frame.h) / 2);
     return { x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
   };
   const out = () =>
@@ -276,7 +290,12 @@ export function Cropper({ src, ratios, round, onCancel, onDone }: { src: string;
         onPointerUp={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
         onPointerCancel={(e) => { pointers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
       >
-        <img src={src} alt="" style={{ transform: `translate(${pos.x}px,${pos.y}px) scale(${z})` }} />
+        <img
+          src={src}
+          alt=""
+          onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          style={shown ? { width: shown.w, height: shown.h, transform: `translate(-50%,-50%) translate(${pos.x}px,${pos.y}px) scale(${z})` } : { visibility: 'hidden' }}
+        />
         <div className="g" />
       </div>
       {ratios.length > 1 && (
