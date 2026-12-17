@@ -5,6 +5,7 @@ import { ErrorBox, Img, Loading, Money, TopBar, copyText } from '../../component
 import { api } from '../../lib/api';
 import { EmptyState } from '../../components/EmptyState';
 import { toast, useAction, useApi } from '../../lib/hooks';
+import { shareUrl } from '../../components/ShareButton';
 
 const NAMES = ['รอบเช้า', 'รอบเที่ยง', 'รอบเย็น'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -129,7 +130,7 @@ export function RoundPage() {
   const sheet = `${shop.data.name} · ${round.name}\nรวม ${counts.orders} ออเดอร์\n\n${totals.map((t) => `${t.name} ${t.qty}`).join('\n')}\n\n${Object.entries(s.data.byZone)
     .map(([z, os]) => `${ZONE_LABELS[z as Zone]}\n${os.map((o) => `#${o.number} ${o.buyer}: ${o.items.map((i) => `${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''} x${i.qty}`).join(', ')}`).join('\n')}`)
     .join('\n\n')}`;
-  const link = `${location.origin}${location.pathname}#/shop/${shop.data.id}`;
+  const link = shareUrl(`/shop/${shop.data.id}`);
   const announce = `🛵 ${shop.data.name} เปิด${round.name}\nสั่งได้ถึง ${formatThaiTime(round.cutAt)} · ส่ง ${formatThaiTime(round.deliverAt)} ที่ ${round.zones.map((z) => ZONE_LABELS[z]).join(' / ')}\n\n${shop.data.menu.filter((m) => round.items.some((i) => i.itemId === m.id)).map((m) => `• ${m.name} ${m.priceSatang / 100}.-`).join('\n')}\n\nสั่งในแอป ตลาดลูกบ้าน 👉 ${link}`;
 
   return (
