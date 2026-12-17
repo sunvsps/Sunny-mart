@@ -22,6 +22,9 @@ export class ConsoleSms implements SmsSender {
   }
 }
 
+/** The OTP text. Thai SMS holds 70 characters; a longer one is billed as two. */
+export const otpSmsText = (code: string) => `รหัส OTP ยืนยันเบอร์ ตลาดลูกบ้าน: ${code} ใช้ได้ 5 นาที ห้ามบอกผู้อื่น`;
+
 /** "+66812345678" -> "0812345678", the local form Thai SMS gateways expect. */
 export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.slice(3)}` : e164);
 
@@ -44,7 +47,7 @@ export class ThsmsSms implements SmsSender {
       body: JSON.stringify({
         sender: this.sender,
         msisdn: [toThaiLocal(phoneE164)],
-        message: `รหัส OTP ตลาดลูกบ้านคือ ${code} ใช้ได้ 5 นาที ห้ามบอกรหัสนี้กับผู้อื่น`,
+        message: otpSmsText(code),
       }),
       signal: AbortSignal.timeout(10000),
     });
