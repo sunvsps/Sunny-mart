@@ -1,6 +1,6 @@
 # Proposal: Push Notification + เสียงแจ้งเตือน (ตลาดลูกบ้าน)
 
-> สถานะ: ร่างเพื่อพิจารณา · อ้างอิงโค้ดจาก `origin/development` (05febfa, 17 ธ.ค. 2026)
+> สถานะ: เฟส 1 ทำแล้ว (ดู [push-notifications.md](push-notifications.md)) · เฟส 2–3 ยังเป็นข้อเสนอ · อ้างอิงโค้ดจาก `origin/development` (05febfa, 17 ธ.ค. 2026)
 
 ## 1. สรุป
 

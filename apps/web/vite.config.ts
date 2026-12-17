@@ -25,15 +25,12 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        // Never cache API calls; only the app shell.
-        navigateFallbackDenylist: [/^\/api\//],
+      // Our own worker (src/sw.ts) so it can show push notifications; it keeps the app-shell caching.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: {
         globPatterns: ['**/*.{html,css,ico,png,svg,woff2}', 'assets/index-*.js'],
-        runtimeCaching: [{
-          urlPattern: /\/assets\/.*\.js$/,
-          handler: 'CacheFirst',
-          options: { cacheName: 'page-javascript', expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 } },
-        }],
       },
     }),
   ],

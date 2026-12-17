@@ -128,6 +128,14 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
+        <Link className="li" to="/me/notification-settings">
+          <Ic n="bell" />
+          <div className="b">
+            {L('การแจ้งเตือนและเสียง', 'Notifications and sound')}
+            <small>{L('แจ้งเตือนแม้ปิดแอป ทดสอบเสียง', 'Alerts with the app closed, test the sound')}</small>
+          </div>
+          <Ic n="chev" />
+        </Link>
         <Link className="li" to="/me/payment-settings">
           <Ic n="bank" />
           <div className="b">

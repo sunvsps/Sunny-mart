@@ -1,5 +1,6 @@
 import type { Me, TokenPair } from '@sunnymart/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { disablePush } from './push';
 import { api, refreshSession, tokenStore } from './api';
 import { clearApiCache } from './apiCache';
 
@@ -32,6 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // While still signed in: stop this device getting the account's notifications.
+    await disablePush().catch(() => undefined);
     tokenStore.set(null);
     setMe(null);
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
