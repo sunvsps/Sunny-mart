@@ -229,7 +229,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         createdAt: r.createdAt, resolvedAt: r.resolvedAt, reporter: r.reporter, target,
         order: r.order && { id: r.order.id, number: r.order.number, shop: r.order.shop && { name: r.order.shop.name } },
         listing: r.listing && { id: r.listing.id, title: r.listing.title, status: r.listing.status },
-        post: r.post && { id: r.post.id, title: r.post.title, hidden: !!r.post.deletedAt },
+        post: r.post && { id: r.post.id, title: r.post.title, deletedAt: r.post.deletedAt, hidden: !!r.post.deletedAt },
         booking: r.booking && { id: r.booking.id, number: r.booking.number, status: r.booking.status, providerName: r.booking.provider.name },
       };
     });

@@ -171,7 +171,8 @@ describe('board, listings and services', () => {
     const comment = (await other.call('POST', `/posts/${post.id}/comments`, { body: 'ข้อความไม่สุภาพ' })).json();
     expect((await admin('POST', `/admin/comments/${comment.id}/hide`, why)).statusCode).toBe(200);
     const seen = (await other.call('GET', `/posts/${post.id}`)).json();
-    expect(seen.commentList).toHaveLength(0);
+    // Like a reply its author removed: it keeps its place, with nothing in it.
+    expect(seen.commentList[0]).toMatchObject({ deleted: true, body: '' });
     expect(seen.comments).toBe(0);
     expect((await admin('GET', `/admin/posts/${post.id}`)).json().comments[0].hiddenAt).toBeTruthy();
 

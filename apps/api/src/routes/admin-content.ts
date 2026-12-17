@@ -202,7 +202,7 @@ export const adminContentRoutes: FastifyPluginAsync = async (app) => {
       where: { id, author: { condoId: condo() } },
       include: {
         author: person,
-        comments: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, body: true, photoUrls: true, createdAt: true, hiddenAt: true, parentId: true, author: person } },
+        comments: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, body: true, photoUrls: true, createdAt: true, hiddenAt: true, deletedAt: true, parentId: true, author: person } },
       },
     });
     if (!p) throw notFound();
@@ -215,8 +215,11 @@ export const adminContentRoutes: FastifyPluginAsync = async (app) => {
     const p = await db.post.findFirst({ where: { id, author: { condoId: condo() } } });
     if (!p) throw notFound();
     if (p.deletedAt) throw conflict('already_hidden', 'กระทู้นี้ถูกซ่อนหรือลบแล้ว');
-    await db.post.update({ where: { id }, data: { deletedAt: new Date() } });
-    await adminAudit(db, req, condo(), { action: 'admin.post_hide', targetType: 'post', targetId: id, before: { title: p.title }, after: { hidden: true }, reason });
+    // The author's words stay in the audit log for the record.
+    await db.$transaction(async (tx) => {
+      await tx.post.update({ where: { id }, data: { deletedAt: new Date() } });
+      await adminAudit(tx, req, condo(), { action: 'admin.post_hide', targetType: 'post', targetId: id, before: { title: p.title, tag: p.tag, body: p.body, photoUrls: p.photoUrls }, after: { deleted: true }, reason });
+    });
     await notify(db, { userId: p.authorId, kind: 'post_hidden', title: 'กระทู้ของคุณถูกซ่อน', body: `แอดมินซ่อน "${p.title}": ${reason}`, href: '/board' });
     return { ok: true };
   });

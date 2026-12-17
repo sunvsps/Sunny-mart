@@ -169,7 +169,7 @@ export function ShopPanel({ id, close }: { id: string; close: () => void }) {
 
 type PostDetail = {
   id: string; title: string; tag: string; body: string; photoUrls: string[]; createdAt: string; deletedAt: string | null; hiddenByAdmin: boolean; author: Person;
-  comments: { id: string; body: string; photoUrls: string[]; createdAt: string; hiddenAt: string | null; parentId: string | null; author: Person }[];
+  comments: { id: string; body: string; photoUrls: string[]; createdAt: string; hiddenAt: string | null; deletedAt: string | null; parentId: string | null; author: Person }[];
 };
 
 export function PostPanel({ id, close }: { id: string; close: () => void }) {
@@ -188,9 +188,9 @@ export function PostPanel({ id, close }: { id: string; close: () => void }) {
         {data.deletedAt && data.hiddenByAdmin && <button className="admin-btn primary" onClick={() => void adminAction(`คืนกระทู้ "${data.title}"`, `/admin/posts/${data.id}/restore`, {}, { ok: 'คืนกระทู้แล้ว' }).then(after)}>คืนกระทู้</button>}
       </div>
       <h3>ความคิดเห็น ({data.comments.length})</h3>
-      {data.comments.length ? <ul className="admin-list">{data.comments.map((c) => <li key={c.id} className={c.hiddenAt ? 'muted' : ''}>
-        {c.parentId && '↳ '}<PersonLink person={c.author} />: {c.body} <span className="admin-muted">{when(c.createdAt)}</span> {c.hiddenAt && <span className="admin-pill bad">ซ่อนแล้ว</span>}
-        {c.hiddenAt
+      {data.comments.length ? <ul className="admin-list">{data.comments.map((c) => <li key={c.id} className={c.hiddenAt || c.deletedAt ? 'muted' : ''}>
+        {c.parentId && '↳ '}<PersonLink person={c.author} />: {c.body} <span className="admin-muted">{when(c.createdAt)}</span> {c.hiddenAt && <span className="admin-pill bad">ซ่อนแล้ว</span>}{c.deletedAt && <span className="admin-pill warn">เจ้าของลบ</span>}
+        {c.deletedAt ? null : c.hiddenAt
           ? <button className="admin-link" onClick={() => void adminAction('คืนความคิดเห็น', `/admin/comments/${c.id}/unhide`, {}, { ok: 'คืนความคิดเห็นแล้ว' }).then(after)}>คืน</button>
           : <button className="admin-link bad" onClick={() => void adminAction('ซ่อนความคิดเห็น', `/admin/comments/${c.id}/hide`, {}, { danger: true, confirm: 'ซ่อน', ok: 'ซ่อนความคิดเห็นแล้ว' }).then(after)}>ซ่อน</button>}
       </li>)}</ul> : <p className="admin-muted">ไม่มี</p>}

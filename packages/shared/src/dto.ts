@@ -343,13 +343,23 @@ export type BookingDto = {
 export const POST_TAGS = ['q', 'news', 'lost', 'rev', 'act'] as const;
 export type PostTag = (typeof POST_TAGS)[number];
 
+/** Board photos must be files this app stored through POST /uploads, never outside links. */
+export const BOARD_PHOTO_URL = /^\/files\/public\/[\w-]+\.[a-z0-9]+$/;
+const boardPhotos = z.array(z.string().max(300).regex(BOARD_PHOTO_URL, 'รูปต้องอัปโหลดผ่านแอป')).max(4).default([]);
 export const postBody = z.object({
   tag: z.enum(POST_TAGS),
   title: z.string().trim().min(1, 'ใส่หัวข้อก่อน').max(120),
   body: z.string().trim().max(5000).default(''),
-  photoUrls: z.array(z.string().max(300)).max(4).default([]),
+  photoUrls: boardPhotos,
 });
-export const commentBody = z.object({ parentId: z.uuid().optional(), body: z.string().trim().min(1).max(2000), photoUrls: z.array(z.string().max(300)).max(4).default([]) });
+/** A board reply: text, photos or both. */
+export const commentBody = z
+  .object({ parentId: z.uuid().optional(), body: z.string().trim().max(2000).default(''), photoUrls: boardPhotos })
+  .refine((c) => c.body.length > 0 || c.photoUrls.length > 0, { message: 'พิมพ์ข้อความหรือแนบรูปก่อน', path: ['body'] });
+/** Editing a reply changes its text only; its photos stay. */
+export const commentEditBody = z.object({ body: z.string().trim().max(2000) });
+/** A chat message (market / service threads). */
+export const messageBody = z.object({ body: z.string().trim().min(1).max(2000) });
 
 export type PostCardDto = {
   id: string;
@@ -362,8 +372,11 @@ export type PostCardDto = {
   likes: number;
   liked: boolean;
   comments: number;
+  /** Set when the author changed the post after posting it. */
+  editedAt: string | null;
 };
-export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { nickname: string }; createdAt: string };
+/** A removed reply keeps its place (and its replies) but comes back with an empty body and no photos. */
+export type CommentDto = { id: string; n: number; body: string; photoUrls: string[]; author: { id: string; nickname: string }; createdAt: string; editedAt: string | null; deleted: boolean };
 export type PostDetailDto = PostCardDto & { commentList: (CommentDto & { replies: CommentDto[] })[] };
 
 // ───────── marketplace chat ─────────

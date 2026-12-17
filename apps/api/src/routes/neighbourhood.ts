@@ -1,4 +1,4 @@
-import { bookingBody, commentBody, postBody, serviceShopBody } from '@sunnymart/shared';
+import { BOARD_PHOTO_URL, POST_TAGS, bookingBody, commentBody, commentEditBody, messageBody, postBody, serviceShopBody } from '@sunnymart/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
@@ -90,24 +90,37 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     return { ok: true };
   });
 
-  app.post('/posts', async (req) => db.post.create({ data: { ...postBody.parse(req.body), authorId: req.user!.id } }));
-  app.put('/posts/:id', async (req) => {
+  // ───── board (กระทู้) ─────
+  /**
+   * One person posting or replying in a burst is fine; a script flooding the board is not.
+   * Counted per resident after sign-in, not per IP: neighbours on the condo Wi-Fi share one address.
+   */
+  const perResident = (max: number, timeWindow: string) => ({
+    config: { rateLimit: { max, timeWindow, hook: 'preHandler' as const, keyGenerator: (req: { user?: { id: string }; ip: string }) => req.user?.id ?? req.ip } },
+  });
+  const postLimit = perResident(5, '10 minutes');
+  const commentLimit = perResident(20, '1 minute');
+  const editLimit = perResident(30, '10 minutes');
+  /** Board text is public, so the audit log keeps all of it: a moderator can see what was changed or removed. */
+  const postSnapshot = (p: { title: string; tag: string; body: string; photoUrls: string[] }) => ({ title: p.title, tag: p.tag, body: p.body, photoUrls: p.photoUrls });
+  const commentSnapshot = (c: { body: string; photoUrls: string[] }) => ({ body: c.body, photoUrls: c.photoUrls });
+  /** Editing may keep a photo already on the post, even one stored before upload paths were checked. */
+  const postEditBody = postBody.extend({ photoUrls: z.array(z.string().max(300)).max(4).default([]) });
+
+  app.post('/posts', postLimit, async (req) => db.post.create({ data: { ...postBody.parse(req.body), authorId: req.user!.id } }));
+  app.put('/posts/:id', editLimit, async (req) => {
     const id = idOf(req.params);
-    const body = postBody.parse(req.body);
+    const body = postEditBody.parse(req.body);
     const before = await db.post.findFirst({ where: { id, authorId: req.user!.id, deletedAt: null } });
     if (!before) throw notFound();
-    const post = await db.post.update({ where: { id }, data: body });
-    await audit(db, {
-      condoId: req.user!.condoId,
-      actorId: req.user!.id,
-      action: 'post.update',
-      targetType: 'post',
-      targetId: id,
-      before: { title: before.title, tag: before.tag },
-      after: { title: post.title, tag: post.tag },
-      ip: req.ip,
+    if (body.photoUrls.some((url) => !BOARD_PHOTO_URL.test(url) && !before.photoUrls.includes(url))) throw badRequest('photo', 'รูปต้องอัปโหลดผ่านแอป');
+    const changed = JSON.stringify(postSnapshot(before)) !== JSON.stringify(postSnapshot(body));
+    if (!changed) return before;
+    return db.$transaction(async (tx) => {
+      const post = await tx.post.update({ where: { id }, data: { ...body, editedAt: new Date() } });
+      await audit(tx, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'post.update', targetType: 'post', targetId: id, before: postSnapshot(before), after: postSnapshot(post), ip: req.ip });
+      return post;
     });
-    return post;
   });
   app.delete('/posts/:id', async (req) => {
     const id = idOf(req.params);
@@ -115,23 +128,14 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     if (!before) throw notFound();
     await db.$transaction(async (tx) => {
       await tx.post.update({ where: { id }, data: { deletedAt: new Date() } });
-      await audit(tx, {
-        condoId: req.user!.condoId,
-        actorId: req.user!.id,
-        action: 'post.delete',
-        targetType: 'post',
-        targetId: id,
-        before: { title: before.title, tag: before.tag },
-        after: { deleted: true },
-        ip: req.ip,
-      });
+      await audit(tx, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'post.delete', targetType: 'post', targetId: id, before: postSnapshot(before), after: { deleted: true }, ip: req.ip });
     });
     return { ok: true };
   });
   const postInclude = (userId?: string) => ({
     author: person,
     likes: { where: { userId: userId ?? '00000000-0000-0000-0000-000000000000' }, select: { userId: true } },
-    _count: { select: { likes: true, comments: { where: { hiddenAt: null } } } },
+    _count: { select: { likes: true, comments: { where: { deletedAt: null, hiddenAt: null } } } },
   });
   const counts = (p: { likes: unknown[]; _count: { likes: number; comments: number } }) => ({
     liked: !!p.likes.length,
@@ -140,36 +144,89 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   });
   const visible = (condoId: string) => ({ author: { condoId, status: 'active' as const } });
   app.get('/posts', async (req) => {
-    const { sort, limit } = z
-      .object({ sort: z.enum(['hot', 'new']).default('new'), limit: z.coerce.number().int().min(1).max(100).default(100) })
+    const { sort, limit, offset, tag, q } = z
+      .object({
+        sort: z.enum(['hot', 'new']).default('new'),
+        limit: z.coerce.number().int().min(1).max(100).default(100),
+        offset: z.coerce.number().int().min(0).max(10_000).default(0),
+        tag: z.enum(POST_TAGS).optional(),
+        q: z.string().trim().max(100).optional(),
+      })
       .parse(req.query);
     const rows = await db.post.findMany({
-      where: { deletedAt: null, ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
+      where: {
+        deletedAt: null,
+        ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID),
+        ...(tag ? { tag } : {}),
+        ...(q ? { OR: [{ title: { contains: q, mode: 'insensitive' as const } }, { body: { contains: q, mode: 'insensitive' as const } }] } : {}),
+      },
       include: postInclude(req.user?.id),
-      orderBy: sort === 'hot' ? [{ likes: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }] : { createdAt: 'desc' },
+      orderBy: sort === 'hot' ? [{ likes: { _count: 'desc' } }, { comments: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip: offset,
       take: limit,
     });
     return rows.map((p) => ({ ...p, ...counts(p) }));
   });
+  /** A removed reply keeps its number and its replies, without its words or photos. */
+  /** A reply its author removed, or one an admin hid, keeps its place but shows nothing. */
+  const commentDto = <C extends { body: string; photoUrls: string[]; deletedAt: Date | null; hiddenAt: Date | null }>(c: C, n: number) => {
+    const { deletedAt, hiddenAt, ...rest } = c;
+    const gone = !!(deletedAt || hiddenAt);
+    return { ...rest, n, deleted: gone, ...(gone ? { body: '', photoUrls: [] } : {}) };
+  };
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
       where: { id: idOf(req.params), deletedAt: null, ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
-      include: { ...postInclude(req.user?.id), comments: { where: { parentId: null, hiddenAt: null }, include: { author: person, replies: { where: { hiddenAt: null }, include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { ...postInclude(req.user?.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
-    return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1, replies: c.replies.map((reply, index) => ({ ...reply, n: index + 1 })) })) };
+    const { comments, ...post } = p;
+    return {
+      ...post,
+      ...counts(p),
+      commentList: comments.map(({ replies, ...c }, i) => ({ ...commentDto(c, i + 1), replies: replies.map((reply, index) => commentDto(reply, index + 1)) })),
+    };
   });
-  app.post('/posts/:id/comments', async (req) => {
+  app.post('/posts/:id/comments', commentLimit, async (req) => {
     const postId = idOf(req.params);
-    if (!(await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } }))) throw notFound();
-    const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
+    const me = req.user!.id;
+    const post = await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } });
+    if (!post) throw notFound();
     const fields = commentBody.parse(req.body);
-    if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null, hiddenAt: null }, select: { id: true } })) {
-      throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
-    }
-    const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...fields } });
-    if (post.authorId !== req.user!.id) await notify(db, { userId: post.authorId, kind: 'post_comment', title: 'มีความคิดเห็นใหม่', body: 'มีคนตอบกระทู้ของคุณ', href: `/board/${postId}` });
+    const parent = fields.parentId ? await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null, deletedAt: null, hiddenAt: null }, select: { authorId: true } }) : null;
+    if (fields.parentId && !parent) throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
+    const comment = await db.comment.create({ data: { postId, authorId: me, ...fields } });
+    const href = `/board/${postId}`;
+    // The person replied to hears about it; the post's author hears about every reply (once, if both).
+    if (parent && parent.authorId !== me) await notify(db, { userId: parent.authorId, kind: 'comment_reply', title: 'มีคนตอบความคิดเห็นของคุณ', body: post.title, href });
+    if (post.authorId !== me && post.authorId !== parent?.authorId) await notify(db, { userId: post.authorId, kind: 'post_comment', title: 'มีความคิดเห็นใหม่', body: 'มีคนตอบกระทู้ของคุณ', href });
     return comment;
+  });
+  /** A reply of mine, still showing, on a post still showing. */
+  const myComment = async (req: { params: unknown; user?: { id: string; condoId: string } }) => {
+    const { id, commentId } = z.object({ id: z.uuid(), commentId: z.uuid() }).parse(req.params);
+    const c = await db.comment.findFirst({ where: { id: commentId, postId: id, authorId: req.user!.id, deletedAt: null, hiddenAt: null, post: { deletedAt: null, ...visible(req.user!.condoId) } } });
+    if (!c) throw notFound();
+    return c;
+  };
+  app.put('/posts/:id/comments/:commentId', editLimit, async (req) => {
+    const before = await myComment(req);
+    const { body } = commentEditBody.parse(req.body);
+    if (!body && !before.photoUrls.length) throw badRequest('body', 'พิมพ์ข้อความก่อน');
+    if (body === before.body) return before;
+    return db.$transaction(async (tx) => {
+      const c = await tx.comment.update({ where: { id: before.id }, data: { body, editedAt: new Date() } });
+      await audit(tx, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'comment.update', targetType: 'comment', targetId: c.id, before: commentSnapshot(before), after: commentSnapshot(c), ip: req.ip });
+      return c;
+    });
+  });
+  app.delete('/posts/:id/comments/:commentId', async (req) => {
+    const before = await myComment(req);
+    await db.$transaction(async (tx) => {
+      await tx.comment.update({ where: { id: before.id }, data: { deletedAt: new Date() } });
+      await audit(tx, { condoId: req.user!.condoId, actorId: req.user!.id, action: 'comment.delete', targetType: 'comment', targetId: before.id, before: commentSnapshot(before), after: { deleted: true }, ip: req.ip });
+    });
+    return { ok: true };
   });
   app.put('/posts/:id/like', async (req) => {
     const postId = idOf(req.params),
@@ -329,7 +386,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/threads/:id', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { t, iAmBuyer } = await myThread(req);
-    const { body } = commentBody.parse(req.body);
+    const { body } = messageBody.parse(req.body);
     const m = await db.directMessage.create({ data: { conversationId: t.id, fromBuyer: iAmBuyer, body } });
     await db.conversation.update({ where: { id: t.id }, data: { updatedAt: new Date() } });
     await notifyMessage(t, iAmBuyer, body);

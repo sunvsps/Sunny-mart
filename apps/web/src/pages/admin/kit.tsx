@@ -65,6 +65,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   'order.cancel_unpaid': 'ร้านปิดออเดอร์ที่ไม่จ่ายเงิน',
   'post.update': 'แก้ไขกระทู้',
   'post.delete': 'เจ้าของลบกระทู้',
+  'comment.update': 'แก้ไขความคิดเห็น',
+  'comment.delete': 'เจ้าของลบความคิดเห็น',
   'shop.create': 'เปิดร้านใหม่',
   'shop.mode_change': 'ร้านเปลี่ยนโหมด',
   'auth.login': 'ลูกบ้านเข้าสู่ระบบ',

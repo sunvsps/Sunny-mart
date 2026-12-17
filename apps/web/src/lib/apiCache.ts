@@ -18,6 +18,8 @@ const MAX_ENTRIES = 120;
 const entries = new Map<string, Entry>();
 const inflight = new Map<string, { p: Promise<unknown>; startedAt: number }>();
 const listeners = new Map<string, Set<Listener>>();
+/** When a path was last dropped: an answer to a request started before that is out of date. */
+const dropped = new Map<string, number>();
 /** Bumped on clear, so a request started for the previous user never lands in the new cache. */
 let generation = 0;
 
@@ -49,7 +51,7 @@ export function fetchShared<T>(path: string, load: (path: string) => Promise<T>,
   const p: Promise<T> = load(path)
     .then((data) => {
       const have = entries.get(path);
-      if (gen === generation && !(have && have.at > startedAt)) writeCache(path, data, startedAt);
+      if (gen === generation && !(have && have.at > startedAt) && !((dropped.get(path) ?? -Infinity) > startedAt)) writeCache(path, data, startedAt);
       return data;
     })
     .finally(() => {
@@ -69,9 +71,24 @@ export function subscribeCache(path: string, l: Listener): () => void {
   };
 }
 
+/**
+ * Forget the paths `match` picks after a change to them (e.g. a post edited or deleted), so the next
+ * screen that opens one loads it fresh instead of showing the old copy first.
+ */
+export function dropCache(match: (path: string) => boolean) {
+  const now = Date.now();
+  for (const path of new Set([...entries.keys(), ...inflight.keys()])) {
+    if (!match(path)) continue;
+    entries.delete(path);
+    inflight.delete(path);
+    dropped.set(path, now);
+  }
+}
+
 /** Forget everything: on sign-in, sign-out or an expired session, so no one sees another user's data. */
 export function clearApiCache() {
   generation++;
   entries.clear();
   inflight.clear();
+  dropped.clear();
 }

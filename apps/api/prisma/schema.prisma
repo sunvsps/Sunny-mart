@@ -153,6 +153,7 @@ model Post {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
+ editedAt DateTime? @map("edited_at")
  deletedAt DateTime? @map("deleted_at")
  comments Comment[]
  likes PostLike[]
@@ -172,7 +173,9 @@ model Comment {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
- /// Hidden by an admin (audit-logged); hidden comments are left out of the board.
+ editedAt DateTime? @map("edited_at")
+ deletedAt DateTime? @map("deleted_at")
+ /// Hidden by an admin (audit-logged); shown like a removed reply.
  hiddenAt DateTime? @map("hidden_at")
  @@index([postId,createdAt])
 }
