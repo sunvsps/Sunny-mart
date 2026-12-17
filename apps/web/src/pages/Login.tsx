@@ -1,3 +1,4 @@
+import { rememberAfterLogin } from '../lib/login-gate';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_RULES,
@@ -161,6 +162,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const params = new URLSearchParams(location.search);
+  useEffect(() => rememberAfterLogin((location.state as { from?: unknown } | null)?.from), [location.state]);
   const lineStatus = params.get('line');
   const lineReason = params.get('reason') ?? '';
   const lineFailure = lineFailureMessages[lineReason]?.[en ? 1 : 0];

@@ -89,7 +89,7 @@ export function ShopPage() {
   const addBtn = (it: MenuItemDto) => {
     const n = inCart(it.id);
     return (
-      <span className={`add ${n ? 'n' : ''}`} aria-hidden="true">
+      <span className={`add ${n ? 'n' : ''} ${shop.orderable ? '' : 'dis'}`} aria-hidden="true">
         {n || <IconPlus />}
       </span>
     );
@@ -111,7 +111,14 @@ export function ShopPage() {
         </div>
       </div>
       <div className="sinfo">
-        {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
+        {/* A closed shop says so first, with when it opens; no "open" tag next to it. */}
+        {!shop.orderable && (
+          <div className="closedbar" role="status">
+            <b>😴 {shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง' : 'ร้านพักอยู่'}{shop.hours ? ` · เปิดรับ ${shop.hours.open}–${shop.hours.close}` : ''}</b>
+            <span>ดูเมนูได้ แต่สั่งได้ตอนร้านเปิด</span>
+          </div>
+        )}
+        {shop.mode === 'round' ? <span className="rtag2">🛵 ร้านแบบรอบส่ง · สั่งล่วงหน้า</span> : shop.orderable && <span className="ntag">⚡ ร้านเปิดปกติ · สั่งแล้วทำเลย</span>}
         <h1 className="big">{shop.name}</h1>
         <div className="meta">
           {shop.rating && (
@@ -127,9 +134,9 @@ export function ShopPage() {
           {shop.hours ? ` · รับออเดอร์ ${shop.hours.open}–${shop.hours.close}` : ''}
           {shop.status === 'busy' ? ' · ร้านยุ่ง (+15 นาที)' : ''}
         </div>
-        {!shop.orderable && <div className="closed">{shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง ดูเมนูไว้ก่อนได้' : 'ร้านพักอยู่ ยังสั่งไม่ได้'}</div>}
         <div className="meta">
-          {shop.zones.map((z) => ZONE_LABELS[z]).join(' / ')} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span>
+          {shop.zones.map((z) => ZONE_LABELS[z]).join(' / ')}
+          {shop.ownerVerified && <> · <span className="ok">✓ ลูกบ้าน {shop.ownerVerified === 'phone' ? 'ยืนยันเบอร์แล้ว' : 'ยืนยันอีเมลแล้ว'}</span></>}
         </div>
       </div>
       {r && (

@@ -45,6 +45,7 @@ export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'total
       method: info.method,
       qrPayload: info.method === 'promptpay' && info.promptpayId ? promptPayPayload(info.promptpayId, order.totalSatang) : null,
       promptpayName: info.method === 'promptpay' ? info.promptpayName : null,
+      promptpayId: info.method === 'promptpay' ? info.promptpayId : null,
       bankName: info.method === 'bank' ? info.bankName : null,
       bankAccountName: info.method === 'bank' ? info.bankAccountName : null,
       bankAccountNo: info.method === 'bank' ? info.bankAccountNo : null,

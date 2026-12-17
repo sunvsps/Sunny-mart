@@ -7,7 +7,7 @@ import { api, apiUrl, upload } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
-import { Bar, Footer, Ix } from './kit';
+import { Bar, Footer, Ix, Sheet } from './kit';
 import { UnreadDot, useBasketCount, useNewBookingsCount, useNewSalesCount, useToPayCount, useUnreadChats } from '../components/TabBar';
 
 export type Section = 'market' | 'svc';
@@ -137,19 +137,70 @@ const SUBJECT_STATUS: Partial<Record<ThreadInfoDto['subject']['status'], [string
   closed: ['ปิดรับแล้ว', 'Closed'],
   hidden: ['ไม่มีประกาศนี้แล้ว', 'No longer listed'],
 };
-const toMsg = (m: ThreadMessageDto): ChatMsg => ({ id: m.id, mine: m.mine, text: m.body, photoUrl: m.photoUrl, at: m.at, readAt: m.readAt });
+const toMsg = (m: ThreadMessageDto): ChatMsg => ({
+  id: m.id,
+  mine: m.mine,
+  text: m.body,
+  photoUrl: m.photoUrl,
+  at: m.at,
+  readAt: m.readAt,
+  offer: m.offerSatang != null ? { satang: m.offerSatang, fromBuyer: !!m.offerFromBuyer } : null,
+});
 
 /** A market or service conversation: who it is with and which item it is about, then the chat. */
 export function Conversation({ section }: { section: Section }) {
   const { id } = useParams(),
     { L } = useLang();
   const path = '/threads/' + id;
-  const info = useApi<ThreadInfoDto>(path + '/info').data;
-  const { data, error } = useApi<ThreadMessageDto[]>(path, { pollMs: 4000 });
+  const infoApi = useApi<ThreadInfoDto>(path + '/info');
+  const info = infoApi.data;
+  const { data, error, reload } = useApi<ThreadMessageDto[]>(path, { pollMs: 4000 });
+  const nav = useNavigate();
+  const { run, busy } = useAction();
+  const [offering, setOffering] = useState(false);
+  const [offerText, setOfferText] = useState('');
+  const offerBaht = Number(offerText.replace(/[,\s฿]|บาท/g, ''));
+  const offerOk = Number.isFinite(offerBaht) && offerBaht >= 1 && offerBaht <= 1_000_000;
+  const market = section === 'market' && info?.kind === 'market';
+  const agreed = info?.agreedPriceSatang ?? null;
+  const canTrade = market && info?.subject.status === 'active';
+  const sendOffer = () =>
+    run(async () => {
+      await api(path + '/offer', { body: { priceSatang: Math.round(offerBaht * 100) } });
+      setOffering(false);
+      setOfferText('');
+      await Promise.all([reload(), infoApi.reload()]);
+    }, info?.role === 'seller' ? L('เสนอราคาแล้ว ผู้ซื้อสั่งในราคานี้ได้เลย', 'Offer sent') : L('ส่งข้อเสนอแล้ว รอผู้ขายตอบ', 'Offer sent, waiting for the seller')).catch(() => undefined);
+  const acceptOffer = (m: ChatMsg) =>
+    run(async () => {
+      await api(`${path}/offer/${m.id}/accept`, { method: 'POST' });
+      await Promise.all([reload(), infoApi.reload()]);
+    }, L('ตกลงราคาแล้ว ผู้ซื้อสั่งในราคานี้ได้เลย', 'Price agreed')).catch(() => undefined);
+  const renderOffer = (m: ChatMsg) => {
+    const o = m.offer!;
+    const isAgreed = agreed === o.satang;
+    const iAmSeller = info?.role === 'seller';
+    return (
+      <div className="cv-offer">
+        <small>{o.fromBuyer ? L('ผู้ซื้อขอเสนอราคา', 'Buyer offers') : L('ผู้ขายเสนอราคา', 'Seller offers')}</small>
+        <b>{formatBaht(o.satang)}</b>
+        {s?.priceSatang != null && s.priceSatang !== o.satang && <s>{formatBaht(s.priceSatang)}</s>}
+        {isAgreed && <span className="cv-offer-ok">✓ {L('ตกลงราคานี้แล้ว', 'Agreed')}</span>}
+        {canTrade && o.fromBuyer && iAmSeller && !isAgreed && (
+          <button type="button" className="cv-offer-act" disabled={busy} onClick={() => acceptOffer(m)}>{L('ตกลงราคานี้', 'Accept this price')}</button>
+        )}
+        {canTrade && !iAmSeller && isAgreed && s && (
+          <button type="button" className="cv-offer-act" onClick={() => nav('/market/item/' + s.id, { state: { from: '/market/chat/' + id } })}>{L('ตกลง สั่งซื้อเลย', 'Buy at this price')}</button>
+        )}
+        {o.fromBuyer && !iAmSeller && !isAgreed && <span className="cv-offer-wait">{L('รอผู้ขายกดตกลง', 'Waiting for the seller')}</span>}
+      </div>
+    );
+  };
   const s = info?.subject;
   const status = s && SUBJECT_STATUS[s.status];
   const to = s ? (section === 'market' ? '/market/item/' + s.id : '/svc/p/' + s.id) : null;
   return (
+    <>
     <ChatView
       back={'/' + section + '/chat'}
       title={info?.other.nickname ?? L('แชท', 'Chat')}
@@ -161,7 +212,11 @@ export function Conversation({ section }: { section: Section }) {
             <span>
               <b>{s.title}</b>
               <small>
-                {s.priceSatang != null ? formatBaht(s.priceSatang) : section === 'svc' ? L('ร้านบริการ', 'Service shop') : ''}
+                {agreed != null && s.priceSatang != null && agreed !== s.priceSatang ? (
+                  <>
+                    <s>{formatBaht(s.priceSatang)}</s> <b className="cv-agreed">{formatBaht(agreed)} · {L('ราคาที่ตกลง', 'agreed')}</b>
+                  </>
+                ) : s.priceSatang != null ? formatBaht(s.priceSatang) : section === 'svc' ? L('ร้านบริการ', 'Service shop') : ''}
                 {status && <i className="tag">{L(...status)}</i>}
               </small>
             </span>
@@ -174,7 +229,26 @@ export function Conversation({ section }: { section: Section }) {
       sendText={async (text) => toMsg(await api<ThreadMessageDto>(path, { body: { body: text } }))}
       sendPhoto={async (photo) => toMsg(await upload<ThreadMessageDto>(path + '/photo', photo))}
       quick={info ? QUICK[section][info.role] : []}
+      renderOffer={market ? renderOffer : undefined}
+      tools={canTrade ? (
+        <button type="button" className="cv-offer-btn" onClick={() => setOffering(true)}>💰 {L('เสนอราคา', 'Make an offer')}</button>
+      ) : undefined}
       emptyHint={info ? L(`ทักทาย ${info.other.nickname} หรือเลือกข้อความด่วนด้านล่าง`, `Say hi to ${info.other.nickname} or pick a quick reply below`) : undefined}
     />
+    <Sheet open={offering} onClose={() => setOffering(false)}>
+      <h2>{info?.role === 'seller' ? L('เสนอราคาให้ผู้ซื้อ', 'Offer a price') : L('ขอต่อราคา', 'Make an offer')}</h2>
+      <p className="note">
+        {info?.role === 'seller'
+          ? L('ผู้ซื้อคนนี้จะสั่งได้ในราคานี้ทันที คนอื่นยังเห็นราคาเดิม', 'This buyer can order at this price right away. Others still see the listed price.')
+          : L('ผู้ขายกด “ตกลง” แล้ว คุณจะสั่งซื้อในราคานี้ได้เลย', 'Once the seller agrees, you can order at this price.')}
+      </p>
+      {s?.priceSatang != null && <div className="kv"><span>{L('ราคาที่ประกาศ', 'Listed price')}</span><b>{formatBaht(s.priceSatang)}</b></div>}
+      <label htmlFor="offer-baht">{L('ราคาที่เสนอ (บาท)', 'Your price (baht)')}</label>
+      <input id="offer-baht" inputMode="decimal" placeholder={s?.priceSatang != null ? String(Math.round((s.priceSatang * 0.9) / 100)) : '100'} value={offerText} onChange={(e) => setOfferText(e.target.value)} />
+      <button type="button" className="btn y" style={{ marginTop: 14 }} disabled={busy || !offerOk} onClick={sendOffer}>
+        {offerOk ? L(`ส่งข้อเสนอ ฿${offerBaht.toLocaleString('th-TH')}`, `Send offer ฿${offerBaht.toLocaleString()}`) : L('ใส่ราคาเป็นตัวเลข', 'Enter a price')}
+      </button>
+    </Sheet>
+    </>
   );
 }

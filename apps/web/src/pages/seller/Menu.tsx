@@ -113,7 +113,11 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
   const [bannedMsg, setBannedMsg] = useState<string | null>(null);
   const { busy, run } = useAction();
   const nav = useNavigate();
-  const priceOk = /^\d+(\.\d{1,2})?$/.test(price);
+  // Accept how people type prices: "60,000", "60 บาท", "฿60".
+  const priceClean = price.replace(/[,\s฿]|บาท/g, '');
+  const priceNum = /^\d+(\.\d{1,2})?$/.test(priceClean) ? Number(priceClean) : NaN;
+  const priceOk = Number.isFinite(priceNum) && priceNum <= 100_000;
+  const priceMsg = !price.trim() ? 'ใส่ราคาก่อน' : !Number.isFinite(priceNum) ? 'ราคาใส่ได้แค่ตัวเลข เช่น 60' : 'ราคาต้องไม่เกิน ฿100,000';
   const hasPhoto = !!photo || !!existing?.photoUrl;
 
   const save = (confirmNotBanned = false) =>
@@ -122,7 +126,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
       if (photo) photoUrl = (await upload<{ url: string }>('/uploads', photo.blob)).url;
       const body: MenuItemBody = {
         name,
-        priceSatang: Math.round(Number(price) * 100),
+        priceSatang: Math.round(priceNum * 100),
         description: description || null,
         section: section || null,
         recommended,
@@ -198,7 +202,8 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
             <label htmlFor="amp">
               ราคา (บาท) <span className="reqt">*</span>
             </label>
-            <input id="amp" required inputMode="decimal" placeholder="60" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <input id="amp" required inputMode="decimal" placeholder="60" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!!price.trim() && !priceOk} />
+            {!!price.trim() && !priceOk && <span className="meta" style={{ color: 'var(--acc)' }}>{priceMsg}</span>}
           </div>
           <div>
             <label htmlFor="ams">หมวดเมนู</label>
@@ -288,7 +293,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
             className="btn g"
             style={{ marginTop: 22, color: 'var(--acc)' }}
             disabled={busy}
-            onClick={() => run(() => api(`/my/shop/menu/${existing.id}`, { method: 'DELETE' }), 'ลบเมนูแล้ว').then(() => nav('/seller/menu', { replace: true })).catch(() => undefined)}
+            onClick={() => window.confirm(`ลบเมนู “${existing.name}” ออกจากร้าน? ลบแล้วกู้คืนไม่ได้`) && run(() => api(`/my/shop/menu/${existing.id}`, { method: 'DELETE' }), 'ลบเมนูแล้ว').then(() => nav('/seller/menu', { replace: true })).catch(() => undefined)}
           >
             ลบเมนูนี้
           </button>
@@ -297,7 +302,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
       <PhotoCrop open={crop} onClose={() => setCrop(false)} kind="square" onDone={(blob, url) => setPhoto({ blob, url })} />
       <div className="foot">
         <button className="btn y" type="submit" form="amf" disabled={busy || !hasPhoto || !name.trim() || !priceOk}>
-          {busy ? 'กำลังบันทึก…' : !hasPhoto ? 'ใส่รูปเมนูก่อน' : !name.trim() || !priceOk ? 'ใส่ชื่อและราคาก่อน' : bannedMsg ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และบันทึก' : existing ? 'บันทึกการแก้ไข' : 'บันทึกและเปิดขาย'}
+          {busy ? 'กำลังบันทึก…' : !hasPhoto ? 'ใส่รูปเมนูก่อน' : !name.trim() ? 'ใส่ชื่อเมนูก่อน' : !priceOk ? priceMsg : bannedMsg ? 'ยืนยันว่าไม่ใช่ของห้ามขาย และบันทึก' : existing ? 'บันทึกการแก้ไข' : 'บันทึกและเปิดขาย'}
         </button>
       </div>
     </>

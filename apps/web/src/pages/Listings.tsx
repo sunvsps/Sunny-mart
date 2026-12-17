@@ -62,7 +62,10 @@ export function ListingPage() {
       <section className="pad">
         <h2>{l.title}</h2>
         <div className="price big"><Money satang={l.priceSatang} /></div>
-        <div className="note">{l.seller.nickname} · <span className="ok">✓ ลูกบ้าน ยืนยันเบอร์แล้ว</span></div>
+        <div className="note">
+          {l.seller.nickname}
+          {l.seller.verified && <> · <span className="ok">✓ ลูกบ้าน {l.seller.verified === 'phone' ? 'ยืนยันเบอร์แล้ว' : 'ยืนยันอีเมลแล้ว'}</span></>}
+        </div>
         {l.condition && <p className="note">สภาพสินค้า: {CONDITION_LABELS[l.condition]}</p>}
         {l.description && <p>{l.description}</p>}
         <p className="note">
