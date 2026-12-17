@@ -206,6 +206,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
    * inside the "deleted:" placeholder so the same number signing up again inherits its
    * unpaid strikes. Deletion is also refused for DELETE_COOLDOWN_DAYS after the last order,
    * so a buyer or seller cannot finish a deal and vanish before the other side can report.
+   * All of this is kept for 1 year after deletion (signup consent), then purged by runJobs.
    */
   app.post('/me/delete', { preHandler: app.authenticate }, async (req, reply) => {
     deleteMeBody.parse(req.body);

@@ -316,7 +316,7 @@ export function AccountSettingsPage() {
           <li>{L('ซ่อนชื่อ รูป อีเมล และพร้อมเพย์จากเพื่อนบ้าน', 'Hides your name, photo, email and PromptPay from neighbours')}</li>
           <li>{L('ปิดร้านทุกหมวดของคุณ', 'Closes all your shops')}</li>
           <li>{L('ออเดอร์ที่ค้างต้องจบก่อน และต้องรอ 7 วันหลังออเดอร์ล่าสุด', 'Open orders must finish, then wait 7 days after your last order')}</li>
-          <li>{L('เพื่อป้องกันมิจฉาชีพ ระบบเก็บเบอร์ ห้อง และประวัติการซื้อขายไว้ให้แอดมินตรวจสอบได้', 'To stop fraud, your phone, room and trade history are kept for admins to check')}</li>
+          <li>{L('เพื่อป้องกันมิจฉาชีพ ระบบเก็บเบอร์ ห้อง และประวัติการซื้อขายไว้ให้แอดมินตรวจสอบได้อีก 1 ปีตามที่ยินยอมตอนสมัคร', 'To stop fraud, your phone, room and trade history stay available to admins for 1 year, as agreed at signup')}</li>
         </ul>
         <label className="l" htmlFor="dc">
           {L('พิมพ์คำว่า ลบ เพื่อยืนยัน', 'Type DELETE to confirm')}

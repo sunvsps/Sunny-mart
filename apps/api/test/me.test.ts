@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { runJobs } from '../src/jobs.js';
 import { otpLogin, resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -103,6 +104,21 @@ describe('หน้า "ฉัน"', () => {
     expect((await seller.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('recent_orders');
     await ctx.db.order.update({ where: { id: order.id }, data: { endedAt: new Date(Date.now() - 8 * 86_400_000) } });
     expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).statusCode).toBe(204);
+  });
+
+  it('purges what was kept from a deleted profile 1 year after deletion', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่', 'A-909');
+    expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).statusCode).toBe(204);
+    const jobs = { db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log };
+    await ctx.db.user.update({ where: { id: u.me.id }, data: { deletedAt: new Date(Date.now() - 300 * 86_400_000) } });
+    expect((await runJobs(jobs)).deletedProfilesPurged).toBe(0);
+    expect((await ctx.db.user.findUniqueOrThrow({ where: { id: u.me.id } })).phoneEnc).toBeTruthy();
+    await ctx.db.user.update({ where: { id: u.me.id }, data: { deletedAt: new Date(Date.now() - 366 * 86_400_000) } });
+    const summary = await runJobs(jobs);
+    expect(summary.deletedProfilesPurged).toBe(1);
+    const row = await ctx.db.user.findUniqueOrThrow({ where: { id: u.me.id } });
+    expect(row).toMatchObject({ phoneEnc: null, phoneLast4: null, room: '', bankAccountEnc: null });
+    expect(row.phoneHash).toMatch(/^deleted:[0-9a-f-]{36}$/);
   });
 
   it('blocks profile deletion while a service booking is active', async () => {
