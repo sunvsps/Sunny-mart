@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { runJobs } from '../src/jobs.js';
 import { otpLogin, resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -62,6 +63,65 @@ describe('หน้า "ฉัน"', () => {
     await ctx.db.otpChallenge.deleteMany();
     const again = await otpLogin(ctx.app, '0811111111');
     expect(again.json().status).toBe('needs_profile');
+  });
+
+  it('keeps who they were for admins, and a re-signup with the same phone inherits unpaid strikes', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่', 'A-909');
+    expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).statusCode).toBe(204);
+    const row = await ctx.db.user.findUniqueOrThrow({ where: { id: u.me.id } });
+    expect(row).toMatchObject({ status: 'deleted', nickname: 'ผู้ใช้ที่ลบแล้ว', room: 'A-909' });
+    expect(row.phoneEnc).toBeTruthy();
+    const log = await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'user.delete_profile', targetId: u.me.id } });
+    expect(log.before).toMatchObject({ nickname: 'ซันนี่', room: 'A-909', building: 'A', phoneLast4: '1111' });
+
+    // Strikes survive deleting and signing up again.
+    await ctx.db.user.update({ where: { id: u.me.id }, data: { unpaidStrikes: 1 } });
+    await ctx.db.otpChallenge.deleteMany();
+    const again = await resident(ctx.app, '0811111111', 'ชื่อใหม่');
+    expect(again.me.id).not.toBe(u.me.id);
+    expect((await ctx.db.user.findUniqueOrThrow({ where: { id: again.me.id } })).unpaidStrikes).toBe(1);
+    // ...and block the next deletion until an admin clears them.
+    expect((await again.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('unpaid_strikes');
+
+    // Admin sees the deleted profile with its old name, searchable by that name.
+    const login = await ctx.app.inject({ method: 'POST', url: '/auth/admin/login', headers: { origin: 'http://localhost:5173' }, payload: { username: ctx.env.ADMIN_USERNAME, password: ctx.env.ADMIN_PASSWORD } });
+    const headers = { authorization: `Bearer ${login.json().accessToken}` };
+    const list = (await ctx.app.inject({ method: 'GET', url: `/admin/users?status=deleted&q=${encodeURIComponent('ซันนี่')}`, headers })).json();
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ id: u.me.id, status: 'deleted', formerNickname: 'ซันนี่' });
+    const detail = (await ctx.app.inject({ method: 'GET', url: `/admin/users/${u.me.id}`, headers })).json();
+    expect(detail).toMatchObject({ status: 'deleted', deletedProfile: { nickname: 'ซันนี่', room: 'A-909' }, recentOrders: [], recentSales: [] });
+    expect(detail.deletedAt).toBeTruthy();
+  });
+
+  it('waits 7 days after the last finished order before a profile can be deleted', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    const seller = await resident(ctx.app, '0822223333', 'คนขาย');
+    const listing = await ctx.db.listing.create({
+      data: { condoId: seller.me.condoId, sellerId: seller.me.id, kind: 'used', title: 'พัดลม', category: 'ของใช้', priceSatang: 5000 },
+    });
+    const order = await ctx.db.order.create({
+      data: { condoId: u.me.condoId, buyerId: u.me.id, listingId: listing.id, checkoutId: '00000000-0000-4000-8000-000000000001', status: 'completed', subtotalSatang: 5000, totalSatang: 5000, endedAt: new Date() },
+    });
+    expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('recent_orders');
+    expect((await seller.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('recent_orders');
+    await ctx.db.order.update({ where: { id: order.id }, data: { endedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).statusCode).toBe(204);
+  });
+
+  it('purges what was kept from a deleted profile 1 year after deletion', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่', 'A-909');
+    expect((await u.call('POST', '/me/delete', { confirm: 'ลบ' })).statusCode).toBe(204);
+    const jobs = { db: ctx.db, storage: ctx.storage, cipher: ctx.app.deps.cipher, log: ctx.app.log };
+    await ctx.db.user.update({ where: { id: u.me.id }, data: { deletedAt: new Date(Date.now() - 300 * 86_400_000) } });
+    expect((await runJobs(jobs)).deletedProfilesPurged).toBe(0);
+    expect((await ctx.db.user.findUniqueOrThrow({ where: { id: u.me.id } })).phoneEnc).toBeTruthy();
+    await ctx.db.user.update({ where: { id: u.me.id }, data: { deletedAt: new Date(Date.now() - 366 * 86_400_000) } });
+    const summary = await runJobs(jobs);
+    expect(summary.deletedProfilesPurged).toBe(1);
+    const row = await ctx.db.user.findUniqueOrThrow({ where: { id: u.me.id } });
+    expect(row).toMatchObject({ phoneEnc: null, phoneLast4: null, room: '', bankAccountEnc: null });
+    expect(row.phoneHash).toMatch(/^deleted:[0-9a-f-]{36}$/);
   });
 
   it('blocks profile deletion while a service booking is active', async () => {

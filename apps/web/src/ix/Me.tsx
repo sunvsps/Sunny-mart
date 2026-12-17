@@ -307,7 +307,7 @@ export function AccountSettingsPage() {
           <Ic n="trash" />
           <div className="b">
             {L('ลบโปรไฟล์', 'Delete profile')}
-            <small style={{ color: 'var(--mut)' }}>{L('ลบบัญชีและข้อมูลส่วนตัวถาวร', 'Permanently remove your account')}</small>
+            <small style={{ color: 'var(--mut)' }}>{L('ปิดบัญชีและซ่อนข้อมูลส่วนตัว', 'Close your account and hide your details')}</small>
           </div>
           <Ic n="chev" />
         </button>
@@ -316,9 +316,10 @@ export function AccountSettingsPage() {
       <Sheet open={del} onClose={() => setDel(false)}>
         <h2 style={{ color: 'var(--acc)' }}>{L('ลบโปรไฟล์ถาวร?', 'Delete profile permanently?')}</h2>
         <ul style={{ paddingLeft: 20, margin: '8px 0' }}>
-          <li>{L('ลบชื่อ รูป เบอร์ อีเมล และห้อง', 'Removes name, photo, phone, email, room')}</li>
+          <li>{L('ซ่อนชื่อ รูป อีเมล และพร้อมเพย์จากเพื่อนบ้าน', 'Hides your name, photo, email and PromptPay from neighbours')}</li>
           <li>{L('ปิดร้านทุกหมวดของคุณ', 'Closes all your shops')}</li>
-          <li>{L('ออเดอร์ที่ค้างต้องจบก่อนถึงลบได้', 'Open orders must finish first')}</li>
+          <li>{L('ออเดอร์ที่ค้างต้องจบก่อน และต้องรอ 7 วันหลังออเดอร์ล่าสุด', 'Open orders must finish, then wait 7 days after your last order')}</li>
+          <li>{L('เพื่อป้องกันมิจฉาชีพ ระบบเก็บเบอร์ ห้อง และประวัติการซื้อขายไว้ให้แอดมินตรวจสอบได้อีก 1 ปีตามที่ยินยอมตอนสมัคร', 'To stop fraud, your phone, room and trade history stay available to admins for 1 year, as agreed at signup')}</li>
         </ul>
         <label className="l" htmlFor="dc">
           {L('พิมพ์คำว่า ลบ เพื่อยืนยัน', 'Type DELETE to confirm')}

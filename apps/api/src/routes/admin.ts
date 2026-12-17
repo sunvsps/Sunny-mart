@@ -257,25 +257,46 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     building: z.enum(['all', 'A', 'B']).default('all'),
     role: z.enum(['all', 'member', 'admin']).default('all'),
   });
+  /** Ids of deleted profiles whose name before deletion contains q (from the user.delete_profile snapshot). */
+  const deletedIdsByFormerName = async (q: string) =>
+    (await db.auditLog.findMany({
+      where: { condoId: condo(), action: 'user.delete_profile', before: { path: ['nickname'], string_contains: q } },
+      select: { targetId: true },
+      take: 100,
+    })).flatMap((a) => (a.targetId ? [a.targetId] : []));
+
+  /** What each deleted profile looked like when it was deleted (kept 1 year, see /me/delete). */
+  const deletedSnapshots = async (ids: string[]) => {
+    const map = new Map<string, Record<string, unknown> & { nickname?: string }>();
+    if (!ids.length) return map;
+    const logs = await db.auditLog.findMany({ where: { action: 'user.delete_profile', targetType: 'user', targetId: { in: ids } }, orderBy: { at: 'desc' } });
+    for (const a of logs) if (a.targetId && !map.has(a.targetId) && a.before && typeof a.before === 'object') map.set(a.targetId, a.before as Record<string, unknown>);
+    return map;
+  };
+
   app.get('/admin/users', async (req) => {
     const { page, q, status, building, role } = userList.parse(req.query);
+    // Deleted profiles show "ผู้ใช้ที่ลบแล้ว", so also search the name they had (kept in the deletion snapshot).
+    const formerIds = q ? await deletedIdsByFormerName(q) : [];
     const where = {
       condoId: condo(),
       ...(status !== 'all' && { status }),
       ...(building !== 'all' && { building }),
       ...(role !== 'all' && { role }),
-      ...(q && { OR: [{ nickname: { contains: q, mode: 'insensitive' as const } }, { room: { contains: q, mode: 'insensitive' as const } }, ...(/^\d{4}$/.test(q) ? [{ phoneLast4: q }] : [])] }),
+      ...(q && { OR: [{ nickname: { contains: q, mode: 'insensitive' as const } }, { room: { contains: q, mode: 'insensitive' as const } }, ...(/^\d{4}$/.test(q) ? [{ phoneLast4: q }] : []), ...(formerIds.length ? [{ id: { in: formerIds } }] : [])] }),
     };
     const [rows, total] = await Promise.all([
       db.user.findMany({ where, orderBy: { createdAt: 'desc' }, ...paging(page), include: { shops: { select: { id: true, name: true } } } }),
       db.user.count({ where }),
     ]);
+    const snaps = await deletedSnapshots(rows.filter((u) => u.status === 'deleted').map((u) => u.id));
     return {
       total,
       pageSize: PAGE_SIZE,
       items: rows.map((u) => ({
         id: u.id, nickname: u.nickname, room: u.room, building: u.building, status: u.status, role: u.role,
         phoneMasked: u.phoneLast4 ? maskPhone(u.phoneLast4) : '—', unpaidStrikes: u.unpaidStrikes, shops: u.shops, createdAt: u.createdAt.toISOString(),
+        deletedAt: u.deletedAt?.toISOString() ?? null, formerNickname: snaps.get(u.id)?.nickname ?? null,
       })),
     };
   });
@@ -291,17 +312,22 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       },
     });
     if (!u) throw notFound();
-    const [recentOrders, reportsBy, history] = await Promise.all([
-      db.order.findMany({ where: { buyerId: id }, orderBy: { placedAt: 'desc' }, take: 10,
-        select: { id: true, number: true, status: true, placedAt: true, totalSatang: true, shop: { select: { name: true } }, listing: { select: { title: true } } } }),
+    const orderRow = { id: true, number: true, status: true, placedAt: true, totalSatang: true, shop: { select: { name: true } }, listing: { select: { title: true } }, _count: { select: { reports: true } } } as const;
+    const [recentOrders, recentSales, reportsBy, history, snaps] = await Promise.all([
+      db.order.findMany({ where: { buyerId: id }, orderBy: { placedAt: 'desc' }, take: 10, select: orderRow }),
+      db.order.findMany({ where: { OR: [{ shop: { ownerId: id } }, { listing: { sellerId: id } }] }, orderBy: { placedAt: 'desc' }, take: 10, select: orderRow }),
       db.report.findMany({ where: { reporterId: id }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, reason: true, status: true, createdAt: true } }),
       db.auditLog.findMany({ where: { targetType: 'user', targetId: id }, orderBy: { at: 'desc' }, take: 20 }),
+      deletedSnapshots(u.status === 'deleted' ? [id] : []),
     ]);
+    const withReports = <O extends { _count: { reports: number } }>({ _count, ...o }: O) => ({ ...o, reports: _count.reports });
     return {
       id: u.id, nickname: u.nickname, room: u.room, building: u.building, status: u.status, role: u.role,
       phoneMasked: u.phoneLast4 ? maskPhone(u.phoneLast4) : '—', email: u.email, emailVerified: !!u.emailVerifiedAt,
       lineLinked: !!u.lineSubject, unpaidStrikes: u.unpaidStrikes, createdAt: u.createdAt.toISOString(),
-      shops: u.shops, provider: u.provider, counts: u._count, recentOrders, reportsBy,
+      shops: u.shops, provider: u.provider, counts: u._count, reportsBy,
+      recentOrders: recentOrders.map(withReports), recentSales: recentSales.map(withReports),
+      deletedAt: u.deletedAt?.toISOString() ?? null, deletedProfile: snaps.get(id) ?? null,
       history: history.map((h) => ({ id: h.id.toString(), action: h.action, reason: h.reason, at: h.at.toISOString(), admin: (h.after as { adminUsername?: string } | null)?.adminUsername ?? null })),
     };
   });

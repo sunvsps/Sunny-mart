@@ -63,15 +63,25 @@ export function OrderPanel({ id, close }: { id: string; close: () => void }) {
 
 // ───── member ─────
 
+type TradeRow = { id: string; number: number; status: string; placedAt: string; totalSatang: number; shop: { name: string } | null; listing: { title: string } | null; reports: number };
+
 type UserDetail = {
   id: string; nickname: string; room: string; building: string; status: string; role: string; phoneMasked: string;
   email: string | null; emailVerified: boolean; lineLinked: boolean; unpaidStrikes: number; createdAt: string;
   shops: { id: string; name: string; status: string; suspendedAt: string | null }[]; provider: { id: string; name: string } | null;
   counts: { orders: number; listings: number; posts: number; reports: number; reviews: number };
-  recentOrders: { id: string; number: number; status: string; placedAt: string; totalSatang: number; shop: { name: string } | null; listing: { title: string } | null }[];
+  recentOrders: TradeRow[]; recentSales: TradeRow[];
+  deletedAt: string | null;
+  deletedProfile: { nickname?: string; room?: string; building?: string; phoneLast4?: string | null; email?: string | null; lineId?: string | null; promptpayId?: string | null;
+    bankName?: string | null; bankAccountName?: string | null; unpaidStrikes?: number; memberSince?: string } | null;
   reportsBy: { id: string; reason: string; status: string; createdAt: string }[];
   history: { id: string; action: string; reason: string | null; at: string; admin: string | null }[];
 };
+
+function TradeItem({ o }: { o: TradeRow }) {
+  const inspect = useInspect();
+  return <li><button className="admin-link" onClick={() => inspect('order', o.id)}>#{o.number}</button> {o.shop?.name ?? o.listing?.title} · {money(o.totalSatang)} · {when(o.placedAt)} <Pill status={o.status} />{o.reports > 0 && <span className="admin-pill bad">ร้องเรียน {o.reports}</span>}</li>;
+}
 
 export function UserPanel({ id, close }: { id: string; close: () => void }) {
   const { data, error, reload } = useApi<UserDetail>('/admin/users/' + id);
@@ -99,6 +109,18 @@ export function UserPanel({ id, close }: { id: string; close: () => void }) {
         <dt>ร้าน / บริการ</dt><dd>{data.shops.map((s) => <button key={s.id} className="admin-link" onClick={() => inspect('shop', s.id)}>{s.name}{s.suspendedAt && ' (ถูกระงับ)'}</button>)}{data.provider && <span> บริการ {data.provider.name}</span>}{!data.shops.length && !data.provider && '—'}</dd>
         <dt>กิจกรรม</dt><dd>สั่งซื้อ {data.counts.orders} · ประกาศ {data.counts.listings} · กระทู้ {data.counts.posts} · รีวิว {data.counts.reviews} · ร้องเรียน {data.counts.reports}</dd>
       </dl>
+      {data.status === 'deleted' && <>
+        <h3>ข้อมูลก่อนลบบัญชี{data.deletedAt && ` (ลบเมื่อ ${when(data.deletedAt)})`}</h3>
+        {data.deletedProfile ? <dl className="admin-facts">
+          <dt>ชื่อเดิม</dt><dd>{data.deletedProfile.nickname ?? '—'}</dd>
+          <dt>ห้อง</dt><dd>{data.deletedProfile.room ?? data.room} · อาคาร {data.deletedProfile.building ?? data.building}</dd>
+          <dt>เบอร์โทร</dt><dd>{data.deletedProfile.phoneLast4 ? `xxx-xxx-${data.deletedProfile.phoneLast4}` : '—'} <span className="admin-muted">(กด "ดูเบอร์เต็ม" ด้านบนได้)</span></dd>
+          <dt>อีเมล / LINE</dt><dd>{data.deletedProfile.email ?? '—'} · {data.deletedProfile.lineId ?? '—'}</dd>
+          <dt>บัญชีรับเงิน</dt><dd>{[data.deletedProfile.promptpayId && `พร้อมเพย์ ${data.deletedProfile.promptpayId}`, data.deletedProfile.bankName && `${data.deletedProfile.bankName} (${data.deletedProfile.bankAccountName ?? ''})`].filter(Boolean).join(' · ') || '—'}</dd>
+          <dt>ไม่จ่ายเงินตอนลบ</dt><dd>{data.deletedProfile.unpaidStrikes ?? 0} ครั้ง</dd>
+          {data.deletedProfile.memberSince && <><dt>เป็นสมาชิกตั้งแต่</dt><dd>{when(data.deletedProfile.memberSince)}</dd></>}
+        </dl> : <p className="admin-muted">ไม่มีข้อมูลก่อนลบ (ลบก่อนระบบเริ่มเก็บ หรือเกิน 1 ปีแล้ว)</p>}
+      </>}
       {data.status !== 'deleted' && <div className="admin-actions">
         <button className={`admin-btn ${suspend ? 'danger' : 'primary'}`} onClick={() => void adminAction(suspend ? `พักบัญชี ${data.nickname}` : `คืนสิทธิ์ ${data.nickname}`, `/admin/users/${data.id}/status`, { status: suspend ? 'suspended' : 'active' },
           { danger: suspend, confirm: suspend ? 'พักบัญชี' : 'คืนสิทธิ์', note: suspend ? 'ผู้ใช้จะถูกออกจากระบบทุกเครื่องทันที และร้าน/ประกาศของเขาจะไม่แสดง' : 'คืนสิทธิ์และล้างจำนวนครั้งที่ไม่จ่ายเงิน', ok: 'อัปเดตแล้ว' }).then(after)}>{suspend ? 'พักบัญชี' : 'คืนสิทธิ์'}</button>
@@ -106,7 +128,9 @@ export function UserPanel({ id, close }: { id: string; close: () => void }) {
           { note: 'ผู้รับแจ้งเตือนจะได้รับแจ้งในแอปเมื่อมีเรื่องร้องเรียนใหม่ และเห็นทางลัดไปหน้าแอดมิน แต่ยังต้องเข้าสู่ระบบด้วยบัญชีแอดมินเพื่อจัดการ', ok: 'อัปเดตแล้ว' }).then(after)}>{data.role === 'admin' ? 'เลิกรับแจ้งเตือนแอดมิน' : 'ตั้งเป็นผู้รับแจ้งเตือนแอดมิน'}</button>}
       </div>}
       <h3>ออเดอร์ล่าสุดที่สั่ง</h3>
-      {data.recentOrders.length ? <ul className="admin-list">{data.recentOrders.map((o) => <li key={o.id}><button className="admin-link" onClick={() => inspect('order', o.id)}>#{o.number}</button> {o.shop?.name ?? o.listing?.title} · {money(o.totalSatang)} <Pill status={o.status} /></li>)}</ul> : <p className="admin-muted">ยังไม่เคยสั่ง</p>}
+      {data.recentOrders.length ? <ul className="admin-list">{data.recentOrders.map((o) => <TradeItem key={o.id} o={o} />)}</ul> : <p className="admin-muted">ยังไม่เคยสั่ง</p>}
+      <h3>ออเดอร์ล่าสุดที่ขาย</h3>
+      {data.recentSales.length ? <ul className="admin-list">{data.recentSales.map((o) => <TradeItem key={o.id} o={o} />)}</ul> : <p className="admin-muted">ยังไม่เคยขาย</p>}
       <h3>เรื่องที่เขาร้องเรียน</h3>
       {data.reportsBy.length ? <ul className="admin-list">{data.reportsBy.map((r) => <li key={r.id}>{reportReason(r.reason)} · {when(r.createdAt)} <ReportStatus status={r.status} /></li>)}</ul> : <p className="admin-muted">ไม่มี</p>}
       <h3>ประวัติที่แอดมินและระบบทำกับบัญชีนี้</h3>

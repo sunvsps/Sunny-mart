@@ -169,19 +169,19 @@ export function ReportsTab({ initialFilter }: { initialFilter: string }) {
 
 // ───── members ─────
 
-type UserRow = { id: string; nickname: string; room: string; building: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[]; createdAt: string };
+type UserRow = { id: string; nickname: string; room: string; building: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[]; createdAt: string; deletedAt: string | null; formerNickname: string | null };
 
 export function UsersTab() {
   const list = usePagedList<UserRow>('/admin/users', { status: 'all', building: 'all' });
   const inspect = useInspect();
   return <section className="admin-panel">
-    <div className="admin-tools"><SearchBox value={list.q} onChange={list.setQ} placeholder="ค้นหาชื่อเล่น เลขห้อง หรือเบอร์ 4 ตัวท้าย" />
+    <div className="admin-tools"><SearchBox value={list.q} onChange={list.setQ} placeholder="ค้นหาชื่อเล่น (รวมชื่อเดิมของบัญชีที่ลบ) เลขห้อง หรือเบอร์ 4 ตัวท้าย" />
       <select aria-label="สถานะบัญชี" value={list.filters.status} onChange={(e) => list.setFilter('status', e.target.value)}><option value="all">ทุกสถานะ</option><option value="active">ใช้งาน</option><option value="suspended">พักบัญชี</option><option value="deleted">ลบบัญชีแล้ว</option></select>
       <select aria-label="อาคาร" value={list.filters.building} onChange={(e) => list.setFilter('building', e.target.value)}><option value="all">ทุกอาคาร</option><option value="A">อาคาร A</option><option value="B">อาคาร B</option></select></div>
     {list.error ? <ErrorLine error={list.error} reload={list.reload} /> : !list.data ? <Loading /> : <>
       <DataTable headers={['ชื่อเล่น', 'ห้อง', 'เบอร์', 'สถานะ', 'ร้าน', 'ไม่จ่ายเงิน', 'สมัครเมื่อ']} rows={list.data.items.map((u) => ({
         key: u.id,
-        cells: [<button className="admin-link" onClick={() => inspect('user', u.id)}>{u.nickname}</button>, `${u.room} · ${u.building}`, u.phoneMasked,
+        cells: [<><button className="admin-link" onClick={() => inspect('user', u.id)}>{u.formerNickname ?? u.nickname}</button>{u.deletedAt && <><br /><span className="admin-muted">ลบบัญชีเมื่อ {when(u.deletedAt)}</span></>}</>, `${u.room} · ${u.building}`, u.phoneMasked,
           <><UserStatus status={u.status} />{u.role === 'admin' && <span className="admin-pill ok">แจ้งเตือนแอดมิน</span>}</>, u.shops.map((s) => s.name).join(', ') || '—', u.unpaidStrikes || '—', when(u.createdAt)],
       }))} />
       <Pager page={list.page} total={list.data.total} pageSize={list.data.pageSize} setPage={list.setPage} />
