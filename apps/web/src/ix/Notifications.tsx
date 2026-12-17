@@ -5,6 +5,7 @@ import { markAllNotificationsRead, markNotificationRead, reloadNotifications, us
 import { useLang } from '../lib/lang';
 import { Ic, type IcName } from './icons';
 import { Bar, Ix, MainFooter } from './kit';
+import { PushPrompt } from './NotificationSettings';
 
 const TZ = 'Asia/Bangkok';
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ });
@@ -67,6 +68,7 @@ export function NotificationsPage() {
           </button>
         ) : undefined}
       />
+      <PushPrompt />
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
           {L('ทั้งหมด', 'All')}

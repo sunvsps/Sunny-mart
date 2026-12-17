@@ -2,7 +2,7 @@ import { bookingBody, commentBody, postBody, serviceShopBody } from '@sunnymart/
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { notify } from '../lib/notifications.js';
+import { notify, sendPush } from '../lib/notifications.js';
 import { audit } from '../lib/audit.js';
 import { MIME_BY_EXT } from '../lib/storage.js';
 import { readImageUpload } from '../lib/upload.js';
@@ -44,7 +44,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const { packageId, startAt, note } = bookingBody.parse(req.body);
     const { id: buyerId, condoId } = req.user!;
     if (startAt <= new Date()) throw badRequest('past', 'เลือกเวลาในอนาคต');
-    return db.$transaction(async (tx) => {
+    const { booking, row } = await db.$transaction(async (tx) => {
       const p = await tx.servicePackage.findFirst({
         where: { id: packageId, provider: { owner: { condoId, status: 'active' } } },
         include: { provider: true },
@@ -57,9 +57,11 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
       if (await tx.booking.findFirst({ where: { providerId, status: { in: ['pending', 'confirmed'] }, startAt: { lt: endAt }, endAt: { gt: startAt } } }))
         throw conflict('occupied', 'ช่วงเวลานี้มีคนจองแล้ว');
       const booking = await tx.booking.create({ data: { providerId, buyerId, priceSatang, minutes, packageName, startAt, endAt, note }, include: bookingInclude });
-      await notify(tx, { userId: p.provider.ownerId, kind: 'booking_new', title: 'มีคำขอจองบริการใหม่', body: packageName + ' มีลูกบ้านส่งคำขอจอง', href: '/svc/mine' });
-      return booking;
+      const row = await notify(tx, { userId: p.provider.ownerId, kind: 'booking_new', title: 'มีคำขอจองบริการใหม่', body: packageName + ' มีลูกบ้านส่งคำขอจอง', href: '/svc/mine' });
+      return { booking, row };
     });
+    sendPush(row);
+    return booking;
   });
   app.get('/my/bookings', async (req) => {
     const { scope } = z.object({ scope: z.enum(['buyer', 'seller']) }).parse(req.query);
@@ -316,8 +318,13 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const title = `${from} · ${t.about}`;
     const body = preview.length > 80 ? `${preview.slice(0, 78)}…` : preview;
     const open = await db.notification.findFirst({ where: { userId: to, kind: 'chat_message', href, readAt: null } });
-    if (open) await db.notification.update({ where: { id: open.id }, data: { title, body, createdAt: new Date() } });
-    else await notify(db, { userId: to, kind: 'chat_message', title, body, href });
+    if (open) {
+      // The bell keeps one entry per conversation, but each message still reaches the phone;
+      // messages within a minute of the last one replace it without ringing again.
+      const rangRecently = Date.now() - open.createdAt.getTime() < 60_000;
+      const row = await db.notification.update({ where: { id: open.id }, data: { title, body, createdAt: new Date() } });
+      sendPush(row, { renotify: !rangRecently });
+    } else await notify(db, { userId: to, kind: 'chat_message', title, body, href });
   }
 
   app.post('/threads/:id', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

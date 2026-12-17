@@ -97,6 +97,7 @@ model User {
   auditLogs     AuditLog[]
   sessions      Session[]
   notifications Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@index([condoId])
   @@map("users")
@@ -682,6 +683,21 @@ model Report {
   @@index([status])
   @@index([reporterId, createdAt])
   @@map("reports")
+}
+
+/// A browser or installed web app that receives Web Push for a user (one row per device and browser).
+model PushSubscription {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid @map("user_id")
+  /// Push service URL; unique per browser install.
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model Notification {
