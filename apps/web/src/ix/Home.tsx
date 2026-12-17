@@ -132,7 +132,7 @@ export function HomePage() {
       <header className="top">
         <div className="r">
           <div className="home-brand">
-            <div className="logo">{L('ตลาดลูกบ้าน', 'Talad Lukbaan')}</div>
+            <div className="logo">{L('ตลาดลูกบ้าน', 'Talat Luk Baan')}</div>
             <small>Life Sathorn Sierra Condo</small>
           </div>
           <div className="home-header-actions">
