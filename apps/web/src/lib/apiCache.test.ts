@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearApiCache, fetchShared, readCache, subscribeCache, writeCache } from './apiCache';
+import { clearApiCache, dropCache, fetchShared, readCache, subscribeCache, writeCache } from './apiCache';
 
 const deferred = <T,>() => {
   let resolve!: (v: T) => void;
@@ -69,6 +69,25 @@ describe('apiCache', () => {
     await p;
     expect(readCache('/x')).toBeUndefined();
     expect(readCache('/y')).toBeUndefined();
+  });
+
+  it('drops matching paths after a change, and ignores answers requested before it', async () => {
+    writeCache('/posts?sort=new', ['old']);
+    writeCache('/posts/1', 'old post');
+    writeCache('/shops', 'keep');
+    const req = deferred<string>();
+    const p = fetchShared('/posts/2', () => req.promise);
+    await new Promise((r) => setTimeout(r, 2));
+    dropCache((path) => path.startsWith('/posts'));
+    req.resolve('from before the change');
+    await p;
+    expect(readCache('/posts?sort=new')).toBeUndefined();
+    expect(readCache('/posts/1')).toBeUndefined();
+    expect(readCache('/posts/2')).toBeUndefined();
+    expect(readCache('/shops')?.data).toBe('keep');
+    await new Promise((r) => setTimeout(r, 2));
+    await fetchShared('/posts/2', async () => 'fresh');
+    expect(readCache('/posts/2')?.data).toBe('fresh');
   });
 
   it('forgets the least recently used paths past its limit', () => {

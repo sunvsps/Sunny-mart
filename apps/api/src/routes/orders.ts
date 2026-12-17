@@ -651,7 +651,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       .parse(req.body);
     if (body.orderId) await loadOrder(req, body.orderId);
     if (body.listingId && !(await db.listing.findFirst({ where: { id: body.listingId, condoId: req.user!.condoId } }))) throw notFound();
-    if (body.postId && !(await db.post.findFirst({ where: { id: body.postId, author: { condoId: req.user!.condoId } } }))) throw notFound();
+    if (body.postId && !(await db.post.findFirst({ where: { id: body.postId, deletedAt: null, author: { condoId: req.user!.condoId } } }))) throw notFound();
     if (body.bookingId && !(await db.booking.findFirst({ where: { id: body.bookingId, OR: [{ buyerId: req.user!.id }, { provider: { ownerId: req.user!.id } }] } }))) throw notFound();
     const report = await db.report.create({
       data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, postId: body.postId ?? null, bookingId: body.bookingId ?? null, reason: body.reason, detail: body.detail ?? null },
