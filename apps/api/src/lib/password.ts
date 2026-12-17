@@ -1,10 +1,11 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '@sunnymart/shared';
+import { strongPassword } from '@sunnymart/shared';
 const options = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
 const derive = (password: string, salt: string) => new Promise<Buffer>((resolve, reject) => {
   scrypt(password, salt, 64, options, (error, hash) => error ? reject(error) : resolve(hash));
 });
-export const validPassword = (password: string) => password.length >= PASSWORD_MIN_LENGTH && password.length <= PASSWORD_MAX_LENGTH;
+/** New passwords only: login still accepts older, shorter passwords. */
+export const validPassword = (password: string) => strongPassword(password);
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16).toString('hex');

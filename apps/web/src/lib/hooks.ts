@@ -64,6 +64,15 @@ export const setToastImpl = (fn: ToastFn) => {
   toastImpl = fn;
 };
 
+/** A tappable heads-up for something that changed while the app was open (order steps, payments, notifications). */
+export type Notice = { title: string; body?: string; href?: string; onOpen?: () => void };
+type NoticeFn = (n: Notice) => void;
+let noticeImpl: NoticeFn = () => {};
+export const notice: NoticeFn = (n) => noticeImpl(n);
+export const setNoticeImpl = (fn: NoticeFn) => {
+  noticeImpl = fn;
+};
+
 /** Re-render every `ms` (countdowns). */
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());

@@ -6,6 +6,7 @@ import { IconBack, IconPlus, IconX } from '../components/icons';
 import { ErrorBox, Img } from '../components/ui';
 import { useCart } from '../lib/cart';
 import { toast, useApi } from '../lib/hooks';
+import { ShareButton } from '../components/ShareButton';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { PhotoViewer } from '../ix/kit';
@@ -102,6 +103,8 @@ export function ShopPage() {
           <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
             <IconBack />
           </button>
+          <span style={{ flex: 1 }} />
+          <ShareButton title={shop.name} path={`/shop/${shop.id}`} />
         </div>
         <div className="shead">
           <Img src={shop.photoUrl ?? shop.menu[0]?.photoUrl ?? null} alt="" className="hero" />
@@ -229,6 +232,7 @@ export function ShopPage() {
 
       {picked && (
         <ItemSheet
+          shopId={shop.id}
           item={picked}
           onClose={() => setPicked(null)}
           onAdd={(line) => {
@@ -314,7 +318,7 @@ function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
 type Line = { itemId: string; name: string; photoUrl: string; qty: number; optionIds: string[]; optionLabels: string[]; unitSatang: number; note: string };
 
 /** Dish sheet with option groups (prototype `sheet`). */
-function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
+function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
@@ -331,7 +335,7 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
 
   return (
     <div className="shade item-shade">
-      <div className="sheet item-full" role="dialog" aria-modal="true" aria-label={item.name}>
+      <div className="sheet item-sheet" role="dialog" aria-modal="true" aria-label={item.name}>
         {item.photoUrl ? (
           <button type="button" className="hero-btn" onClick={() => setViewing(true)} aria-label={`ดูรูป ${item.name} เต็มจอ`}>
             <Img src={item.photoUrl} alt={item.name} className="hero" />
@@ -341,12 +345,16 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
         <button className="ib x" aria-label="ปิด" onClick={onClose}>
           <IconX />
         </button>
-        <div className="pad">
+        <ShareButton className="ib x item-share" title={item.name} path={`/shop/${shopId}?item=${item.id}`} />
+        <div className="item-head">
           <div className="kv">
             <h2 style={{ margin: 0, fontSize: 21 }}>{item.name}</h2>
             <b style={{ fontSize: 21 }}>{item.priceSatang / 100}</b>
           </div>
+          {item.optionGroups.some((g) => g.options.some((o) => o.extraSatang > 0)) && <p className="meta item-from">ราคาเริ่มต้น</p>}
           {item.description && <p className="meta" style={{ margin: '6px 0 0' }}>{item.description}</p>}
+        </div>
+        <div className="pad">
           {item.optionGroups.map((g) => {
             const done = !!sel[g.id]?.length;
             return (
@@ -354,9 +362,9 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
                 <div className="kv" style={{ marginTop: 14, alignItems: 'center' }}>
                   <b>{g.name}</b>
                   {g.required ? (
-                    <span className={done ? 'meta' : 'reqp'}>{done ? '✓ เลือกแล้ว' : g.multi ? 'ต้องเลือก' : 'ต้องเลือก 1'}</span>
+                    <span className={done ? 'reqp done' : 'reqp'}>{done && '✓ '}{g.multi ? 'เลือกอย่างน้อย 1' : 'เลือก 1'}</span>
                   ) : (
-                    <span className="meta">{g.multi ? 'เลือกได้หลายอย่าง · ' : ''}ไม่บังคับ</span>
+                    <span className="meta">ไม่จำเป็นต้องระบุ{g.multi ? '' : ', สูงสุด 1'}</span>
                   )}
                 </div>
                 {g.options.map((o) => {
@@ -367,6 +375,10 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
                         type={g.multi ? 'checkbox' : 'radio'}
                         name={g.id}
                         checked={on}
+                        onClick={() => {
+                          // An optional single choice can be tapped again to clear it.
+                          if (!g.multi && !g.required && on) setSel((s) => ({ ...s, [g.id]: [] }));
+                        }}
                         onChange={() =>
                           setSel((s) => ({
                             ...s,
@@ -405,7 +417,7 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
               onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() })
             }
           >
-            {missing.length ? `เลือก${missing[0]!.name}ก่อน` : `เพิ่มลงตะกร้า · ${formatBaht(unit * qty)}`}
+            เพิ่มลงตะกร้า · {formatBaht(unit * qty)}
           </button>
         </div>
       </div>

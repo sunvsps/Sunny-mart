@@ -9,15 +9,16 @@ export function ActiveBanner({ orders }: { orders: OrderDto[] }) {
   const rank = (o: OrderDto) => (o.payRequestedAt && o.payment?.status !== 'confirmed' ? 0 : o.status === 'dropped' ? 1 : o.status === 'accepted' ? 2 : 3);
   const sorted = [...orders].sort((a, b) => rank(a) - rank(b));
   const o = sorted[0]!;
+  const who = o.listing && !o.shop ? 'ผู้ขาย' : 'ร้าน';
   const msg =
     rank(o) === 0
       ? o.payment?.status === 'slip_uploaded'
-        ? 'รอร้านยืนยันรับเงิน'
-        : 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย'
+        ? `รอ${who}ยืนยันรับเงิน`
+        : who === 'ผู้ขาย' ? 'ได้ของแล้ว จ่ายเงินได้เลย' : 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย'
       : o.status === 'accepted'
-        ? 'ร้านกำลังเตรียมของ'
+        ? who === 'ผู้ขาย' ? 'ผู้ขายรับออเดอร์แล้ว' : 'ร้านกำลังเตรียมของ'
         : o.status === 'pending'
-          ? 'รอร้านยืนยัน'
+          ? `รอ${who}ยืนยัน`
           : orderHeadline(o).text;
   return (
     <Link className="ab" to={`/order/${o.id}`}>

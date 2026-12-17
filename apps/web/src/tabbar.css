@@ -1,9 +1,9 @@
 /* Bottom nav (TabBar), design A: outline icons, the chosen tab gets a solid
  * icon on a soft pill that grows out from the middle. Shared by .ix and .fx pages. */
-:is(.ix,.fx) .nav.tabbar{--tab-pill:var(--mint,#d8f3e6);--tab-on:var(--brand-deep,#08734f);display:grid;gap:0;padding:6px 4px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+:is(.ix,.fx) .nav.tabbar{--tab-pill:var(--brand-deep,#08734f);--tab-on:#fff;display:grid;gap:0;padding:6px 4px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
 :is(.ix,.fx) .nav.tabbar button{position:relative;min-width:0;min-height:56px;border:0;background:none;padding:4px 0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;color:var(--mut);font:500 12px/1.2 Prompt,Sarabun,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease}
 :is(.ix,.fx) .nav.tabbar button:active{transform:scale(.9)}
-:is(.ix,.fx) .nav.tabbar button.on{color:var(--ink);font-weight:600}
+:is(.ix,.fx) .nav.tabbar button.on{color:var(--brand-deep,#08734f);font-weight:600}
 :is(.ix,.fx) .nav.tabbar button:focus-visible{outline:3px solid var(--brand);outline-offset:-2px;border-radius:14px}
 :is(.ix,.fx) .nav.tabbar .tb-i{position:relative;display:grid;place-items:center;width:56px;height:32px}
 :is(.ix,.fx) .nav.tabbar .tb-i::before{content:'';position:absolute;inset:0;border-radius:999px;background:var(--tab-pill);opacity:0;transform:scaleX(.3);transition:transform .28s cubic-bezier(.2,.9,.3,1.2),opacity .2s}
@@ -32,3 +32,9 @@ body:has(.nav.tabbar):has(.fx :is(.foot,.cartbar)) .fx{padding-bottom:calc(150px
 :is(.fx,.ix) .empty-state b{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
 :is(.fx,.ix) .empty-state .meta{max-width:260px;line-height:1.5}
 :is(.fx,.ix) .empty-state .btn{width:auto;margin-top:10px;padding:11px 22px}
+/* Order lists with nothing in them yet: one calm picture in the middle of the page. */
+:is(.fx,.ix) .empty-orders{min-height:calc(100vh - 240px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:24px 28px}
+:is(.fx,.ix) .empty-orders-art{width:min(220px,60%);height:auto;margin-bottom:18px}
+:is(.fx,.ix) .empty-orders b{font:700 21px/1.35 Prompt,Sarabun,sans-serif;color:var(--ink)}
+:is(.fx,.ix) .empty-orders p{margin:0;max-width:300px;text-wrap:balance;color:var(--mut);font-size:15px}
+:is(.fx,.ix) .empty-orders .empty-orders-go{width:auto;margin-top:18px;padding:10px 22px;display:inline-flex}

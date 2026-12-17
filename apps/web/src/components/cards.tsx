@@ -64,8 +64,8 @@ export function ShopCard({ shop }: { shop: ShopCardDto }) {
           {shop.topItems.map((i) => (
             <div key={i.id}>
               <Img src={i.photoUrl} alt={i.name} className="d" />
-              <div>{i.name}</div>
-              <b>{formatBaht(i.priceSatang)}</b>
+              <b className="mini-price">{formatBaht(i.priceSatang)}</b>
+              <div className="mini-name">{i.name}</div>
             </div>
           ))}
         </div>
@@ -130,7 +130,7 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
       </div>
       {m === 'now' ? (
         now.length ? (
-          now.map((s) => <ShopCard key={s.id} shop={s} />)
+          <div className="shop-list">{now.map((s) => <ShopCard key={s.id} shop={s} />)}</div>
         ) : (
           <div className="empty">{L('ตอนนี้ไม่มีร้านที่สั่งได้เลย', 'No shops available now')}</div>
         )
@@ -139,9 +139,9 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
           <p className="meta" style={{ margin: '0 0 10px' }}>
             สั่งก่อนเวลาปิดรับ ร้านทำและส่งพร้อมกันตามรอบ จ่ายเงินหลังได้ของ
           </p>
-          {rd.map((s) => (
+          <div className="shop-list">{rd.map((s) => (
             <RoundCard key={s.id} shop={s} />
-          ))}
+          ))}</div>
         </>
       ) : (
         <div className="empty">{L('ยังไม่มีรอบส่งที่เปิดรับ', 'No open rounds')}</div>

@@ -1,4 +1,4 @@
-import { formatBaht, formatThaiTime, type ListingDto, type ShopCardDto } from '@sunnymart/shared';
+import { formatBaht, formatThaiTime, type ListingDto, type OrderDto, type Paged, type ShopCardDto } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
@@ -7,9 +7,11 @@ import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
+import { ActiveBanner } from '../pages/Home';
 import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
+import { BellLink } from '../components/ui';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -91,7 +93,7 @@ export function HomePage() {
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
-  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
+  const active = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&pageSize=10' : null, { pollMs: 20_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
@@ -134,10 +136,7 @@ export function HomePage() {
           </div>
           <div className="home-header-actions">
             {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
-            <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
-              <Ic n="bell" />
-              {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>}
+            <BellLink />}
           </div>
         </div>
         <form
@@ -152,6 +151,7 @@ export function HomePage() {
           {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
+      <ActiveBanner orders={active.data?.items ?? []} />
       {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
