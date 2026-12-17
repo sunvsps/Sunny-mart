@@ -307,13 +307,13 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
   // ───── seller actions ─────
 
-  /** UC-06: accept with a prep time (10–45 min) so the buyer sees when to expect it. */
+  /** UC-06: accept in one tap. A prep time is optional (older clients still send one). */
   app.post('/orders/:id/accept', async (req) => {
     const o = await asSeller(req);
-    const { prepMinutes } = z.object({ prepMinutes: z.number().int().min(5).max(120) }).parse(req.body);
+    const { prepMinutes } = z.object({ prepMinutes: z.number().int().min(5).max(120).nullish() }).parse(req.body ?? {});
     if (o.status !== 'pending') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้รอรับแล้ว');
     await db.$transaction(async (tx) => {
-      const accepted = await tx.order.updateMany({ where: { id: o.id, status: 'pending' }, data: { status: 'accepted', acceptedAt: new Date(), prepMinutes } });
+      const accepted = await tx.order.updateMany({ where: { id: o.id, status: 'pending' }, data: { status: 'accepted', acceptedAt: new Date(), prepMinutes: prepMinutes ?? null } });
       if (!accepted.count) throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้รอรับแล้ว');
       if (o.listingId) {
         const qty = o.items.reduce((s, i) => s + i.qty, 0);

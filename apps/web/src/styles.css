@@ -708,4 +708,8 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .line-banner span{flex:1}
 .line-banner a{padding:6px 12px;border-radius:999px;background:#fff;color:#06c755;font-weight:600;text-decoration:none;white-space:nowrap}
 .line-banner button{border:0;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
-.fx .qrow i{color:var(--brand-deep)}.fx .qrow i svg{width:26px;height:26px}.fx .qrow i svg[fill=currentColor]{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+/* Shop hub: calm, one status button, one summary card, three small tools. */
+.fx .hub-top{padding-bottom:14px}.fx .hub-top .stbar{margin-top:12px}.fx .stbar .stsub{display:block;font:400 12px Sarabun;color:var(--mut)}.fx .stbar .stchg{color:var(--brand-deep);font-size:14px}
+.fx .hub-sum{display:grid;grid-template-columns:1fr 1fr 1fr 18px;align-items:center;gap:8px;margin:14px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:var(--ink)}.fx .hub-sum small{display:block;font:400 12.5px Sarabun;color:var(--mut)}.fx .hub-sum b{font:700 18px Prompt}.fx .hub-sum b.due{color:var(--acc)}.fx .hub-sum svg{width:18px;height:18px;color:var(--mut)}
+.fx .hub-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 16px 4px}.fx .hub-tools a,.fx .hub-tools button{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;font:600 14px Prompt;color:var(--ink);cursor:pointer;padding:0 6px;white-space:nowrap}.fx .hub-tools svg{width:18px;height:18px;color:var(--brand-deep);flex:none}.fx .hub-tools em{font:600 11px Sarabun;font-style:normal;background:#ffe3d9;color:var(--acc);border-radius:999px;padding:1px 6px}
+.fx .hc-accept{width:100%;margin-top:10px}.fx .sheet-mode{margin:4px 0 12px;background:var(--soft)}.fx .sheet-pick{border:1px solid var(--line)}
