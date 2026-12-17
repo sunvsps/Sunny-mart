@@ -431,16 +431,22 @@
 .ix .topic-comment>p{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
 .ix .topic-comment .post-photos img{width:88px;height:88px}
 .ix .topic-empty{color:var(--mut);font-size:14px;padding:18px 4px}
-.ix .topic-reply-composer{position:fixed;z-index:25;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;display:flex;align-items:flex-start;gap:9px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 18px #202c2710}
-.ix .topic-reply-composer>.av{margin-top:2px}
-.ix .topic-reply-controls{flex:1;min-width:0;border:1px solid var(--line);border-radius:18px;padding:5px 7px 5px 12px;background:#fafafa}
-.ix .topic-reply-controls textarea{display:block;width:100%;min-height:34px;max-height:100px;resize:vertical;border:0;background:transparent;padding:6px 0;font-size:15px;line-height:1.45;outline:none}
-.ix .topic-reply-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ix .topic-photo-button{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f0f2f5;font-size:17px;cursor:pointer}
-.ix .topic-reply-actions button{border:0;border-radius:999px;background:var(--brand);color:#10251b;font:600 14px Prompt;padding:6px 16px;min-width:76px;min-height:34px;cursor:pointer}
-.ix .topic-reply-actions button:disabled{opacity:.48;cursor:default}
-.ix .topic-reply-controls .post-photos{margin:4px 0}
-.ix .topic-reply-controls .post-photos img{width:52px;height:52px}
+.ix .topic-reply-composer{position:fixed;z-index:25;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;display:flex;flex-direction:column;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.ix .topic-reply-composer .thread-target{margin:0 4px}
+.ix .reply-row{display:flex;align-items:flex-end;gap:8px}
+.ix .reply-row textarea{flex:1;min-width:0;height:44px;min-height:44px;max-height:110px;resize:none;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;font-size:15.5px;line-height:1.4;background:#f5f8f6;color:var(--ink);outline:none;overflow-y:auto}
+.ix .reply-row textarea:focus{border-color:var(--brand)}
+.ix .reply-attach,.ix .reply-send{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:0;padding:0;cursor:pointer}
+.ix .reply-attach{background:#f0f4f2;color:var(--mut)}
+.ix .reply-attach svg{width:22px;height:22px}
+.ix .reply-send{background:var(--brand-deep);color:#fff}
+.ix .reply-send svg{width:20px;height:20px}
+.ix .reply-send:disabled{background:#cfe0d7;cursor:default}
+.ix .reply-previews{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 0 54px}
+.ix .reply-previews span{position:relative;flex:none}
+.ix .reply-previews img{width:56px;height:56px;object-fit:cover;border-radius:10px}
+.ix .reply-previews button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:#fff;font:600 13px/1 sans-serif;display:grid;place-items:center;padding:0;cursor:pointer}
+.ix .post-photo{flex:none;padding:0;border:0;background:none;border-radius:12px;cursor:zoom-in}
 .ix .topic-loading{min-height:280px}
 .ix .topic-loading i{display:block;height:22px;border-radius:10px;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:topic-shimmer 1.25s ease-in-out infinite}
 .ix .topic-loading i:first-child{height:180px;border-radius:18px}
@@ -536,7 +542,7 @@
 .ix .top .search input{color:var(--ink)}
 .ix .account-brand small,.ix .home-page .home-brand small{color:#123e2b}
 .ix .nav button.on svg,.ix .lang button.on,.ix .btn.y{color:#10251b}
-.ix .btn.y:active,.ix .topic-reply-actions button:active{background:var(--brand-deep);color:#fff}
+.ix .btn.y:active{background:var(--brand-deep);color:#fff}
 .ix .chip.on,.ix .seg button.on{background:var(--mint);border-color:var(--brand-deep);color:var(--brand-deep)}
 .ix .t1{background:var(--mint)}
 .ix .t1 span,.ix .qt .t1 span{color:var(--brand-deep)}
