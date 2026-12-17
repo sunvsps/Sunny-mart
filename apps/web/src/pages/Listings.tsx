@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, Img, Loading, Money, TopBar } from '../components/ui';
 import { ApiFailure, api, apiUrl, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useAction, useApi } from '../lib/hooks';
+import { confirmDialog, useAction, useApi } from '../lib/hooks';
 import { useAskPhoneOnOpen } from '../components/PhoneVerify';
 import { Bar, Ix, PhotoCrop } from '../ix/kit';
 
@@ -357,8 +357,8 @@ export function SellEditPage() {
       {bannedMsg && <div className="ban">{bannedMsg}</div>}
       <button className="btn y" disabled={busy || !valid || listing.status !== 'active'} onClick={() => void save()}>{busy ? 'กำลังบันทึก…' : bannedMsg ? 'ยืนยันและบันทึก' : 'บันทึกการแก้ไข'}</button>
       {listing.status === 'active' && <>
-        <button className="btn g" style={{ marginTop: 10 }} disabled={busy} onClick={() => {
-          if (!window.confirm(`ปิดการขาย “${listing.title}” ใช่ไหม? ประกาศจะไม่แสดงให้คนอื่นสั่งซื้ออีก`)) return;
+        <button className="btn g" style={{ marginTop: 10 }} disabled={busy} onClick={async () => {
+          if (!(await confirmDialog({ title: 'ปิดการขายประกาศนี้?', message: `“${listing.title}” จะไม่แสดงให้คนอื่นสั่งซื้ออีก`, confirmText: 'ปิดการขาย', cancelText: 'ยังไม่ปิด' }))) return;
           void run(async () => { await api(`/my/listings/${listing.id}/status`, { method: 'PUT', body: { status: 'sold' } }); nav('/market/mine', { replace: true }); }, 'ปิดการขายแล้ว').catch(() => undefined);
         }}>ปิดการขาย</button>
         <p className="meta" style={{ textAlign: 'center' }}>ใช้เมื่อขายของชิ้นนี้ไปแล้วนอกแอป ประกาศจะย้ายไปอยู่ในแท็บ “สำเร็จ”</p>

@@ -4,7 +4,7 @@ import { Suspense, lazy, useEffect, useRef, type ComponentType } from 'react';
 import { api } from './lib/api';
 import { buyerStepNotices, chatNotices, finishedNotice, notificationNotices, sellerNewNotices, sellerSlipNotices } from './lib/liveNotices';
 import { markNotificationRead, reloadNotifications, setNotifications, type NotificationRow } from './lib/inbox';
-import { BottomNav, Loading, NoticeToaster, Toaster } from './components/ui';
+import { BottomNav, ConfirmHost, Loading, NoticeToaster, Toaster } from './components/ui';
 import { PhoneVerifySheet } from './components/PhoneVerify';
 import { loudest, type OrderDto, type Paged, type UnreadChatsDto } from '@sunnymart/shared';
 import { announceOrdersChanged, notice, useApi, type Notice } from './lib/hooks';
@@ -311,6 +311,7 @@ export function App() {
   return (
     <>
       <Toaster />
+      <ConfirmHost />
       <LineBrowserBanner />
       <HashRouter>
         {/* Inside the router so a tapped heads-up navigates like any in-app link (back works). */}
