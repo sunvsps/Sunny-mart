@@ -1,6 +1,7 @@
 import type { Me, TokenPair } from '@sunnymart/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, refreshSession, tokenStore } from './api';
+import { clearApiCache } from './apiCache';
 
 type AuthState = {
   me: Me | null;
@@ -24,6 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback((pair: TokenPair, user: Me) => {
+    // Pages seen before signing in (or as someone else) must not show their cached data.
+    clearApiCache();
     tokenStore.set(pair);
     setMe(user);
   }, []);
