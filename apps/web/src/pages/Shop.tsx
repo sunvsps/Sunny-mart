@@ -5,6 +5,7 @@ import { CountdownPill, dayLabel } from '../components/cards';
 import { IconBack, IconPlus, IconX } from '../components/icons';
 import { ErrorBox, Img } from '../components/ui';
 import { useCart } from '../lib/cart';
+import { useAuth } from '../lib/auth';
 import { toast, useApi } from '../lib/hooks';
 import { ShareButton } from '../components/ShareButton';
 import { useNavigate } from 'react-router-dom';
@@ -20,6 +21,7 @@ export function ShopPage() {
   const imageKey = shop ? `${shop.id}\u001f${imagePaths.join('\u001f')}` : '';
   const [readyImageKey, setReadyImageKey] = useState('');
   const cart = useCart();
+  const { me } = useAuth();
   const [picked, setPicked] = useState<MenuItemDto | null>(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('rec');
@@ -63,12 +65,15 @@ export function ShopPage() {
     const want = params.get('item');
     if (!want || !shop) return;
     const it = shop.menu.find((m) => m.id === want);
-    if (it && shop.orderable) setPicked(it);
+    if (it && shop.orderable && shop.ownerId !== me?.id) setPicked(it);
     setParams({}, { replace: true });
-  }, [params, shop, setParams]);
+  }, [params, shop, setParams, me?.id]);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!shop || readyImageKey !== imageKey) return <ShopDetailSkeleton />;
+  // The owner sees their own shop as buyers do, but can't order from it (the API refuses `own_shop`).
+  const own = !!me && shop.ownerId === me.id;
+  const canOrder = shop.orderable && !own;
   const mine = cart.cart[shop.id];
   const inCart = (itemId: string) => mine?.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0) ?? 0;
   const mineCount = mine?.lines.reduce((n, l) => n + l.qty, 0) ?? 0;
@@ -77,7 +82,7 @@ export function ShopPage() {
   const recs = shop.menu.filter((i) => i.recommended && !out(i));
   const qq = q.trim();
   const shown: [string, MenuItemDto[]][] = qq ? [[`ผลการค้นหา “${qq}”`, shop.menu.filter((i) => i.name.includes(qq))]] : sections;
-  const open = (it: MenuItemDto) => (shop.orderable && !out(it) ? setPicked(it) : toast(shop.orderable ? 'เมนูนี้หมดแล้ว' : 'ร้านยังไม่เปิดรับออเดอร์'));
+  const open = (it: MenuItemDto) => (canOrder && !out(it) ? setPicked(it) : toast(own ? 'สั่งจากร้านของตัวเองไม่ได้' : shop.orderable ? 'เมนูนี้หมดแล้ว' : 'ร้านยังไม่เปิดรับออเดอร์'));
   const jump = (k: string) => {
     if (k === 'rv') {
       nav(`/shop/${shop?.id}/reviews`);
@@ -87,6 +92,7 @@ export function ShopPage() {
     document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const addBtn = (it: MenuItemDto) => {
+    if (own) return null;
     const n = inCart(it.id);
     return (
       <span className={`add ${n ? 'n' : ''} ${shop.orderable ? '' : 'dis'}`} aria-hidden="true">
@@ -112,7 +118,14 @@ export function ShopPage() {
       </div>
       <div className="sinfo">
         {/* A closed shop says so first, with when it opens; no "open" tag next to it. */}
-        {!shop.orderable && (
+        {own && (
+          <div className="closedbar ownbar" role="status">
+            <b>🏪 นี่คือร้านของคุณ</b>
+            <span>ลูกบ้านจะเห็นหน้าร้านแบบนี้ · สั่งจากร้านตัวเองไม่ได้</span>
+            <Link to="/seller">ไปจัดการร้าน ›</Link>
+          </div>
+        )}
+        {!own && !shop.orderable && (
           <div className="closedbar" role="status">
             <b>😴 {shop.mode === 'round' ? 'ยังไม่เปิดรอบส่ง' : 'ร้านพักอยู่'}{shop.hours ? ` · เปิดรับ ${shop.hours.open}–${shop.hours.close}` : ''}</b>
             <span>ดูเมนูได้ แต่สั่งได้ตอนร้านเปิด</span>
@@ -226,7 +239,7 @@ export function ShopPage() {
       </div>
       <div style={{ height: 70 }} />
 
-      {mineCount > 0 && (
+      {mineCount > 0 && !own && (
         <div className="cartbar">
           <Link className="btn y" to={`/cart/${shop.id}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>
@@ -237,7 +250,7 @@ export function ShopPage() {
         </div>
       )}
 
-      {picked && (
+      {picked && !own && (
         <ItemSheet
           shopId={shop.id}
           item={picked}
