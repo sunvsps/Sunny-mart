@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
 import { api, apiUrl } from '../lib/api';
-import { toast, useAction, useApi, useImagesReady } from '../lib/hooks';
+import { confirmDialog, toast, useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
@@ -113,8 +113,8 @@ function MyShop() {
   const listingCard = (listing: ListingDto) => {
     const waiting = todo.filter((o) => o.listing?.id === listing.id);
     return <article className="box listing-manage" key={listing.id}>
-      <button type="button" className="listing-delete" aria-label={`ลบประกาศ ${listing.title}`} disabled={busy} onClick={() => {
-        if (!window.confirm(`ลบประกาศ “${listing.title}” ใช่ไหม?`)) return;
+      <button type="button" className="listing-delete" aria-label={`ลบประกาศ ${listing.title}`} disabled={busy} onClick={async () => {
+        if (!(await confirmDialog({ title: 'ลบประกาศนี้?', message: `“${listing.title}” จะถูกลบออกจากตลาด`, confirmText: 'ลบประกาศ', cancelText: 'ไม่ลบ', danger: true }))) return;
         void run(async () => { await api(`/my/listings/${listing.id}`, { method: 'DELETE' }); await listings.reload(); }, 'ลบประกาศแล้ว').catch(() => {});
       }}><Ic n="trash" style={{ width: 19, height: 19 }} /></button>
       <Link to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }} className="listing-manage-main">

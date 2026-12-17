@@ -20,7 +20,9 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/audit.js';
 import { hmac } from '../lib/crypto.js';
-import { badRequest, forbidden, unauthorized } from '../lib/errors.js';
+import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.js';
+import { adminAccounts } from '../lib/admin-accounts.js';
+import { verifyTotp } from '../lib/totp.js';
 import { otpService } from '../lib/otp.js';
 import { verifyGoogleCredential } from '../lib/google.js';
 import { hashPassword, validPassword, verifyPassword } from '../lib/password.js';
@@ -69,13 +71,22 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   /** Environment-only admin credentials; this login creates no User or Session row. */
   app.post('/admin/login', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req) => {
     assertBrowserOrigin(req.headers.origin);
-    if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) throw forbidden('admin_login_unavailable', 'ยังไม่ได้ตั้งค่าบัญชีแอดมินใน environment');
-    const body = z.object({ username: z.string().trim().max(100), password: z.string().max(256) }).parse(req.body);
+    const accounts = adminAccounts(env);
+    if (!accounts.length) throw forbidden('admin_login_unavailable', 'ยังไม่ได้ตั้งค่าบัญชีแอดมินใน environment');
+    const body = z.object({ username: z.string().trim().max(100), password: z.string().max(256), code: z.string().trim().max(10).optional() }).parse(req.body);
     const digest = (value: string) => createHash('sha256').update(value).digest();
-    const usernameOk = timingSafeEqual(digest(body.username), digest(env.ADMIN_USERNAME));
-    const passwordOk = timingSafeEqual(digest(body.password), digest(env.ADMIN_PASSWORD));
-    if (!usernameOk || !passwordOk) throw unauthorized('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง');
-    return { status: 'logged_in', username: env.ADMIN_USERNAME, accessToken: await tokens.signAdminAccess(env.ADMIN_USERNAME) };
+    const account = accounts.find((a) => a.username === body.username);
+    // Always do the same work whether or not the username exists.
+    const passwordOk = account?.kind === 'main'
+      ? timingSafeEqual(digest(body.password), digest(account.password))
+      : await verifyPassword(body.password, account?.kind === 'hashed' ? account.passwordHash : null);
+    if (!account || !passwordOk) throw unauthorized('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง');
+    if (account.totpSecret) {
+      if (!body.code) throw new HttpError(401, 'totp_required', 'กรอกรหัส 6 หลักจากแอปยืนยันตัวตน');
+      if (!verifyTotp(account.totpSecret, body.code)) throw new HttpError(401, 'totp_invalid', 'รหัส 6 หลักไม่ถูกต้องหรือหมดเวลาแล้ว');
+    }
+    await audit(db, { condoId: env.DEFAULT_CONDO_ID, actorId: null, action: 'admin.login', targetType: 'admin', after: { adminUsername: account.username, twoStep: !!account.totpSecret }, ip: req.ip });
+    return { status: 'logged_in', username: account.username, accessToken: await tokens.signAdminAccess(account.username) };
   });
 
   app.get('/line/start', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {

@@ -8,7 +8,7 @@ import { IconChat } from '../components/icons';
 import { AuthImage, ErrorBox, Loading, QrCode, Sheet, StatusPill, TopBar, copyText, orderHeadline, saveQrImage } from '../components/ui';
 import { api, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
-import { toast, useAction, useApi } from '../lib/hooks';
+import { confirmDialog, toast, useAction, useApi } from '../lib/hooks';
 import { MarketOrderView } from './MarketOrder';
 
 /** Food orders come from a ร้าน; market orders come from a neighbour, the ผู้ขาย. */
@@ -179,8 +179,8 @@ export function OrderPage() {
 /** `market` leaves out what the market order page already shows: the drop photo and the done line. */
 export function BuyerActions({ o, onChange, market = false, payShown = false }: { o: OrderDto; onChange: (o: OrderDto) => void; market?: boolean; payShown?: boolean }) {
   const { busy, run } = useAction();
-  const cancel = () => {
-    if (!window.confirm('ยกเลิกออเดอร์นี้ใช่ไหม? ยกเลิกแล้วต้องสั่งใหม่')) return;
+  const cancel = async () => {
+    if (!(await confirmDialog({ title: 'ยกเลิกออเดอร์นี้?', message: 'ยกเลิกแล้วต้องสั่งใหม่', confirmText: 'ยกเลิกออเดอร์', cancelText: 'ไม่ยกเลิก', danger: true }))) return;
     void run(async () => onChange(await api<OrderDto>(`/orders/${o.id}/cancel`, { body: {} })), 'ยกเลิกออเดอร์แล้ว').catch(() => undefined);
   };
   const ended = o.status === 'cancelled' || o.status === 'rejected';

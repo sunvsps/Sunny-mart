@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CommentDto, PostCardDto, PostDetailDto, PostTag } from '@sunnymart/shared';
 import { api, apiUrl, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
-import { useAction, useApi, useDebounced } from '../lib/hooks';
+import { confirmDialog, useAction, useApi, useDebounced } from '../lib/hooks';
 import { dropCache } from '../lib/apiCache';
 import { useLang } from '../lib/lang';
 import { useLoginGate } from '../lib/login-gate';
@@ -250,8 +250,8 @@ export function Topic() {
             <TagChip k={p.tag} />
             {p.author.id === me?.id && <div className="post-owner-actions">
               <Link className="btn g sm" to={`/board/${id}/edit`}>{L('แก้ไขกระทู้', 'Edit post')}</Link>
-              <button type="button" className="btn g sm post-delete" disabled={busy} onClick={() => {
-                if (!window.confirm(L('ลบกระทู้นี้ใช่ไหม? กระทู้จะหายจากหน้าสาธารณะ', 'Delete this post? It will be removed from public view.'))) return;
+              <button type="button" className="btn g sm post-delete" disabled={busy} onClick={async () => {
+                if (!(await confirmDialog({ title: L('ลบกระทู้นี้?', 'Delete this post?'), message: L('กระทู้จะหายจากหน้าสาธารณะ', 'It will be removed from public view.'), confirmText: L('ลบกระทู้', 'Delete'), cancelText: L('ไม่ลบ', 'Keep'), danger: true }))) return;
                 void run(async () => { await api(path, { method: 'DELETE' }); forgetPosts(); nav('/board', { replace: true }); }, L('ลบกระทู้แล้ว', 'Post deleted')).catch(() => {});
               }}>{L('ลบกระทู้', 'Delete post')}</button>
             </div>}
@@ -373,8 +373,8 @@ function ReplyContent({ c, url, reload }: { c: CommentDto; url: string; reload: 
       {c.author.id === me?.id && (
         <div className="thread-actions comment-owner">
           <button type="button" disabled={busy} onClick={() => setDraft(c.body)}>{L('แก้ไข', 'Edit')}</button>
-          <button type="button" className="post-delete" disabled={busy} onClick={() => {
-            if (!window.confirm(L('ลบความคิดเห็นนี้ใช่ไหม?', 'Remove this reply?'))) return;
+          <button type="button" className="post-delete" disabled={busy} onClick={async () => {
+            if (!(await confirmDialog({ title: L('ลบความคิดเห็นนี้?', 'Remove this reply?'), confirmText: L('ลบ', 'Remove'), cancelText: L('ไม่ลบ', 'Keep'), danger: true }))) return;
             run(async () => { await api(url, { method: 'DELETE' }); forgetPosts(); await reload(); }, L('ลบความคิดเห็นแล้ว', 'Reply removed')).catch(() => {});
           }}>{L('ลบ', 'Remove')}</button>
         </div>

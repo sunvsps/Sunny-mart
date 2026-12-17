@@ -59,6 +59,11 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
     <>
       <div className="top hub-top">
         <HubHead shop={shop} />
+        {shop.suspended && (
+          <p className="note" role="alert" style={{ background: '#fdecea', color: '#8a1c12', borderRadius: 10, padding: '10px 12px', margin: '8px 0' }}>
+            ร้านถูกแอดมินระงับชั่วคราว ลูกบ้านจะไม่เห็นร้านจนกว่าแอดมินจะปลดระงับ{shop.suspended.reason ? ` · เหตุผล: ${shop.suspended.reason}` : ''}
+          </p>
+        )}
         {/* One status button: tap to change open / busy / paused and the shop mode in a sheet. */}
         <button className="stbar" onClick={() => setStmenu(true)}>
           <span className={`dot ${st[1]}`} />

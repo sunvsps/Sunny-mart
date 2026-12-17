@@ -18,7 +18,7 @@ function statusText(s: PushStatus | null, L: L): string {
     case 'denied': return L('ถูกบล็อกในเบราว์เซอร์ · เปิดอนุญาตในการตั้งค่าของเบราว์เซอร์', 'Blocked in the browser · allow it in browser settings');
     case 'needs-install': return L('บน iPhone ต้องเพิ่มแอปไปที่หน้าจอโฮมก่อน', 'On iPhone, add the app to your Home Screen first');
     case 'in-app-browser': return L('เปิดในแอป LINE หรือ Facebook อยู่ · เปิดลิงก์ใน Safari หรือ Chrome', 'Open in Safari or Chrome, not inside LINE or Facebook');
-    case 'server-off': return L('ระบบยังไม่เปิดใช้การแจ้งเตือน', 'Notifications are not enabled on the server yet');
+    case 'server-off': return L('ยังใช้ไม่ได้ · รอผู้ดูแลระบบเปิดใช้งาน', 'Not available yet · waiting for the app team to turn it on');
     case 'unsupported': return L('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน', 'This browser does not support notifications');
   }
 }
