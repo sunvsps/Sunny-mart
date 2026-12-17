@@ -20,8 +20,10 @@ import { audit } from '../lib/audit.js';
 import { hmac } from '../lib/crypto.js';
 import { conflict } from '../lib/errors.js';
 import { otpService } from '../lib/otp.js';
+import { isPhoneVerified, mustVerifyPhone } from '../lib/verified.js';
+import type { Env } from '../env.js';
 
-export const toMe = (u: User & { condo: Condo }): Me => ({
+export const toMe = (u: User & { condo: Condo }, env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER'>): Me => ({
   id: u.id,
   condoId: u.condoId,
   condoName: u.condo.name,
@@ -31,6 +33,8 @@ export const toMe = (u: User & { condo: Condo }): Me => ({
   role: u.role,
   status: u.status,
   phoneMasked: u.phoneLast4 ? maskPhone(u.phoneLast4) : '—',
+  phoneVerified: isPhoneVerified(u),
+  mustVerifyPhone: mustVerifyPhone(env, u),
   email: u.emailVerifiedAt ? u.email : null,
   avatarUrl: u.avatarUrl,
 });
@@ -59,7 +63,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   });
   const reload = (id: string) => db.user.findUniqueOrThrow({ where: { id }, include: { condo: true } });
 
-  app.get('/me', { preHandler: app.authenticate }, async (req) => toMe(await reload(req.user!.id)));
+  app.get('/me', { preHandler: app.authenticate }, async (req) => toMe(await reload(req.user!.id), env));
   app.get('/me/payment-settings', { preHandler: app.authenticate }, async (req) => {
     const user = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
     return { promptpayId: user.promptpayId, bankName: user.bankName, bankAccountName: user.bankAccountName, bankAccountNumber: user.bankAccountEnc ? cipher.decrypt(user.bankAccountEnc) : '' };
@@ -87,7 +91,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       db.review.count({ where: { reviewerId: userId } }),
       db.report.count({ where: { reporterId: userId, status: { in: ['open', 'reviewing'] } } }),
     ]);
-    return { phoneVerified: Boolean(req.user!.phoneHash), completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
+    return { phoneVerified: isPhoneVerified(req.user!), completedOrders, completedBookings, reviews, openReports: reports, joinedAt: req.user!.createdAt };
   });
 
   app.patch('/me', { preHandler: app.authenticate }, async (req) => {
@@ -104,7 +108,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       after: body,
       ip: req.ip,
     });
-    return toMe(user);
+    return toMe(user, env);
   });
 
   // ───── phone change: SMS OTP to the new number ─────
@@ -135,7 +139,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       await tx.user.update({ where: { id: me.id }, data: { phoneHash: ph, phoneEnc: cipher.encrypt(phone), phoneLast4: phone.slice(-4) } });
       await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.change_phone', targetType: 'user', targetId: me.id, before: { phoneLast4: me.phoneLast4 }, after: { phoneLast4: phone.slice(-4) }, ip: req.ip });
     });
-    return toMe(await reload(me.id));
+    return toMe(await reload(me.id), env);
   });
 
   // ───── email: OTP to the new address ─────
@@ -162,7 +166,7 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       await tx.user.update({ where: { id: me.id }, data: { email, emailVerifiedAt: new Date() } });
       await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.change_email', targetType: 'user', targetId: me.id, ip: req.ip });
     });
-    return toMe(await reload(me.id));
+    return toMe(await reload(me.id), env);
   });
 
   // ───── delete profile ─────

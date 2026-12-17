@@ -190,6 +190,8 @@ model Conversation {
  sellerId String @db.Uuid
  seller User @relation("recipient",fields:[sellerId],references:[id])
  messages DirectMessage[]
+ /// Market: unit price both sides agreed on in chat; used when this buyer orders.
+ agreedPriceSatang Int?
  updatedAt DateTime @updatedAt
  @@unique([kind,subjectId,buyerId])
  @@index([sellerId])
@@ -202,6 +204,8 @@ model DirectMessage {
  body String
  /// Private photo (storage key under private/); body is empty for a photo-only message.
  photoKey String?
+ /// A price offer card (satang) instead of a plain message.
+ offerSatang Int?
  at DateTime @default(now())
  /// When the other side opened the conversation after this message arrived; null = unread.
  readAt DateTime?
@@ -498,6 +502,10 @@ model Order {
   slot          String?
   note          String?
   prepMinutes   Int?        @map("prep_minutes")
+  /// Market only: "meet" = hand over in person at meetPlace/meetAt, no slot or photo
+  handover      String?
+  meetPlace     String?     @map("meet_place")
+  meetAt        String?     @map("meet_at")
   subtotalSatang Int        @map("subtotal_satang")
   gpBps         Int         @default(0) @map("gp_bps")
   gpSatang      Int         @default(0) @map("gp_satang")
@@ -577,6 +585,8 @@ model Payment {
   qrPayload    String?       @map("qr_payload")
   method       PaymentMethod @default(promptpay)
   promptpayName String?      @map("promptpay_name")
+  /// PromptPay number shown next to the QR so a buyer on one phone can copy it
+  promptpayId  String?       @map("promptpay_id")
   bankName     String?       @map("bank_name")
   bankAccountName String?    @map("bank_account_name")
   bankAccountNo String?      @map("bank_account_no")

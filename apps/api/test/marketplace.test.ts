@@ -176,6 +176,23 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect(orders.map((o: { totalSatang: number }) => o.totalSatang).sort()).toEqual([12000, 6500]);
   });
 
+  it('never asks for a ฿0 transfer: a free order completes once handed over', async () => {
+    const { seller } = await sellerWithMenu();
+    const water = (await seller.call('POST', '/my/shop/menu', { ...kaprao, name: 'น้ำเปล่าฟรี', priceSatang: 0, optionGroups: [] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: water.id, qty: 2 }] }] })).json().orders[0];
+    expect(order.totalSatang).toBe(0);
+    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: '5' })).json();
+    expect(dropped.status).toBe('completed');
+    expect(dropped.payRequestedAt).toBeNull();
+    expect(dropped.payment.status).toBe('confirmed');
+    expect(dropped.payment.qrPayload ?? null).toBeNull();
+    const notes = await ctx.db.notification.findMany({ where: { kind: 'order_pay_requested' } });
+    expect(notes).toHaveLength(0);
+  });
+
   it('enforces required options and sold-out items', async () => {
     const { seller, item } = await sellerWithMenu();
     const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
