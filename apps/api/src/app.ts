@@ -1,13 +1,13 @@
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
 import type { Db, User } from './db.js';
 import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
-import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, type EmailSender, type SmsSender } from './lib/sms.js';
+import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, ThsmsSms, type EmailSender, type SmsSender } from './lib/sms.js';
 import { LocalStorage, MAX_UPLOAD_BYTES, R2Storage, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
@@ -26,10 +26,12 @@ declare module 'fastify' {
   interface FastifyInstance {
     deps: AppDeps;
     authenticate: (req: FastifyRequest) => Promise<void>;
+    authenticateAdmin: (req: FastifyRequest) => Promise<void>;
     browseAuthenticate: (req: FastifyRequest) => Promise<void>;
   }
   interface FastifyRequest {
     user?: User;
+    adminIdentity?: { username: string };
   }
 }
 
@@ -42,6 +44,12 @@ export type AppDeps = {
   cipher: FieldCipher;
   tokens: TokenService;
 };
+
+function smsSender(env: Env, log: FastifyBaseLogger): SmsSender {
+  if (env.SMS_PROVIDER === 'thsms' && env.THSMS_API_TOKEN && env.THSMS_SENDER) return new ThsmsSms(env.THSMS_API_TOKEN, env.THSMS_SENDER, env.THSMS_API_URL);
+  if (env.SMS_PROVIDER === 'disabled') return new DisabledSms();
+  return new ConsoleSms(log);
+}
 
 export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?: EmailSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
   const app = Fastify({
@@ -62,7 +70,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   const deps: AppDeps = {
     env: opts.env,
     db: opts.db,
-    sms: opts.sms ?? (opts.env.SMS_PROVIDER === 'disabled' ? new DisabledSms() : new ConsoleSms(app.log)),
+    sms: opts.sms ?? smsSender(opts.env, app.log),
     mail: opts.mail ?? (opts.env.BREVO_API_KEY && opts.env.BREVO_SENDER_EMAIL
       ? new BrevoEmail(opts.env.BREVO_API_KEY, opts.env.BREVO_SENDER_EMAIL, opts.env.BREVO_SENDER_NAME)
       : opts.env.NODE_ENV === 'production' ? new DisabledEmail() : new ConsoleEmail(app.log)),
@@ -97,6 +105,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   const idParam = z.object({ id: z.uuid().optional() });
   app.addHook('preValidation', async req => { idParam.parse(req.params); });
   app.decorateRequest('user', undefined);
+  app.decorateRequest('adminIdentity', undefined);
   app.decorate('authenticate', async (req) => {
     const header = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw unauthorized();
@@ -111,6 +120,17 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     if (!user || user.status === 'deleted') throw unauthorized();
     if (user.status === 'suspended') throw forbidden('suspended', 'บัญชีนี้ถูกพักการใช้งาน ติดต่อแอดมินคอนโด');
     req.user = user;
+  });
+  app.decorate('authenticateAdmin', async (req) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ') || !deps.env.ADMIN_USERNAME || !deps.env.ADMIN_PASSWORD) throw unauthorized();
+    try {
+      const { username } = await deps.tokens.verifyAdminAccess(header.slice(7));
+      if (username !== deps.env.ADMIN_USERNAME) throw new Error('admin credential changed');
+      req.adminIdentity = { username };
+    } catch {
+      throw unauthorized();
+    }
   });
   app.decorate('browseAuthenticate', async (req) => {
     if (req.headers.authorization) await app.authenticate(req);

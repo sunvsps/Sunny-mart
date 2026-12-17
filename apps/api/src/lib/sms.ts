@@ -22,7 +22,38 @@ export class ConsoleSms implements SmsSender {
   }
 }
 
-// TODO(PR: SMS provider): add a real Thai SMS gateway sender once the provider is chosen.
+/** "+66812345678" -> "0812345678", the local form Thai SMS gateways expect. */
+export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.slice(3)}` : e164);
+
+/**
+ * THSMS (thsms.com) delivery. Our own otpService still creates, limits and checks the code;
+ * THSMS only carries the text. The API token stays on the server.
+ * Request shape follows THSMS API v2: POST JSON { sender, msisdn: [..], message } with a Bearer token.
+ */
+export class ThsmsSms implements SmsSender {
+  readonly exposesCode = false;
+  constructor(
+    private readonly apiToken: string,
+    private readonly sender: string,
+    private readonly apiUrl = 'https://thsms.com/api/send-sms',
+  ) {}
+  async sendOtp(phoneE164: string, code: string) {
+    const response = await fetch(this.apiUrl, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.apiToken}`, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sender: this.sender,
+        msisdn: [toThaiLocal(phoneE164)],
+        message: `รหัส OTP ตลาดลูกบ้านคือ ${code} ใช้ได้ 5 นาที ห้ามบอกรหัสนี้กับผู้อื่น`,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    // Never include the response body in the error: it can echo the phone number.
+    if (!response.ok) throw new Error(`THSMS delivery failed (HTTP ${response.status})`);
+    const data = (await response.json().catch(() => null)) as { success?: boolean } | null;
+    if (data && data.success === false) throw new Error('THSMS delivery was rejected');
+  }
+}
 
 export interface EmailSender {
   readonly exposesCode: boolean;

@@ -15,6 +15,7 @@ import {
   type RegisterResponse,
   type TokenPair,
 } from '@sunnymart/shared';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/audit.js';
@@ -64,6 +65,18 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   const safeReturn = (value: unknown) => typeof value === 'string' && /^\/(?!\/)[^\\\r\n]*$/.test(value) && !value.startsWith('/login') ? value : '/';
   const webOrigin = allowedOrigins[0]!;
   app.get('/providers', async () => ({ google: !!env.GOOGLE_CLIENT_ID, line: !!(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET && env.LINE_REDIRECT_URI) }));
+
+  /** Environment-only admin credentials; this login creates no User or Session row. */
+  app.post('/admin/login', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req) => {
+    assertBrowserOrigin(req.headers.origin);
+    if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) throw forbidden('admin_login_unavailable', 'ยังไม่ได้ตั้งค่าบัญชีแอดมินใน environment');
+    const body = z.object({ username: z.string().trim().max(100), password: z.string().max(256) }).parse(req.body);
+    const digest = (value: string) => createHash('sha256').update(value).digest();
+    const usernameOk = timingSafeEqual(digest(body.username), digest(env.ADMIN_USERNAME));
+    const passwordOk = timingSafeEqual(digest(body.password), digest(env.ADMIN_PASSWORD));
+    if (!usernameOk || !passwordOk) throw unauthorized('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง');
+    return { status: 'logged_in', username: env.ADMIN_USERNAME, accessToken: await tokens.signAdminAccess(env.ADMIN_USERNAME) };
+  });
 
   app.get('/line/start', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const config = lineConfig();
@@ -117,7 +130,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/line/register', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req, reply) => {
@@ -133,7 +146,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
     reply.status(201);
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/password/login', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
@@ -145,7 +158,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/password/reset/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
@@ -183,7 +196,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in' as const, me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in' as const, me: toMe(user, env), ...publicSession(pair) };
   };
 
   app.post('/email/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
@@ -230,7 +243,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     reply.status(201);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   // Step 1: send a 6-digit code by SMS.
@@ -261,7 +274,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   // Step 3 (new phones only): nickname, room, building, PDPA consent. Usable immediately, no approval.
@@ -311,7 +324,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     reply.status(201);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/refresh', async (req, reply) => {

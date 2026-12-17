@@ -1,39 +1,102 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
 import { ApiFailure, api } from './api';
+import { fetchShared, readCache, subscribeCache, writeCache } from './apiCache';
 
-/** Tiny data hook: load on mount / when path changes, optional polling, manual reload. */
+/** Fired when the app learns an order changed (a live heads-up): order lists refresh right away. */
+export const ORDERS_CHANGED = 'sm:orders-changed';
+export const announceOrdersChanged = () => window.dispatchEvent(new Event(ORDERS_CHANGED));
+
+/** A screen opening on data younger than this uses it as is (another screen just fetched it). */
+const FRESH_ON_OPEN_MS = 1_000;
+/** Coming back to the app refreshes anything older than this at once, not at the next poll. */
+const FRESH_ON_RETURN_MS = 2_000;
+
+const load = <T,>(p: string) => api<T>(p);
+
+/**
+ * Data hook: load on mount / when path changes, optional polling, manual reload.
+ * Backed by a shared cache (see apiCache): a screen opened again shows its last data at once and
+ * refreshes behind it, and screens on the same path share requests and results.
+ */
 export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setDataState] = useState<T | null>(() => (path ? readCache<T>(path)?.data ?? null : null));
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!path);
+  const [loading, setLoading] = useState(() => !!path && !readCache(path));
   const pathRef = useRef(path);
   pathRef.current = path;
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
-  const reload = useCallback(async () => {
+  /** `skipIfYoungerMs`: leave it if the cache is that fresh. `notBefore`: do not reuse a request started earlier. */
+  const fetchNow = useCallback(async (skipIfYoungerMs: number, notBefore?: number) => {
     const p = pathRef.current;
     if (!p) return;
-    try {
-      const d = await api<T>(p);
-      if (pathRef.current === p) {
-        setData(d);
-        setError(null);
-      }
-    } catch (e) {
-      setError(e instanceof ApiFailure ? e.message : 'โหลดข้อมูลไม่สำเร็จ');
-    } finally {
+    const cached = readCache(p);
+    if (cached && Date.now() - cached.at < skipIfYoungerMs) {
       setLoading(false);
+      return;
+    }
+    try {
+      await fetchShared<T>(p, load, notBefore); // the result arrives through the subscription below
+    } catch (e) {
+      if (pathRef.current === p) setError(e instanceof ApiFailure ? e.message : 'โหลดข้อมูลไม่สำเร็จ');
+    } finally {
+      if (pathRef.current === p) setLoading(false);
     }
   }, []);
 
+  /** Always asks the server again, e.g. after an action changed this data. */
+  const reload = useCallback(() => fetchNow(0, Date.now()), [fetchNow]);
+
+  /** Local update (an action's response): shown here and on every other screen with this path. */
+  const setData = useCallback((v: SetStateAction<T | null>) => {
+    const next = typeof v === 'function' ? (v as (prev: T | null) => T | null)(dataRef.current) : v;
+    const p = pathRef.current;
+    if (p && next !== null) writeCache(p, next);
+    else setDataState(next);
+  }, []);
+
   useEffect(() => {
-    setLoading(!!path);
-    void reload();
+    if (!path) return;
+    return subscribeCache(path, (d) => {
+      if (pathRef.current !== path) return;
+      setDataState(d as T);
+      setError(null);
+      setLoading(false);
+    });
+  }, [path]);
+
+  // Order screens follow the same news as the heads-up, so a banner never says an older step.
+  useEffect(() => {
+    if (!path?.startsWith('/orders')) return;
+    const h = () => void reload();
+    window.addEventListener(ORDERS_CHANGED, h);
+    return () => window.removeEventListener(ORDERS_CHANGED, h);
+  }, [path, reload]);
+
+  useEffect(() => {
+    const cached = path ? readCache<T>(path) : undefined;
+    // Show what this path had last time; with nothing cached keep the old screen until data arrives.
+    if (cached) setDataState(cached.data);
+    setLoading(!!path && !cached);
+    void fetchNow(FRESH_ON_OPEN_MS);
     if (!path || !opts.pollMs) return;
+    const every = opts.pollMs;
+    // Another screen polling the same path may have just fetched it: skip a tick that would repeat it.
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') void reload();
-    }, opts.pollMs);
-    return () => clearInterval(t);
-  }, [path, opts.pollMs, reload]);
+      if (document.visibilityState === 'visible') void fetchNow(every / 2);
+    }, every);
+    const back = () => {
+      if (document.visibilityState === 'visible') void fetchNow(FRESH_ON_RETURN_MS);
+    };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+    };
+  }, [path, opts.pollMs, fetchNow]);
 
   return { data, error, loading, reload, setData };
 }

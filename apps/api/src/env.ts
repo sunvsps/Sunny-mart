@@ -27,12 +27,20 @@ const schema = z.object({
   BREVO_API_KEY: optionalSetting(z.string().min(1)),
   BREVO_SENDER_EMAIL: optionalSetting(z.string().email()),
   BREVO_SENDER_NAME: z.string().default('ตลาดลูกบ้าน'),
-  SMS_PROVIDER: z.enum(['console', 'disabled']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'disabled', 'thsms']).default('console'),
+  // Selling, opening a shop and ordering food need a phone verified by SMS OTP (skipped while SMS_PROVIDER=disabled).
+  REQUIRE_PHONE_OTP: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  THSMS_API_TOKEN: optionalSetting(z.string().min(1)),
+  THSMS_SENDER: optionalSetting(z.string().min(1).max(11)),
+  THSMS_API_URL: optionalSetting(z.string().url()),
   ENABLE_LEGACY_PHONE_LOGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // Explicit opt-in for QA only. Keeps production cookie/CORS behavior while
   // allowing the console sender to return a test OTP before a real SMS gateway exists.
   QA_ALLOW_CONSOLE_SMS: z.string().default('false').transform((value) => value === 'true'),
   DEFAULT_CONDO_ID: defaultCondoId,
+  // Optional admin-only credential pair. This identity is env-backed and has no User row.
+  ADMIN_USERNAME: optionalSetting(z.string().trim().min(1).max(100)),
+  ADMIN_PASSWORD: optionalSetting(z.string().min(12)),
   UPLOAD_DIR: z.string().default('./uploads-dev'),
   STORAGE_PROVIDER: z.enum(['auto', 'local', 'r2']).default('auto'),
   R2_ACCOUNT_ID: optionalSetting(z.string()),
@@ -54,9 +62,13 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (parsed.data.NODE_ENV === 'production' && parsed.data.SMS_PROVIDER === 'console' && !parsed.data.QA_ALLOW_CONSOLE_SMS) {
     throw new Error('SMS_PROVIDER=console is not allowed in production unless QA_ALLOW_CONSOLE_SMS=true');
   }
+  if (parsed.data.SMS_PROVIDER === 'thsms' && (!parsed.data.THSMS_API_TOKEN || !parsed.data.THSMS_SENDER)) {
+    throw new Error('SMS_PROVIDER=thsms requires THSMS_API_TOKEN and THSMS_SENDER');
+  }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.WEB_ORIGIN.split(',').some((origin) => !origin.trim().startsWith('https://'))) {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');
   }
+  if (!!parsed.data.ADMIN_USERNAME !== !!parsed.data.ADMIN_PASSWORD) throw new Error('ADMIN_USERNAME and ADMIN_PASSWORD must both be set');
   const r2 = [parsed.data.R2_BUCKET_NAME, parsed.data.R2_ENDPOINT, parsed.data.R2_ACCESS_KEY_ID, parsed.data.R2_SECRET_ACCESS_KEY];
   const line = [parsed.data.LINE_CHANNEL_ID, parsed.data.LINE_CHANNEL_SECRET, parsed.data.LINE_REDIRECT_URI];
   if (line.some(Boolean) && line.some((value) => !value)) throw new Error('LINE Login requires channel ID, secret and redirect URI');

@@ -176,6 +176,23 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect(orders.map((o: { totalSatang: number }) => o.totalSatang).sort()).toEqual([12000, 6500]);
   });
 
+  it('never asks for a ฿0 transfer: a free order completes once handed over', async () => {
+    const { seller } = await sellerWithMenu();
+    const water = (await seller.call('POST', '/my/shop/menu', { ...kaprao, name: 'น้ำเปล่าฟรี', priceSatang: 0, optionGroups: [] })).json();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: water.id, qty: 2 }] }] })).json().orders[0];
+    expect(order.totalSatang).toBe(0);
+    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: '5' })).json();
+    expect(dropped.status).toBe('completed');
+    expect(dropped.payRequestedAt).toBeNull();
+    expect(dropped.payment.status).toBe('confirmed');
+    expect(dropped.payment.qrPayload ?? null).toBeNull();
+    const notes = await ctx.db.notification.findMany({ where: { kind: 'order_pay_requested' } });
+    expect(notes).toHaveLength(0);
+  });
+
   it('enforces required options and sold-out items', async () => {
     const { seller, item } = await sellerWithMenu();
     const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
@@ -254,14 +271,41 @@ describe('pre-order rounds', () => {
 
 describe('admin and privacy', () => {
   it('reveals a full phone only to admins and logs who, when and why', async () => {
-    const admin = await resident(ctx.app, '0899999999', 'Sunny');
-    await ctx.db.user.update({ where: { id: admin.me.id }, data: { role: 'admin' } });
     const target = await resident(ctx.app, '0822222222', 'ซันนี่');
-    expect((await target.call('POST', `/admin/users/${admin.me.id}/reveal-phone`, { reason: 'ข้อพิพาท' })).statusCode).toBe(403);
-    const res = await admin.call('POST', `/admin/users/${target.me.id}/reveal-phone`, { reason: 'ข้อพิพาทออเดอร์ #1' });
+    const url = `/admin/users/${target.me.id}/reveal-phone`;
+    const payload = { reason: 'ข้อพิพาทออเดอร์ #1' };
+    expect((await target.call('POST', url, payload)).statusCode).toBe(401);
+    await ctx.db.user.update({ where: { id: target.me.id }, data: { role: 'admin' } });
+    expect((await target.call('POST', url, payload)).statusCode).toBe(401);
+
+    const userCount = await ctx.db.user.count();
+    const sessionCount = await ctx.db.session.count();
+    const badLogin = await ctx.app.inject({
+      method: 'POST', url: '/auth/admin/login',
+      payload: { username: ctx.env.ADMIN_USERNAME, password: 'wrong-password' },
+    });
+    expect(badLogin.statusCode).toBe(401);
+    const login = await ctx.app.inject({
+      method: 'POST', url: '/auth/admin/login',
+      payload: { username: ctx.env.ADMIN_USERNAME, password: ctx.env.ADMIN_PASSWORD },
+    });
+    expect(login.statusCode).toBe(200);
+    expect(await ctx.db.user.count()).toBe(userCount);
+    expect(await ctx.db.session.count()).toBe(sessionCount);
+    const headers = { authorization: `Bearer ${login.json().accessToken}` };
+    expect((await ctx.app.inject({ method: 'GET', url: '/admin/session', headers })).json())
+      .toEqual({ username: ctx.env.ADMIN_USERNAME });
+    expect((await ctx.app.inject({ method: 'GET', url: '/me', headers })).statusCode).toBe(401);
+    expect((await ctx.app.inject({ method: 'POST', url, headers, payload: { reason: '' } })).statusCode).toBe(400);
+    const res = await ctx.app.inject({ method: 'POST', url, headers, payload });
+    expect(res.statusCode).toBe(200);
     expect(res.json().phone).toBe('0822222222');
-    const log = await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'admin.view_phone' } });
-    expect(log).toMatchObject({ actorId: admin.me.id, targetId: target.me.id, reason: 'ข้อพิพาทออเดอร์ #1' });
+    const logs = await ctx.db.auditLog.findMany({ where: { action: 'admin.view_phone', targetId: target.me.id } });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      actorId: null, targetId: target.me.id, reason: payload.reason,
+      after: { adminUsername: ctx.env.ADMIN_USERNAME },
+    });
   });
 
   it('suspends a buyer after 2 unpaid orders', async () => {
