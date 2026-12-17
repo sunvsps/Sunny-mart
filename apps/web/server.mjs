@@ -32,11 +32,13 @@ export function parseGlobalHeaders(source) {
 
 /**
  * Short share link → the app's hash route: /s/<shop>[/<menu item>] for food, /m/<listing> for the
- * marketplace, 8 hex characters each. Inside LINE's in-app browser it also asks LINE to open the
+ * marketplace, 8 hex characters each, and /go for the home page. Inside LINE's in-app browser it also asks LINE to open the
  * page in the phone's own browser.
  */
 const SHORT_LINK = /^\/(?:s\/[0-9a-f]{8}(?:\/[0-9a-f]{8})?|m\/[0-9a-f]{8})\/?$/i;
 export function shortLinkTarget(pathname, userAgent = '') {
+  // /go: the app's home page, always asking LINE to open the phone's own browser.
+  if (/^\/go\/?$/i.test(pathname)) return '/?openExternalBrowser=1';
   if (!SHORT_LINK.test(pathname)) return null;
   const route = pathname.toLowerCase().replace(/\/$/, '');
   return `/${/\bLine\//i.test(userAgent) ? '?openExternalBrowser=1' : ''}#${route}`;
