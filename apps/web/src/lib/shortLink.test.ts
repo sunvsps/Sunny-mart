@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error The production static server is a Node ESM file.
 import { shortLinkTarget } from '../../server.mjs';
 import { shareUrl } from '../components/ShareButton';
-import { inLineBrowser } from './lineBrowser';
+import { externalBrowserName, inLineBrowser, LINE_SHEET_PAUSE_MS, lineSheetDue } from './lineBrowser';
 
 const SHOP = 'd7e5b16b-e8f3-43f0-a8dd-3d9e9b30fb3c';
 const ITEM = '0a1b2c3d-1111-4222-8333-444455556666';
@@ -37,5 +37,18 @@ describe('short share links', () => {
   it('recognises LINE in-app browser', () => {
     expect(inLineBrowser(LINE_UA)).toBe(true);
     expect(inLineBrowser(SAFARI_UA)).toBe(false);
+  });
+
+  it('names the phone browser', () => {
+    expect(externalBrowserName(LINE_UA)).toBe('Safari');
+    expect(externalBrowserName('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile Safari/537.36 Line/14.20.0')).toBe('Chrome');
+  });
+
+  it('shows the explaining sheet again a week after someone stayed in LINE', () => {
+    const now = 1_800_000_000_000;
+    expect(lineSheetDue(null, now)).toBe(true);
+    expect(lineSheetDue(String(now - 1000), now)).toBe(false);
+    expect(lineSheetDue(String(now - LINE_SHEET_PAUSE_MS), now)).toBe(true);
+    expect(lineSheetDue('junk', now)).toBe(true);
   });
 });
