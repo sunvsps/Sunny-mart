@@ -54,7 +54,7 @@ function ProfileStep(props: {
         </span>
       </label>
       <button className="btn y" disabled={props.busy || !consent}>
-        {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using Talad Luk Baan' : 'เริ่มใช้ ตลาดลูกบ้าน')}
+        {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using Talat Luk Baan' : 'เริ่มใช้ ตลาดลูกบ้าน')}
       </button>
     </form>
   );
@@ -214,7 +214,7 @@ export function LoginPage() {
       <header className="top account-header">
         <div className="r">
           <div className="account-brand">
-            <div className="logo">{en ? 'Talad Luk Baan' : 'ตลาดลูกบ้าน'}</div>
+            <div className="logo">{en ? 'Talat Luk Baan' : 'ตลาดลูกบ้าน'}</div>
             <small>{en ? CONDO_NAME : 'Life Sathorn Sierra Condo'}</small>
           </div>
           <div className="lang" role="group" aria-label="Language">
@@ -228,7 +228,7 @@ export function LoginPage() {
         <h1>{title}</h1>
         <p>{step === 'login' ? (en ? 'Sign in to your neighbourhood marketplace.' : 'เข้าสู่ตลาดของลูกบ้านในคอนโดเรา') :
           step === 'otp' || step === 'resetCode' ? (en ? `Enter the code sent to ${email}` : `กรอกรหัสที่ส่งไปยัง ${email}`) :
-          (en ? 'Continue to Talad Luk Baan' : 'ดำเนินการต่อที่ตลาดลูกบ้าน')}</p>
+          (en ? 'Continue to Talat Luk Baan' : 'ดำเนินการต่อที่ตลาดลูกบ้าน')}</p>
       </div>
       <section className="login-panel">
         {step === 'login' && <>
