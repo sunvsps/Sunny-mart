@@ -52,3 +52,27 @@ it('keeps chat private, serializes bookings, and supports condo discussions', as
     await db.$disconnect();
   }
 });
+
+it('lets a post author take photos off a post by editing it', async () => {
+  const { app, db } = await setupApp();
+  try {
+    const a = await resident(app, '0811111111', 'Author'),
+      b = await resident(app, '0822222222', 'Other');
+    const photos = ['/files/public/1.jpg', '/files/public/2.jpg', '/files/public/3.jpg'];
+    const post = (await a.call('POST', '/posts', { tag: 'q', title: 'Lost cat', photoUrls: photos })).json();
+    expect((await a.call('GET', '/posts/' + post.id)).json().photoUrls).toEqual(photos);
+
+    const one = await a.call('PUT', '/posts/' + post.id, { tag: 'q', title: 'Lost cat', photoUrls: [photos[0], photos[2]] });
+    expect(one.statusCode).toBe(200);
+    expect((await b.call('GET', '/posts/' + post.id)).json().photoUrls).toEqual([photos[0], photos[2]]);
+
+    await a.call('PUT', '/posts/' + post.id, { tag: 'q', title: 'Lost cat', photoUrls: [] });
+    expect((await b.call('GET', '/posts/' + post.id)).json().photoUrls).toEqual([]);
+
+    // Only the author can edit.
+    expect((await b.call('PUT', '/posts/' + post.id, { tag: 'q', title: 'Lost cat', photoUrls: photos })).statusCode).toBe(404);
+  } finally {
+    await app.close();
+    await db.$disconnect();
+  }
+});
