@@ -318,6 +318,12 @@ function ReviewStrip({ shop }: { shop: ShopDetailDto }) {
 type Line = { itemId: string; name: string; photoUrl: string; qty: number; optionIds: string[]; optionLabels: string[]; unitSatang: number; note: string };
 
 /** Dish sheet with option groups (prototype `sheet`). */
+const IconWarn = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.5 1.5 21h21L12 2.5Zm-1 7h2v6h-2v-6Zm0 8h2v2h-2v-2Z" />
+  </svg>
+);
+
 function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: MenuItemDto; onAdd: (l: Line) => void; onClose: () => void }) {
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
@@ -325,6 +331,8 @@ function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: Men
   const chosen = item.optionGroups.flatMap((g) => g.options.filter((o) => sel[g.id]?.includes(o.id)));
   const unit = item.priceSatang + chosen.reduce((s, o) => s + o.extraSatang, 0);
   const missing = item.optionGroups.filter((g) => g.required && !sel[g.id]?.length);
+  // Set when the buyer taps "add" with a required choice still empty: the missing groups turn red.
+  const [tried, setTried] = useState(false);
   const max = item.remaining ?? 50;
   const [viewing, setViewing] = useState(false);
   useEffect(() => {
@@ -357,12 +365,17 @@ function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: Men
         <div className="pad">
           {item.optionGroups.map((g) => {
             const done = !!sel[g.id]?.length;
+            const warn = tried && g.required && !done;
             return (
-              <div key={g.id}>
+              <div key={g.id} id={`og-${g.id}`}>
                 <div className="kv" style={{ marginTop: 14, alignItems: 'center' }}>
                   <b>{g.name}</b>
                   {g.required ? (
-                    <span className={done ? 'reqp done' : 'reqp'}>{done && '✓ '}{g.multi ? 'เลือกอย่างน้อย 1' : 'เลือก 1'}</span>
+                    <span className={warn ? 'reqp warn' : done ? 'reqp done' : 'reqp'} role={warn ? 'alert' : undefined}>
+                      {warn && <IconWarn />}
+                      {done && '✓ '}
+                      {g.multi ? 'เลือกอย่างน้อย 1' : 'เลือก 1'}
+                    </span>
                   ) : (
                     <span className="meta">ไม่จำเป็นต้องระบุ{g.multi ? '' : ', สูงสุด 1'}</span>
                   )}
@@ -412,10 +425,16 @@ function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: Men
           <button
             className="btn y"
             style={{ flex: 1 }}
-            disabled={missing.length > 0}
-            onClick={() =>
-              onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() })
-            }
+            aria-disabled={missing.length > 0}
+            onClick={() => {
+              if (missing.length > 0) {
+                // Stay tappable so the buyer learns what is missing instead of a button that does nothing.
+                setTried(true);
+                document.getElementById(`og-${missing[0]!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+              }
+              onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() });
+            }}
           >
             เพิ่มลงตะกร้า · {formatBaht(unit * qty)}
           </button>
