@@ -3,51 +3,37 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
 import { api, apiUrl } from '../lib/api';
-import { toast, useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
-import { Bar, Ix, Sheet } from './kit';
+import { Bar, Ix, PhotoGallery, Sheet } from './kit';
 import { Ic } from './icons';
 import { EmptyState } from '../components/EmptyState';
+import { BellLink } from '../components/ui';
 import { ChatButton, SectionPage, useBasket } from './Sections';
 
 type Line = { id: string; title: string; price: number; qty: number; zone: Zone };
-const LISTING_STATUS_LABEL = { active: 'กำลังขาย', pending: 'มีคนจอง', sold: 'ขายแล้ว', closed: 'ไม่แสดง', hidden: 'ลบแล้ว' } as const;
 const CONDITION_LABEL = { new: 'ของใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ' } as const;
 export function Market({ mine = false }: { mine?: boolean }) {
   const requireLogin = useLoginGate();
-  const { L } = useLang(),
-    { run, busy } = useAction();
+  const { L } = useLang();
   const [q, set] = useState(''),
     [filter, choose] = useState('');
-  const listingsPath = mine ? '/my/listings' : filter === 'favorite' ? '/my/favorites' : '/listings';
-  const { data, error, reload } = useApi<ListingDto[]>(listingsPath);
-  const sales = useApi<Paged<OrderDto>>(mine ? '/orders?scope=seller&kind=market&tab=active&pageSize=100' : null, { pollMs: 15000 });
-  const counts = {
-    all: data?.length ?? 0,
-    active: data?.filter((item) => item.status === 'active').length ?? 0,
-    pending: data?.filter((item) => item.status === 'pending').length ?? 0,
-    sold: data?.filter((item) => item.status === 'sold').length ?? 0,
-  };
-  const items = data?.filter((i) => {
-    const statusMatches = !mine || !filter || i.status === filter;
-    const kindMatches = mine || !filter || filter === 'favorite' || filter === i.kind;
-    return statusMatches && kindMatches && i.title.toLowerCase().includes(q.trim().toLowerCase());
-  });
+  const { data, error } = useApi<ListingDto[]>(mine ? null : filter === 'favorite' ? '/my/favorites' : '/listings');
+  const items = data?.filter((i) => (!filter || filter === 'favorite' || filter === i.kind) && i.title.toLowerCase().includes(q.trim().toLowerCase()));
+  // Hold the skeleton until the photos of the first screenful are decoded, then show cards whole.
+  const firstPhotos = data ? data.slice(0, 8).flatMap((l) => (l.photoUrls[0] ? [apiUrl(l.photoUrls[0])] : [])) : error ? [] : null;
+  const ready = useImagesReady(mine ? [] : firstPhotos);
   return (
     <SectionPage
       section="market"
       title={mine ? L('ร้านค้าของฉัน', 'My shop') : L('ซื้อขาย', 'Buy & sell')}
       back={mine ? '/market' : '/'}
-      right={mine ? null : <Link className="btn sm y" to="/market/mine">＋ {L('ลงขาย', 'Sell')}</Link>}
+      right={mine ? <BellLink /> : <><BellLink /><Link className="btn sm y" to="/market/mine">＋ {L('ลงขาย', 'Sell')}</Link></>}
     >
-      {mine && <Link className="btn y" style={{ marginBottom: 12 }} to="/sell/new">＋ ลงขายสินค้า</Link>}
-      {mine && <div className="market-owner-heading"><div><h3>รายการของคุณ</h3><small>{counts.all} ประกาศ</small></div></div>}
-      {mine ? <div className="chips market-status-tabs" role="tablist" aria-label="กรองสถานะประกาศ">
-        {([['', 'ทั้งหมด', counts.all], ['active', 'กำลังขาย', counts.active], ['pending', 'จองแล้ว', counts.pending], ['sold', 'ขายแล้ว', counts.sold]] as const).map(([key, label, count]) => <button key={key || 'all'} role="tab" aria-selected={filter === key} className={`chip ${filter === key ? 'on' : ''}`} onClick={() => choose(key)}>{label}<span>{count}</span></button>)}
-      </div> : <>
+      {mine ? <MyShop /> : <>
       <input type="search" placeholder={L('ค้นหาสินค้า', 'Search listings')} value={q} onChange={(e) => set(e.target.value)} />
       <div className="chips">
         {(
@@ -63,85 +49,128 @@ export function Market({ mine = false }: { mine?: boolean }) {
           </button>
         ))}
       </div>
+      {!ready ? <MarketGridSkeleton /> : <div className="grid reveal">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
+      {ready && items?.length === 0 && <p className="empty">{filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
       </>}
-      {mine ? <div className="listing-manage-list">{error || items?.map((listing) => <article className="box listing-manage" key={listing.id}>
-        <button type="button" className="listing-delete" aria-label={`ลบประกาศ ${listing.title}`} disabled={busy} onClick={() => {
-          if (!window.confirm(`ลบประกาศ “${listing.title}” ใช่ไหม?`)) return;
-          void run(async () => { await api(`/my/listings/${listing.id}`, { method: 'DELETE' }); await reload(); }, 'ลบประกาศแล้ว').catch(() => {});
-        }}><Ic n="trash" style={{ width: 19, height: 19 }} /></button>
-        <span className={`listing-state ${listing.status === 'active' ? 'live' : listing.status === 'sold' ? 'sold' : 'new'}`}>{LISTING_STATUS_LABEL[listing.status]}</span>
-          <Link to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }} className="listing-manage-main">
-          <img src={listing.photoUrls[0] ? apiUrl(listing.photoUrls[0]) : ''} alt="" />
-          <span className="listing-manage-info"><b>{listing.title}</b><small>{listing.category} · {listing.kind === 'preorder' ? 'พรีออเดอร์' : listing.condition ? CONDITION_LABEL[listing.condition] : 'พร้อมส่ง'}{listing.status === 'active' ? ` · ${listing.qty} ชิ้น` : ''}</small><strong>{formatBaht(listing.priceSatang)}</strong></span>
-        </Link>
-        <div className="listing-manage-actions">
-          <Link className="btn g sm" to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }}>ดูประกาศ</Link>
-          {['active', 'pending', 'sold'].includes(listing.status) && <select aria-label={`สถานะ ${listing.title}`} value={listing.status} disabled={busy} onChange={(e) => run(async () => { await api(`/my/listings/${listing.id}/status`, { method: 'PUT', body: { status: e.target.value } }); await reload(); }, 'อัปเดตสถานะแล้ว').catch(() => {})}><option value="active">กำลังขาย</option><option value="pending">จองแล้ว</option><option value="sold">ขายแล้ว</option></select>}
-          {listing.status === 'active' && <Link className="btn g sm" to={`/sell/edit/${listing.id}`}>แก้ไข</Link>}
-        </div>
-      </article>)}</div> : <div className="grid">{error || items?.map((l) => <ItemCard l={l} key={l.id} />)}</div>}
-      {items?.length === 0 && <p className="empty">{!mine && filter === 'favorite' ? L('ยังไม่มีสินค้าที่ถูกใจ', 'No favorites yet') : L('ยังไม่มีสินค้า', 'No items found')}</p>}
-      {mine && <MarketSales active={sales} />}
     </SectionPage>
   );
 }
-type SalesTab = 'todo' | 'done' | 'cancel';
+/** Grey card outlines shaped like ItemCard, enough rows to fill the screen while the market loads. */
+function MarketGridSkeleton() {
+  return (
+    <div className="grid market-skeleton" role="status" aria-label="กำลังโหลดสินค้า">
+      {Array.from({ length: 10 }, (_, i) => (
+        <div className="card" key={i} aria-hidden="true">
+          <i className="sk sk-img" />
+          <div className="b"><i className="sk sk-line price" /><i className="sk sk-line" /><i className="sk sk-line short" /></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+type ShopTab = 'todo' | 'active' | 'done' | 'cancel' | 'all';
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' });
 const when = (iso: string) => new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
 const todoStatus = (order: OrderDto) => order.status === 'pending' ? 'ใหม่' : order.status === 'accepted' ? 'กำลังนัดรับ' : order.payment?.status === 'slip_uploaded' ? 'รอยืนยันสลิป' : order.payment?.status === 'confirmed' ? 'รอส่งมอบ' : 'รอชำระเงิน';
+const SHOP_TABS: readonly (readonly [ShopTab, string])[] = [['todo', 'ต้องจัดการ'], ['active', 'กำลังขาย'], ['done', 'สำเร็จ'], ['cancel', 'ยกเลิก'], ['all', 'ทั้งหมด']];
 
-/** The seller's market orders: what to do now, sales that went through, and ones that were called off. */
-function MarketSales({ active }: { active: ReturnType<typeof useApi<Paged<OrderDto>>> }) {
-  const [tab, setTab] = useState<SalesTab>('todo');
-  const [showAll, setShowAll] = useState(false);
-  const past = useApi<Paged<OrderDto>>(tab === 'todo' ? null : '/orders?scope=seller&kind=market&tab=past&pageSize=100');
+/** The seller's market shop in one list: orders to handle, listings on sale, sales that went through,
+ * orders that were called off, and every listing. */
+function MyShop() {
+  const { run, busy } = useAction();
+  const listings = useApi<ListingDto[]>('/my/listings');
+  const active = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=active&pageSize=100', { pollMs: 15000 });
+  const past = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=past&pageSize=100');
+  const [picked, setTab] = useState<ShopTab | null>(null);
   const todo = active.data?.items ?? [];
+  // Until the seller picks a tab, open on what needs doing, or on what is for sale when nothing does.
+  const tab: ShopTab = picked ?? (active.data && !todo.length ? 'active' : 'todo');
+  const all = listings.data ?? [];
+  const onSale = all.filter((l) => l.status === 'active' || l.status === 'pending');
   const done = (past.data?.items ?? []).filter((o) => o.status === 'completed');
   const called = (past.data?.items ?? []).filter((o) => o.status !== 'completed');
   const at = (o: OrderDto) => o.completedAt ?? o.cancelledAt ?? o.placedAt;
   const thisMonth = monthKey(new Date().toISOString());
   const monthDone = done.filter((o) => monthKey(at(o)) === thisMonth);
-  const rows = tab === 'done' ? done : called;
-  const groups = new Map<string, OrderDto[]>();
-  for (const o of rows) groups.set(monthKey(at(o)), [...(groups.get(monthKey(at(o))) ?? []), o]);
-  const card = (o: OrderDto, right: React.ReactNode, sub: string) => (
-    <Link className={`market-order-card ${o.status === 'completed' || tab === 'todo' ? '' : 'off'}`} key={o.id} to={`/order/${o.id}`}>
+  const soldListings = all.filter((l) => l.status === 'sold' && !done.some((o) => o.listing?.id === l.id));
+  const counts: Record<ShopTab, number> = { todo: todo.length, active: onSale.length, done: done.length + soldListings.length, cancel: called.length, all: all.length };
+  const subtitle = { todo: `${todo.length} ออเดอร์ที่ต้องจัดการ`, active: `${onSale.length} ประกาศที่กำลังขาย`, done: 'ขายสำเร็จแล้ว', cancel: 'ยกเลิกหรือปฏิเสธ', all: `${all.length} ประกาศ` }[tab];
+  const byMonth = (rows: OrderDto[]) => {
+    const groups = new Map<string, OrderDto[]>();
+    for (const o of rows) groups.set(monthKey(at(o)), [...(groups.get(monthKey(at(o))) ?? []), o]);
+    return [...groups];
+  };
+  const orderCard = (o: OrderDto, right: React.ReactNode, sub: string, off = false) => (
+    <Link className={`market-order-card ${off ? 'off' : ''}`} key={o.id} to={`/order/${o.id}`}>
       <img src={o.listing?.photoUrl ? apiUrl(o.listing.photoUrl) : ''} alt="" />
       <span className="market-order-copy"><b>{o.listing?.title ?? o.items[0]?.name} × {o.items.reduce((n, i) => n + i.qty, 0)}</b><small>{sub}</small><strong>{formatBaht(o.totalSatang)}</strong></span>
       {right}
     </Link>
   );
-  return (
-    <section className="market-orders-section">
-      <div className="market-owner-heading"><div><h3>ออเดอร์ขาย</h3><small>{tab === 'todo' ? `${active.data?.total ?? 0} ออเดอร์ที่ยังดำเนินการ` : tab === 'done' ? 'ขายสำเร็จแล้ว' : 'ยกเลิกหรือปฏิเสธ'}</small></div>
-        {tab === 'todo' && todo.length > 3 && <button className="ib t" onClick={() => setShowAll((x) => !x)}>{showAll ? 'ย่อรายการ' : 'ดูทั้งหมด'}</button>}</div>
-      <div className="sales-seg" role="tablist" aria-label="ออเดอร์ขาย">
-        {([['todo', 'ต้องจัดการ'], ['done', 'สำเร็จ'], ['cancel', 'ยกเลิก']] as const).map(([k, t]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {t}{k === 'todo' && !!todo.length && <em>{todo.length}</em>}
-          </button>
-        ))}
+  const pastCard = (o: OrderDto) => orderCard(o,
+    <span className={`order-state ${o.status === 'completed' ? 'done' : 'off'}`}>{o.status === 'completed' ? '✓ สำเร็จ' : o.status === 'rejected' ? 'ปฏิเสธ' : 'ยกเลิก'}</span>,
+    `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${when(at(o))}`, o.status !== 'completed');
+  const listingCard = (listing: ListingDto) => {
+    const waiting = todo.filter((o) => o.listing?.id === listing.id);
+    return <article className="box listing-manage" key={listing.id}>
+      <button type="button" className="listing-delete" aria-label={`ลบประกาศ ${listing.title}`} disabled={busy} onClick={() => {
+        if (!window.confirm(`ลบประกาศ “${listing.title}” ใช่ไหม?`)) return;
+        void run(async () => { await api(`/my/listings/${listing.id}`, { method: 'DELETE' }); await listings.reload(); }, 'ลบประกาศแล้ว').catch(() => {});
+      }}><Ic n="trash" style={{ width: 19, height: 19 }} /></button>
+      <Link to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }} className="listing-manage-main">
+        <img src={listing.photoUrls[0] ? apiUrl(listing.photoUrls[0]) : ''} alt="" />
+        <span className="listing-manage-info"><b>{listing.title}</b><small>{listing.category} · {listing.kind === 'preorder' ? 'พรีออเดอร์' : listing.condition ? CONDITION_LABEL[listing.condition] : 'พร้อมส่ง'}{listing.status === 'active' ? ` · ${listing.qty} ชิ้น` : ''}</small><strong>{formatBaht(listing.priceSatang)}</strong></span>
+      </Link>
+      {waiting.length === 1 && waiting[0] && <Link className="listing-orders-waiting" to={`/order/${waiting[0].id}`}><i aria-hidden="true" /><span>1 ออเดอร์{todoStatus(waiting[0])}</span>ดูออเดอร์ ›</Link>}
+      {waiting.length > 1 && <button type="button" className="listing-orders-waiting" onClick={() => setTab('todo')}><i aria-hidden="true" /><span>{waiting.length} ออเดอร์ที่ต้องจัดการ</span>ดูออเดอร์ ›</button>}
+      <div className="listing-manage-actions">
+        <Link className="btn g sm" to={`/market/item/${listing.id}`} state={{ from: '/market/mine' }}>ดูประกาศ</Link>
+        {listing.status === 'active' && <Link className="btn g sm" to={`/sell/edit/${listing.id}`}>แก้ไข</Link>}
       </div>
-      {tab === 'todo' ? <>
-        {active.error ? <p className="err">{active.error}</p> : todo.slice(0, showAll ? 100 : 3).map((o) => {
-          const st = todoStatus(o);
-          return card(o, <span className={`order-state ${o.status === 'pending' ? 'new' : ''}`}>{st}</span>, `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${st}`);
-        })}
-        {active.data && !todo.length && <p className="empty">ยังไม่มีออเดอร์ที่ต้องจัดการ</p>}
-      </> : <>
-        {tab === 'done' && past.data && <div className="sales-sum">
-          <div><small>ขายได้เดือนนี้</small><b>{formatBaht(monthDone.reduce((n, o) => n + o.totalSatang - o.gpSatang, 0))}</b></div>
-          <div><small>ออเดอร์สำเร็จเดือนนี้</small><b>{monthDone.length}</b></div>
-        </div>}
-        {past.error && <p className="err">{past.error}</p>}
-        {!past.data && !past.error && <p className="empty">กำลังโหลด…</p>}
-        {[...groups].map(([month, list]) => <div key={month} className="sales-month">
-          <h4>{month}</h4>
-          {list.map((o) => card(o, <span className={`order-state ${o.status === 'completed' ? 'done' : 'off'}`}>{o.status === 'completed' ? '✓ สำเร็จ' : o.status === 'rejected' ? 'ปฏิเสธ' : 'ยกเลิก'}</span>, `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${when(at(o))}`))}
-        </div>)}
-        {past.data && !rows.length && <p className="empty">{tab === 'done' ? 'ยังไม่มีออเดอร์ที่ขายสำเร็จ' : 'ไม่มีออเดอร์ที่ถูกยกเลิก'}</p>}
-      </>}
-    </section>
+    </article>;
+  };
+  const loading = (r: { data?: unknown; error?: string | null }) => !r.data && !r.error && <p className="empty">กำลังโหลด…</p>;
+  const failed = (r: { error?: string | null }) => r.error && <p className="err">{r.error}</p>;
+  return (
+    <>
+      <Link className="btn y" style={{ marginBottom: 12 }} to="/sell/new">＋ ลงขายสินค้า</Link>
+      <div className="market-owner-heading"><div><h3>รายการของคุณ</h3><small>{subtitle}</small></div></div>
+      <div className="chips market-status-tabs" role="tablist" aria-label="รายการของคุณ">
+        {SHOP_TABS.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={`chip ${tab === key ? 'on' : ''}`} onClick={() => setTab(key)}>
+          {label}{key === 'todo' && counts.todo ? <em className="chip-alert">{counts.todo}</em> : <span>{counts[key]}</span>}
+        </button>)}
+      </div>
+      <section className="market-orders-section">
+        {tab === 'todo' && <>
+          {failed(active)}{loading(active)}
+          {todo.map((o) => {
+            const st = todoStatus(o);
+            return orderCard(o, <span className={`order-state ${o.status === 'pending' ? 'new' : ''}`}>{st}</span>, `${o.buyer.nickname} · ห้อง ${o.buyer.room} · ${when(o.placedAt)}`);
+          })}
+          {active.data && !todo.length && <p className="empty">ยังไม่มีออเดอร์ที่ต้องจัดการ</p>}
+        </>}
+        {(tab === 'active' || tab === 'all') && <>
+          {failed(listings)}{loading(listings)}
+          <div className="listing-manage-list">{(tab === 'active' ? onSale : all).map(listingCard)}</div>
+          {listings.data && !(tab === 'active' ? onSale : all).length && <p className="empty">{tab === 'active' ? 'ยังไม่มีประกาศที่กำลังขาย' : 'ยังไม่มีประกาศ'}</p>}
+        </>}
+        {tab === 'done' && <>
+          {past.data && <div className="sales-sum">
+            <div><small>ขายได้เดือนนี้</small><b>{formatBaht(monthDone.reduce((n, o) => n + o.totalSatang - o.gpSatang, 0))}</b></div>
+            <div><small>ออเดอร์สำเร็จเดือนนี้</small><b>{monthDone.length}</b></div>
+          </div>}
+          {failed(past)}{loading(past)}
+          {byMonth(done).map(([month, list]) => <div key={month} className="sales-month"><h4>{month}</h4>{list.map(pastCard)}</div>)}
+          {!!soldListings.length && <div className="sales-month"><h4>ประกาศที่ขายแล้ว</h4><div className="listing-manage-list">{soldListings.map(listingCard)}</div></div>}
+          {past.data && listings.data && !done.length && !soldListings.length && <p className="empty">ยังไม่มีรายการที่ขายสำเร็จ</p>}
+        </>}
+        {tab === 'cancel' && <>
+          {failed(past)}{loading(past)}
+          {byMonth(called).map(([month, list]) => <div key={month} className="sales-month"><h4>{month}</h4>{list.map(pastCard)}</div>)}
+          {past.data && !called.length && <p className="empty">ไม่มีออเดอร์ที่ถูกยกเลิก</p>}
+        </>}
+      </section>
+    </>
   );
 }
 
@@ -220,12 +249,9 @@ export function MarketItem() {
         />
       ) : (l && zone && (
           <div className="section-body mitem">
-            <div className="mitem-photos">
-              {l.photoUrls.map((url, i) => (
-                <img key={url} src={apiUrl(url)} alt={`${l.title} ${i + 1}/${l.photoUrls.length}`} />
-              ))}
+            <PhotoGallery urls={l.photoUrls.map(apiUrl)} alt={l.title}>
               {unavailable && <span className="mitem-sold">{L(...unavailable)}</span>}
-            </div>
+            </PhotoGallery>
             <div className="mitem-head">
               <h2>{l.title}</h2>
               <b className="price mitem-price">{formatBaht(l.priceSatang)}</b>

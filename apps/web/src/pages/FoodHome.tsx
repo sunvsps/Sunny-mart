@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ModeList, ShopResults } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
-import { ErrorBox, ShopGridSkeleton } from '../components/ui';
-import { useApi } from '../lib/hooks';
+import { BellLink, ErrorBox, ShopListSkeleton } from '../components/ui';
+import { apiUrl } from '../lib/api';
+import { useApi, useImagesReady } from '../lib/hooks';
 import { ActiveBanner } from './Home';
 
 import { useLang } from '../lib/lang';
@@ -30,6 +31,11 @@ export function FoodHomePage() {
   const shops = useApi<ShopCardDto[]>(`/shops${dq ? `?q=${encodeURIComponent(dq)}` : ''}`, { pollMs: 60_000 });
   const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=active&kind=food&pageSize=10', { pollMs: 20_000 });
   const ss = (shops.data ?? []).filter((s) => k === 'all' || shopKinds(s.category).includes(KIND_TH[k]));
+  // Keep the skeleton until the first shop cards' photos are decoded, so pictures and text appear together.
+  const firstPhotos = shops.data || shops.error
+    ? ss.filter((s) => s.mode === 'now').slice(0, 3).flatMap((s) => [s.photoUrl ?? s.topItems[0]?.photoUrl, ...s.topItems.map((i) => i.photoUrl)]).filter((u): u is string => !!u).map(apiUrl)
+    : null;
+  const ready = useImagesReady(firstPhotos);
   return (
     <>
       <div className="bar foodbar">
@@ -41,6 +47,7 @@ export function FoodHomePage() {
           <IconSearch />
           <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
         </div>
+        <BellLink />
       </div>
       <ActiveBanner orders={active.data?.items ?? []} />
       <div className="chips" style={{ paddingTop: 2 }}>
@@ -52,7 +59,7 @@ export function FoodHomePage() {
       </div>
       <div className="sec">
         {shops.error && <ErrorBox message={shops.error} onRetry={shops.reload} />}
-        {shops.loading ? <ShopGridSkeleton /> : shops.error ? null : dq ? <ShopResults q={dq} shops={ss} /> : ss.length ? <ModeList shops={ss} /> : <div className="empty">{L('ยังไม่มีร้านในหมวดนี้', 'No shops in this category')}</div>}
+        {shops.loading || !ready ? <ShopListSkeleton /> : shops.error ? null : <div className="reveal">{dq ? <ShopResults q={dq} shops={ss} /> : ss.length ? <ModeList shops={ss} /> : <div className="empty">{L('ยังไม่มีร้านในหมวดนี้', 'No shops in this category')}</div>}</div>}
       </div>
     </>
   );

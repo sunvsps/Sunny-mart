@@ -57,8 +57,13 @@
 .ix .market-owner-heading h3{font:600 19px/1.3 Prompt,Sarabun,sans-serif;margin:0}
 .ix .market-owner-heading small{color:var(--mut);font-size:13px}
 .ix .market-status-tabs{margin:0 -16px}
+.ix .section-body .market-status-tabs{padding:0 16px 4px;scroll-padding-inline:16px}
 .ix .market-status-tabs .chip{gap:7px}
 .ix .market-status-tabs .chip span{font-size:12px;opacity:.75}
+.ix .market-status-tabs .chip-alert{font-style:normal;font-size:12px;font-weight:600;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#d93a22;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.ix .listing-orders-waiting{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:9px 10px;border:0;border-radius:12px;background:#fff6dc;color:#6b4e00;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;text-align:left}
+.ix .listing-orders-waiting i{width:8px;height:8px;flex:none;border-radius:50%;background:#e0a800}
+.ix .listing-orders-waiting span{flex:1;min-width:0}
 .ix .listing-manage-info strong{font:700 19px/1.2 Prompt,Sarabun,sans-serif}
 .ix .market-orders-section{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .ix .market-order-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:inherit}
@@ -140,10 +145,29 @@
 .ix .market-favorite svg{width:20px;height:20px}
 .ix .market-favorite.on{color:#d93a22}
 .ix .market-favorite:disabled{opacity:.55;cursor:wait}
-.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:1.56;object-fit:cover}
+.ix .grid .market-card-wrap>.card img{width:100%;aspect-ratio:1.115;object-fit:cover;display:block}
 .ix .grid .market-card-wrap>.card .b{padding:6px 8px 7px}
-.ix .grid .market-card-wrap>.card h3{font:400 14px/1.3 Sarabun;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.ix .sk{display:block;background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%;animation:topic-shimmer 1.25s ease-in-out infinite}
+.ix .sk-line{height:13px;border-radius:7px;margin:6px 0 0;width:88%}
+.ix .sk-line.price{width:42%;height:15px;margin-top:2px}
+.ix .sk-line.short{width:55%;margin-bottom:8px}
+.ix .sk-img{width:100%;aspect-ratio:1.56}
+.ix .market-skeleton .sk-img{aspect-ratio:1.115}
+.ix .market-skeleton{max-height:calc(100dvh - 150px);overflow:hidden}
+.ix .home-page .strip.hi .card>.sk-img{aspect-ratio:1.28}
+.ix .sk-strip{overflow:hidden}
+.ix .sk.home-food-photo{background:linear-gradient(100deg,#ececef 25%,#f8f8f9 45%,#ececef 65%);background-size:220% 100%}
+.ix .home-page .sk-hm{height:52px;border-radius:16px}
+.ix .home-trending-list .sk-line{height:16px;margin:10px 2px}
+.ix .reveal{animation:sk-reveal .22s ease-out}
+@keyframes sk-reveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ix .sk,.ix .reveal{animation:none}}
+.ix .grid .market-card-wrap>.card h3{font:400 14px/1.3 Sarabun;margin:1px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ix .grid .market-card-wrap>.card .price{line-height:1.3}
+.ix .grid .market-card-wrap>.card .market-card-footer{padding-top:1px}
 .ix .market-card-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;padding-top:3px}
+.ix .market-card-footer .market-age{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .market-card-footer .preb{flex:none;white-space:nowrap}
 .ix .market-interest{color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap}
 .ix .listing-interest-row{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13px}
 .ix .favorite-action{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
@@ -333,7 +357,7 @@
 .ix .hm button{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:7px 10px;text-align:start;cursor:pointer;color:var(--ink);min-height:0}
 .ix .hm button.on{border-color:var(--brand);background:var(--soft)}
 .ix .hm b{display:block;font:600 14px Prompt}
-.ix .hm small{font-size:12px;color:var(--mut);line-height:1.2;display:block}
+.ix .hm small{font-size:12px;color:var(--mut);line-height:1.2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix .fs .seller{display:flex;gap:12px;align-items:flex-start;border:0;background:none;padding:0;text-align:start;cursor:pointer;color:var(--ink);width:100%}
 .ix .fs .seller img{width:60px;height:60px;border-radius:14px}
 .ix .fs h3{font-size:17px}
@@ -540,9 +564,19 @@
 
 /* Market item page */
 .ix .mitem{gap:16px;padding-bottom:120px}
-.ix .mitem-photos{position:relative;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-16px -16px 0;scrollbar-width:none}
-.ix .mitem-photos img{flex:none;width:100%;aspect-ratio:1;object-fit:cover;scroll-snap-align:center;background:var(--soft)}
-.ix .mitem-photos:has(img+img) img{width:88%}
+.ix .photo-gallery{position:relative;margin:-16px -16px 0}
+.ix .mitem .photo-gallery{flex:none}
+.ix .pg-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ix .pg-track::-webkit-scrollbar,.ix .pv-track::-webkit-scrollbar{display:none}
+.ix .pg-slide{flex:0 0 100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:var(--soft);scroll-snap-align:center;cursor:zoom-in;display:block}
+.ix .pg-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .pg-count{position:absolute;right:12px;bottom:12px;background:#000a;color:#fff;font:600 13px Prompt;border-radius:999px;padding:3px 10px;pointer-events:none}
+.ix .photo-viewer{position:fixed;inset:0;z-index:1000;background:#000;display:flex}
+.ix .pv-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.ix .pv-slide{flex:0 0 100%;position:relative;scroll-snap-align:center}
+.ix .pv-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.ix .pv-close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff3;color:#fff;font:400 30px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.ix .pv-count{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:50%;transform:translateX(-50%);color:#fff;font:600 15px Prompt}
 .ix .mitem-sold{position:absolute;top:14px;left:14px;background:var(--ink);color:var(--bg);font:600 14px Prompt;border-radius:999px;padding:4px 12px}
 .ix .mitem-head{display:flex;flex-direction:column;gap:8px}
 .ix .mitem-head h2{font-size:21px;line-height:1.3}
@@ -599,14 +633,6 @@
 .ix .ab{display:flex;align-items:center;gap:10px;margin:12px 16px 4px;padding:12px 14px;border-radius:14px;background:var(--brand-deep);color:#fff;text-decoration:none}
 .ix .ab b{font-family:Prompt;display:block}.ix .ab small{opacity:.9}.ix .ab>svg{width:28px;height:28px;flex:none}.ix .ab .go{margin-left:auto;font-size:20px}
 
-/* Notifications */
-.ix .ntf-h{margin:14px 16px 6px;font-size:14px;color:var(--mut)}
-.ix .li.ntf{align-items:flex-start;text-decoration:none}
-.ix .li.ntf.read{opacity:.7}
-.ix .ntf-ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:var(--brand-deep)}
-.ix .ntf.read .ntf-ic{background:#eef1ee;color:var(--mut)}
-.ix .ntf-ic svg{width:19px;height:19px}
-.ix .ntf-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--brand);margin-top:6px}
 .ix .mcart-group{display:flex;flex-direction:column;gap:10px}
 .ix .mcart-seller{margin:10px 2px 0;font-size:15px}
 .ix .mcart-all{margin:0}
@@ -617,3 +643,11 @@
 .ix .pw-rules li>span:first-child{width:16px;text-align:center;font-weight:700}
 .ix .pw-rules li.ok{color:var(--brand-deep)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Notifications page: day headings, kind icon, unread dot. */
+.ix .ntf-day{margin:0;padding:14px 16px 6px;font:600 13px Prompt,sans-serif;color:var(--mut)}
+.ix .li.ntf{align-items:flex-start;text-decoration:none}
+.ix .li.ntf.read{opacity:.7}
+.ix .li.ntf:not(.read){background:#f0faf5}
+.ix .ntf-ic{flex:none;width:36px;height:36px;border-radius:50%;background:var(--mint);display:grid;place-items:center}
+.ix .ntf-ic svg{width:20px;height:20px}
+.ix .ntf-dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--brand)}

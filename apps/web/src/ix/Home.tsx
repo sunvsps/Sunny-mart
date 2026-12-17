@@ -4,13 +4,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
-import { useAction, useApi } from '../lib/hooks';
+import { useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
 import { ActiveBanner } from '../pages/Home';
 import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
+import { BellLink } from '../components/ui';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -34,9 +35,8 @@ export function ItemCard({ l }: { l: ListingDto }) {
         <div className="b">
           <div className="price">{formatBaht(l.priceSatang)}</div>
           <h3>{l.title}</h3>
-          <div className="meta market-age">{ago(l.createdAt)}</div>
           <div className="market-card-footer">
-            {interestCount > 0 ? <div className="meta market-interest">{interestCount} {L('คนสนใจ', 'interested')}</div> : <span />}
+            <div className="meta market-age">{ago(l.createdAt)}{interestCount > 0 && <> · {interestCount} {L('คนสนใจ', 'interested')}</>}</div>
             {l.kind === 'preorder' && <span className="preb">{L('พรีออเดอร์', 'Pre-order')}</span>}
           </div>
         </div>
@@ -60,6 +60,21 @@ function FoodShopCard({ s }: { s: ShopCardDto }) {
   );
 }
 
+/** Grey stand-ins for the home rows, shaped like FoodShopCard, ItemCard and the trending list. */
+function HomeShopsSkeleton() {
+  return <>
+    <div className="hm" aria-hidden="true"><i className="sk sk-hm" /><i className="sk sk-hm" /></div>
+    <div className="strip hs sk-strip" aria-hidden="true">
+      {[0, 1, 2].map((i) => <div className="home-food-card" key={i}><i className="sk home-food-photo" /><i className="sk sk-line" /><i className="sk sk-line short" /></div>)}
+    </div>
+  </>;
+}
+function HomeItemsSkeleton() {
+  return <div className="strip hi sk-strip" aria-hidden="true">
+    {[0, 1, 2].map((i) => <div className="card" key={i}><i className="sk sk-img" /><div className="b"><i className="sk sk-line price" /><i className="sk sk-line" /><i className="sk sk-line short" /></div></div>)}
+  </div>;
+}
+
 /** หน้าแรกของแอป: four small category buttons, then one side-swipe row per category. */
 export function HomePage() {
   const { me } = useAuth();
@@ -79,13 +94,19 @@ export function HomePage() {
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
   const active = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&pageSize=10' : null, { pollMs: 20_000 });
-  const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
   const nNow = all.filter((s) => s.mode === 'now' && s.orderable).length;
   const nPre = all.filter((s) => s.mode === 'round' && s.openRound).length;
   const sh = all.filter((s) => (hm === 'now' ? s.mode === 'now' && s.status !== 'paused' : s.mode === 'round' && s.openRound));
   const items = [...(listings.data ?? []).filter((l) => l.kind === 'preorder'), ...(listings.data ?? []).filter((l) => l.kind === 'used')];
+  // The rows below the category tiles wait as skeletons until every list is in and the first cards'
+  // photos are decoded, then appear together.
+  const fetched = (r: { data: unknown; error: string | null }) => !!(r.data || r.error);
+  const firstPhotos = fetched(shops) && fetched(listings) && fetched(posts)
+    ? [...sh.slice(0, 4).map((s) => s.photoUrl ?? s.topItems[0]?.photoUrl), ...items.slice(0, 4).map((l) => l.photoUrls[0])].filter((u): u is string => !!u).map(apiUrl)
+    : null;
+  const ready = useImagesReady(firstPhotos);
   const qt = [
     ['/food', 'food', 't1', L('อาหาร', 'Food')],
     ['/market', 'market', 't2', L('ซื้อขาย', 'Buy & sell')],
@@ -115,10 +136,7 @@ export function HomePage() {
           </div>
           <div className="home-header-actions">
             {!me ? <Link className="btn y sm" to="/login" state={{ from: '/' }}>{L('เข้าสู่ระบบ', 'Sign in')}</Link> :
-            <Link className="ib" to="/notifications" aria-label={L('การแจ้งเตือน', 'Notifications')} style={{ position: 'relative' }}>
-              <Ic n="bell" />
-              {!!notifications.data?.filter((n) => !n.readAt).length && <span className="bdg">{notifications.data.filter((n) => !n.readAt).length}</span>}
-            </Link>}
+            <BellLink />}
           </div>
         </div>
         <form
@@ -149,17 +167,18 @@ export function HomePage() {
           {L('ร้านอาหารในคอนโด', 'Condo restaurants')}
           {more('/food')}
         </h2>
+        {!ready ? <HomeShopsSkeleton /> : <div className="reveal">
         <div className="hm">
           <button className={hm === 'now' ? 'on' : ''} onClick={() => setHm('now')}>
             <b>{L('สั่งได้เลย', 'Order now')}</b>
             <small>
-              {L('ทำทันที ได้ของใน 20-45 นาที', 'Ready in 20-45 min')} · {nNow} {L('ร้าน', 'shops')}
+              {L('ทำทันที', 'Now')} {nNow} {L('ร้าน', 'shops')}
             </small>
           </button>
           <button className={hm === 'round' ? 'on' : ''} onClick={() => setHm('round')}>
             <b>{L('พรีออเดอร์ รอบส่ง', 'Pre-order rounds')}</b>
             <small>
-              {L('สั่งล่วงหน้า ส่งตามเวลา', 'Order ahead, set delivery')} · {nPre} {L('ร้าน', 'shops')}
+              {L('สั่งล่วงหน้า', 'Ahead')} {nPre} {L('ร้าน', 'shops')}
             </small>
           </button>
         </div>
@@ -170,6 +189,7 @@ export function HomePage() {
           {sh.length > HOME_SHOPS && seeAll('/food', L(`อีก ${sh.length - HOME_SHOPS} ร้าน`, `${sh.length - HOME_SHOPS} more shops`))}
           {shops.data && !sh.length && <p className="hint">{L('ยังไม่มีร้านในแบบนี้', 'No shops here yet')}</p>}
         </div>
+        </div>}
       </section>
 
       <section className="sec">
@@ -177,13 +197,13 @@ export function HomePage() {
           {L('ซื้อขาย', 'Buy & sell')}
           {more('/market')}
         </h2>
-        <div className="strip hi">
+        {!ready ? <HomeItemsSkeleton /> : <div className="strip hi reveal">
           {items.slice(0, HOME_ITEMS).map((l) => (
             <ItemCard key={l.id} l={l} />
           ))}
           {items.length > HOME_ITEMS && seeAll('/market', L(`อีก ${items.length - HOME_ITEMS} ชิ้น`, `${items.length - HOME_ITEMS} more items`))}
           {listings.data && !items.length && <p className="hint">{L('ยังไม่มีของลงขาย', 'Nothing listed yet')}</p>}
-        </div>
+        </div>}
       </section>
 
       <section className="sec">
@@ -191,14 +211,15 @@ export function HomePage() {
           <Link to="/board">{L('กระทู้มาแรงในคอนโด', 'Trending posts')} <Ic n="chev" /></Link>
         </h2>
         <div className="home-trending-list">
-          {(posts.data ?? []).map((p) => (
+          {!ready && [0, 1, 2].map((i) => <i className="sk sk-line" key={i} aria-hidden="true" />)}
+          {ready && (posts.data ?? []).map((p) => (
             <Link className="home-trending-post" key={p.id} to={`/board/${p.id}`}>
               <span aria-hidden="true">🔥</span>
               <span className="home-trending-title">{p.title}</span>
               <span className="home-trending-comments" aria-label={`${p.comments} ${L('ความคิดเห็น', 'comments')}`}><Ic n="cmt" /> {p.comments}</span>
             </Link>
           ))}
-          {posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
+          {ready && posts.data && !posts.data.length && <p className="hint">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
         </div>
       </section>
       <MainFooter />

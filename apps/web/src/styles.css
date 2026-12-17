@@ -116,14 +116,20 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
 .fx .oc{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:start}
 .fx .ocmain{flex:1;min-width:0;color:inherit;text-decoration:none}
-.fx .shop-skeleton-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:4px 0 20px}
-.fx .shop-skeleton-card{min-width:0;overflow:hidden}
-.fx .shop-skeleton-image,.fx .shop-skeleton-line{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
-.fx .shop-skeleton-image{width:100%;aspect-ratio:.78;border-radius:22px}
-.fx .shop-skeleton-line{height:14px;width:86%;margin:10px 2px 0;border-radius:999px}
-.fx .shop-skeleton-line.short{width:56%;height:11px;margin-top:8px}
+.fx .shop-skeleton{max-height:calc(100dvh - 190px);overflow:hidden}
+.fx .shop-skeleton .sk{display:block;background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
+.fx .shop-skeleton .sk-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.fx .shop-skeleton .sk-seg i{height:58px;border-radius:14px}
+.fx .shop-skeleton .sc{cursor:default}
+.fx .shop-skeleton .logoimg{display:block}
+.fx .shop-skeleton .sk-line{height:13px;border-radius:999px;margin:7px 0 0;width:82%}
+.fx .shop-skeleton .sk-line.title{height:16px;width:55%;margin-top:0}
+.fx .shop-skeleton .sk-line.short{width:60%}
+.fx .shop-skeleton .sk-dish{width:100%;aspect-ratio:1;border-radius:12px}
+.fx .reveal{animation:shop-reveal .22s ease-out}
+@keyframes shop-reveal{from{opacity:0}to{opacity:1}}
 @keyframes shop-skeleton-shimmer{to{background-position:-150% 0}}
-@media(prefers-reduced-motion:reduce){.fx .shop-skeleton-image,.fx .shop-skeleton-line{animation:none;background:#f0f1f3}}
+@media(prefers-reduced-motion:reduce){.fx .shop-skeleton .sk,.fx .reveal{animation:none}}
 .fx .shop-detail-skeleton{overflow:hidden;padding-bottom:28px}
 .fx .shop-detail-skeleton-hero,.fx .shop-detail-skeleton-info,.fx .shop-detail-skeleton-pill,.fx .shop-detail-skeleton-line,.fx .shop-detail-skeleton-round,.fx .shop-detail-skeleton-search,.fx .shop-detail-skeleton-tabs i,.fx .shop-detail-skeleton-dish,.fx .shop-detail-skeleton-list i,.fx .shop-detail-skeleton-list b{background:linear-gradient(100deg,#f0f1f3 25%,#f8f8f9 42%,#f0f1f3 60%);background-size:300% 100%;animation:shop-skeleton-shimmer 1.35s ease-in-out infinite}
 .fx .shop-detail-skeleton-hero{height:180px;width:100%}
@@ -436,6 +442,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx img.hero,.fx .ph-img.hero{display:block;width:100%;aspect-ratio:4/3}
 .fx .shead img.hero,.fx .shead .ph-img.hero{height:180px;aspect-ratio:auto;object-fit:cover}
 .fx .sheet img.hero,.fx .sheet .ph-img.hero{aspect-ratio:2/1;border-radius:22px 22px 0 0}
+.fx .item-sheet .hero-btn{display:block;flex:none;width:100%;padding:0;border:0;border-radius:0;background:none;cursor:zoom-in}
+.fx .item-shade{background:var(--bg)}
+.fx .item-sheet{overscroll-behavior:contain}
 .fx .top .logo img{width:30px;height:30px}
 .fx a{color:inherit;text-decoration:none}
 .fx a.btn,.fx a.oc,.fx a.sc,.fx a.card,.fx a.rcard,.fx a.kpi,.fx a.hc,.fx a.mi,.fx a.mr,.fx a.srh,.fx a.srm,.fx a.rc,.fx a.ab,.fx a.tile{color:inherit}
@@ -498,6 +507,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .delivery-photo-preview,.fx .delivery-photo-view img{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:12px}
 .fx .order-evidence{flex:0 0 100%}
 .fx .order-evidence .btn{width:100%;margin-top:0}
+/* Order cards with a full-width evidence row: wrap so the summary keeps its width. */
+.fx .oc.oc-wrap{flex-wrap:wrap}
+.fx .oc.oc-wrap .qa{flex:none;white-space:nowrap}
 
 /* Fresh Neighbourhood controls and surfaces */
 .fx .top{color:#10251b}
@@ -612,3 +624,13 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .item-head{padding:18px 16px 16px;border-bottom:1px solid var(--line)}
 .fx .item-from{margin:2px 0 0;text-align:right;font-size:13px}
 .fx .item-sheet .sfoot{background:var(--card,#fff)}
+/* Live heads-up (NoticeToaster): sits above both app sections, so it is not scoped to .fx/.ix. */
+.notice{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));z-index:70;display:flex;align-items:stretch;background:#fff;color:#1d1d1b;border:1px solid rgba(0,0,0,.12);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.notice-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:start;background:none;border:0;padding:11px 4px 11px 14px;font:inherit;color:inherit;cursor:pointer}
+.notice-main b{font:600 15px Prompt,sans-serif}
+.notice-main span{font-size:14px;color:#5f5e5a}
+.notice-x{flex:none;width:40px;background:none;border:0;font-size:22px;line-height:1;color:#888780;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.notice{animation:notice-in .2s ease-out}@keyframes notice-in{from{opacity:0;transform:translate(-50%,-10px)}}}
+/* Notification bell (BellLink): used in both app sections, so not scoped to .fx/.ix. */
+.ib.bell{position:relative;flex:none}
+.bell-n{position:absolute;top:3px;right:3px;background:#d93a22;color:#fff;border-radius:999px;font:600 11px/1 Prompt,sans-serif;min-width:18px;height:18px;display:grid;place-items:center;padding:0 5px;pointer-events:none}

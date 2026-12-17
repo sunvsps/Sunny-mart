@@ -82,10 +82,11 @@ export function useToPayCount(kind?: 'food' | 'market') {
   return r.data?.items.filter(waitingForPayment).length ?? 0;
 }
 
-/** New orders waiting for me to accept, as a seller. */
+/** Orders the seller has to deal with: for food, new ones waiting to be accepted; for the market, every
+ * order still in progress, the same count as the ต้องจัดการ tab in ร้านค้าของฉัน. */
 export function useNewSalesCount(kind: 'food' | 'market') {
   const { me } = useAuth();
-  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=seller&kind=${kind}&tab=new&pageSize=1` : null, { pollMs: 30_000 });
+  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=seller&kind=${kind}&tab=${kind === 'market' ? 'active' : 'new'}&pageSize=1` : null, { pollMs: 30_000 });
   return r.data?.total ?? 0;
 }
 

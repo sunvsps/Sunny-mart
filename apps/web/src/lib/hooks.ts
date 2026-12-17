@@ -64,6 +64,15 @@ export const setToastImpl = (fn: ToastFn) => {
   toastImpl = fn;
 };
 
+/** A tappable heads-up for something that changed while the app was open (order steps, payments, notifications). */
+export type Notice = { title: string; body?: string; href?: string; onOpen?: () => void };
+type NoticeFn = (n: Notice) => void;
+let noticeImpl: NoticeFn = () => {};
+export const notice: NoticeFn = (n) => noticeImpl(n);
+export const setNoticeImpl = (fn: NoticeFn) => {
+  noticeImpl = fn;
+};
+
 /** Re-render every `ms` (countdowns). */
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -72,4 +81,26 @@ export function useNow(ms = 1000) {
     return () => clearInterval(t);
   }, [ms]);
   return now;
+}
+
+/** True once every image in `urls` has downloaded and decoded (or `timeoutMs` passed), so a list can
+ * swap its skeleton for real cards with pictures and text appearing together. `urls` null = data not
+ * here yet. Latches: after the first reveal it stays true, so polling and filtering never re-blank. */
+export function useImagesReady(urls: string[] | null, timeoutMs = 2500) {
+  const key = urls === null ? null : urls.join('\n');
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready || key === null) return;
+    let live = true;
+    const finish = () => { if (live) setReady(true); };
+    const list = key ? key.split('\n') : [];
+    const timer = setTimeout(finish, timeoutMs);
+    void Promise.all(list.map((src) => {
+      const img = new Image();
+      img.src = src;
+      return img.decode().catch(() => undefined);
+    })).then(finish);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key, ready, timeoutMs]);
+  return ready;
 }
