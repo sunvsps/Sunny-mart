@@ -84,6 +84,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = (data as ApiError | null)?.error;
+    // Buying, selling and opening a shop need a verified phone: open the OTP sheet (components/PhoneVerify).
+    if (err?.code === 'phone_unverified') window.dispatchEvent(new Event('sunnymart:phone-required'));
     throw new ApiFailure(res.status, err?.code ?? 'unknown', err?.message ?? 'ระบบขัดข้อง ลองใหม่อีกครั้ง');
   }
   return data as T;

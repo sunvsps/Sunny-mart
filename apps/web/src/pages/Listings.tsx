@@ -5,6 +5,7 @@ import { ErrorBox, Img, Loading, Money, TopBar } from '../components/ui';
 import { ApiFailure, api, apiUrl, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAction, useApi } from '../lib/hooks';
+import { useAskPhoneOnOpen, usePhoneGate } from '../components/PhoneVerify';
 import { Bar, Ix, PhotoCrop } from '../ix/kit';
 
 const CONDITION_LABELS: Record<ListingCondition, string> = { new: 'ใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ/ผ่านการใช้งาน' };
@@ -46,6 +47,7 @@ export function ListingPage() {
   const { data: l, error } = useApi<ListingDto>(`/listings/${id}`);
   const [qty, setQty] = useState(1);
   const [zone, setZone] = useState<Zone>(me?.building ?? 'A');
+  const requirePhone = usePhoneGate();
   const { busy, run } = useAction();
   const nav = useNavigate();
   if (error) return <ErrorBox message={error} />;
@@ -89,7 +91,7 @@ export function ListingPage() {
             <button
               className="btn y"
               disabled={busy || !l.pickup.includes(zone)}
-              onClick={() => run(async () => nav(`/order/${(await api<OrderDto>(`/listings/${l.id}/order`, { body: { qty, zone } })).id}`), 'สั่งแล้ว รอผู้ขายยืนยัน').catch(() => undefined)}
+              onClick={() => requirePhone() && run(async () => nav(`/order/${(await api<OrderDto>(`/listings/${l.id}/order`, { body: { qty, zone } })).id}`), 'สั่งแล้ว รอผู้ขายยืนยัน').catch(() => undefined)}
             >
               สั่งซื้อ · <Money satang={l.priceSatang * qty} />
             </button>
@@ -108,6 +110,7 @@ export function SellNewPage() {
   const [cropKey, setCropKey] = useState<string | null>(null);
   const [pickup, setPickup] = useState<Zone[]>(['A', 'B']);
   const [bannedMsg, setBannedMsg] = useState<string | null>(null);
+  useAskPhoneOnOpen();
   const { busy, run } = useAction();
   const active = drafts.find((d) => d.key === activeKey) ?? drafts[0]!;
   const patchDraft = (key: string, patch: Partial<ListingDraft>) => {

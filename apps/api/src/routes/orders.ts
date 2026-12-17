@@ -6,6 +6,7 @@ import type { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { notify } from '../lib/notifications.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { requirePhoneVerified } from '../lib/verified.js';
 import { orderInclude, sellerIdOf, toOrderDto, viewerRole, type OrderFull } from '../lib/order-dto.js';
 import {
   CHAT_TTL_MS,
@@ -75,6 +76,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   // ───── checkout: a multi-shop cart becomes one order per shop ─────
 
   app.post('/checkout', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const body = checkoutBody.parse(req.body);
     const buyer = req.user!;
     const checkoutId = randomUUID();

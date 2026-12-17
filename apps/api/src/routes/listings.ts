@@ -6,6 +6,7 @@ import type { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { assertNotBanned } from '../lib/banned.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { requirePhoneVerified } from '../lib/verified.js';
 import { orderInclude, toOrderDto } from '../lib/order-dto.js';
 import { notify } from '../lib/notifications.js';
 
@@ -127,6 +128,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/my/listings', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const body = listingBody.parse(req.body);
     const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
     if (body.kind === 'preorder' && !body.closeAt) throw badRequest('close_required', 'พรีออเดอร์ต้องมีวันปิดรับ');
@@ -142,6 +144,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
 
   /** Create a seller's batch as separate listings, atomically. */
   app.post('/my/listings/batch', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const { listings } = listingBatchBody.parse(req.body);
     const me = await db.user.findUniqueOrThrow({ where: { id: req.user!.id } });
 
@@ -208,6 +211,7 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/listings/:id/order', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const { id } = req.params as { id: string };
     const { qty, zone, note } = z.object({ qty: z.number().int().min(1).max(99), zone: z.enum(ZONES), note: z.string().trim().max(200).nullish() }).parse(req.body);
     const l = await db.listing.findFirst({ where: { id, condoId: req.user!.condoId }, include: { seller: true } });

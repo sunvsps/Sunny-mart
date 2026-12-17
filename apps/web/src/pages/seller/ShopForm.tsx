@@ -4,6 +4,7 @@ import { Img } from '../../components/ui';
 import { PhotoCrop } from '../../ix/kit';
 import { api, upload } from '../../lib/api';
 import { toast, useAction } from '../../lib/hooks';
+import { useAskPhoneOnOpen } from '../../components/PhoneVerify';
 
 const DROPS: [Zone, string, string][] = [
   ['A', 'ตึก A', 'วางที่จุดวางของตึก A'],
@@ -16,6 +17,7 @@ const DROPS: [Zone, string, string][] = [
  * name are both required; a shop can sell more than one kind.
  */
 export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (s: MyShopDto) => void }) {
+  useAskPhoneOnOpen(!initial);
   const [name, setName] = useState(initial?.name ?? '');
   const [kinds, setKinds] = useState<string[]>(initial ? shopKinds(initial.category).filter((k) => (SHOP_CATEGORIES as readonly string[]).includes(k)) : ['อาหาร']);
   const [promptpay, setPromptpay] = useState(initial?.promptpayId ?? '');

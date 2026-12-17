@@ -5,6 +5,7 @@ import { api, apiUrl } from '../lib/api';
 import { toast, useAction, useApi, useImagesReady } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { useLoginGate } from '../lib/login-gate';
+import { usePhoneGate } from '../components/PhoneVerify';
 import { useLang } from '../lib/lang';
 import { ItemCard } from './Home';
 import { Bar, Ix, PhotoGallery, Sheet } from './kit';
@@ -177,6 +178,7 @@ export function MarketItem() {
     location = useLocation(),
     { me } = useAuth(),
     requireLogin = useLoginGate(),
+    requirePhone = usePhoneGate(),
     { L, lang } = useLang(),
     nav = useNavigate(),
     { busy, run } = useAction();
@@ -322,7 +324,7 @@ export function MarketItem() {
                   >
                     {inBasket ? L('อัปเดตรถเข็น', 'Update cart') : L('ใส่รถเข็น', 'Add to cart')}
                   </button>
-                  <button className="btn y" disabled={busy || qty > l.qty} onClick={() => { if (requireLogin()) setConfirming(true); }}>
+                  <button className="btn y" disabled={busy || qty > l.qty} onClick={() => { if (requireLogin() && requirePhone()) setConfirming(true); }}>
                     {L('สั่งซื้อ', 'Buy')} · {formatBaht(l.priceSatang * qty)}
                   </button>
                 </div>

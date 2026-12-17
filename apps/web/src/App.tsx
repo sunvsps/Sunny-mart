@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { BottomNav, Toaster } from './components/ui';
+import { PhoneVerifySheet } from './components/PhoneVerify';
 import { useApi } from './lib/hooks';
 import { toast } from './lib/hooks';
 import { useAuth } from './lib/auth';
@@ -143,6 +144,7 @@ export function App() {
       <HashRouter>
         <CartProvider>
           <Shell />
+          <PhoneVerifySheet />
         </CartProvider>
       </HashRouter>
     </>
