@@ -12,9 +12,7 @@ export const PASSWORD_SPECIALS = '@$!%*#?&';
 /** Rules a new password must meet, in the order the sign-up form lists them. */
 export const PASSWORD_RULES: { th: string; en: string; ok: (pw: string) => boolean }[] = [
   { th: `ยาวไม่ต่ำกว่า ${PASSWORD_MIN_LENGTH} ตัวอักษร`, en: `At least ${PASSWORD_MIN_LENGTH} characters`, ok: (pw) => pw.length >= PASSWORD_MIN_LENGTH },
-  { th: 'ตัวพิมพ์ใหญ่ A–Z', en: 'An uppercase letter A–Z', ok: (pw) => /[A-Z]/.test(pw) },
-  { th: 'ตัวพิมพ์เล็ก a–z', en: 'A lowercase letter a–z', ok: (pw) => /[a-z]/.test(pw) },
-  { th: 'ตัวเลข 0–9', en: 'A number 0–9', ok: (pw) => /[0-9]/.test(pw) },
+  { th: 'มีตัวอักษร A–Z, a–z และตัวเลข 0–9', en: 'Letters A–Z, a–z and a number 0–9', ok: (pw) => /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) },
   { th: `อักขระพิเศษ เช่น ${PASSWORD_SPECIALS}`, en: `A symbol such as ${PASSWORD_SPECIALS}`, ok: (pw) => /[^A-Za-z0-9]/.test(pw) },
 ];
 
