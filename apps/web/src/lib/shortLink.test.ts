@@ -56,9 +56,10 @@ describe('short share links', () => {
 
 describe('short link script in the app shell', () => {
   const source = readFileSync(new URL('../../public/short-link.js', import.meta.url), 'utf8');
-  const run = (pathname: string, userAgent: string) => {
+  const run = (href: string, userAgent: string) => {
     let target: string | null = null;
-    const location = { pathname, replace: (to: string) => { target = to; } };
+    const url = new URL(href, 'https://talatlukbaan.com');
+    const location = { pathname: url.pathname, search: url.search, hash: url.hash, replace: (to: string) => { target = to; } };
     new Function('location', 'navigator', source)(location, { userAgent });
     return target;
   };
@@ -73,5 +74,17 @@ describe('short link script in the app shell', () => {
     expect(run('/', SAFARI_UA)).toBeNull();
     expect(run('/m/assets/index.js', SAFARI_UA)).toBeNull();
     expect(run('/s/xyz', SAFARI_UA)).toBeNull();
+  });
+
+  it('sends the bare home page opened in LINE to the phone browser', () => {
+    expect(run('/', LINE_UA)).toBe('/?openExternalBrowser=1');
+    expect(run('/?utm_source=line', LINE_UA)).toBe('/?utm_source=line&openExternalBrowser=1');
+  });
+
+  it('leaves the home page alone outside LINE, with a hash route, or once LINE was asked', () => {
+    expect(run('/', SAFARI_UA)).toBeNull();
+    expect(run('/#/login?line=ready', LINE_UA)).toBeNull();
+    expect(run('/#/market', LINE_UA)).toBeNull();
+    expect(run('/?openExternalBrowser=1', LINE_UA)).toBeNull();
   });
 });
