@@ -217,7 +217,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .lnk{border:0;background:none;color:var(--brand-deep);font-weight:700;padding:8px 0;cursor:pointer;font-size:14px}
 .fx .addg{width:100%;border:1.5px dashed var(--brand-deep);background:#f2faf6;color:var(--brand-deep);border-radius:14px;padding:12px;font:700 15px Prompt;margin-top:12px;cursor:pointer}
 .fx .tpl{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fx .tpl button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
-.fx .reqt{color:#d93a22;font-weight:700}.fx .reqp{background:#fde8e4;color:#b8321c;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
+.fx .reqt{color:#d93a22;font-weight:700}.fx .reqp{background:var(--mint);color:var(--brand-deep);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}.fx .reqp.done{background:transparent;color:var(--mut)}
 .fx .qrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 16px 0}.fx .qrow button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12.5px Sarabun;color:var(--ink);cursor:pointer;line-height:1.2;text-align:center}.fx .qrow i{font-style:normal;width:52px;height:52px;border-radius:16px;background:var(--mint);display:grid;place-items:center;font-size:24px}.fx .qrow button.hi i{background:var(--brand)}
 .fx .todo{border:1.5px solid #f2c94c;background:#fffbea;border-radius:14px;padding:12px;margin-top:12px}.fx .todo h3{margin:0 0 6px;font:700 16px Prompt}.fx .todo .tr{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1e6b8}.fx .todo .tr:first-of-type{border-top:0}.fx .todo .tr span{flex:1;min-width:0;font-size:14px}.fx .todo .tr button{flex:none;border:0;border-radius:999px;padding:7px 12px;font:700 13px Prompt;cursor:pointer;background:#fff3c4;color:#7a5a00}.fx .todo .tr button.b{background:var(--brand-deep);color:#fff}
 .fx .sharepv{white-space:pre-wrap;background:#f2faf6;border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin:10px 0;border:1px solid var(--line)}
@@ -600,3 +600,5 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .adm-stats span{font-size:13px;color:var(--mut)}
 /* What a form still needs before it can be saved */
 .fx .foot-miss{margin:0 0 8px;font-size:13px;color:var(--acc);text-align:center}
+.fx .sfoot .btn[disabled]{background:#e6ebe8;color:#8a978f;opacity:1}
+.fx .opt input{accent-color:var(--brand)}

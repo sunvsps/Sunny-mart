@@ -342,9 +342,9 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
                 <div className="kv" style={{ marginTop: 14, alignItems: 'center' }}>
                   <b>{g.name}</b>
                   {g.required ? (
-                    <span className={done ? 'meta' : 'reqp'}>{done ? '✓ เลือกแล้ว' : g.multi ? 'ต้องเลือก' : 'ต้องเลือก 1'}</span>
+                    <span className={done ? 'reqp done' : 'reqp'}>{done && '✓ '}{g.multi ? 'เลือกอย่างน้อย 1' : 'เลือก 1'}</span>
                   ) : (
-                    <span className="meta">{g.multi ? 'เลือกได้หลายอย่าง · ' : ''}ไม่บังคับ</span>
+                    <span className="meta">ไม่จำเป็นต้องระบุ{g.multi ? '' : ', สูงสุด 1'}</span>
                   )}
                 </div>
                 {g.options.map((o) => {
@@ -355,6 +355,10 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
                         type={g.multi ? 'checkbox' : 'radio'}
                         name={g.id}
                         checked={on}
+                        onClick={() => {
+                          // An optional single choice can be tapped again to clear it.
+                          if (!g.multi && !g.required && on) setSel((s) => ({ ...s, [g.id]: [] }));
+                        }}
                         onChange={() =>
                           setSel((s) => ({
                             ...s,
@@ -393,7 +397,7 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
               onAdd({ itemId: item.id, name: item.name, photoUrl: item.photoUrl, qty, optionIds: chosen.map((o) => o.id), optionLabels: chosen.map((o) => o.name), unitSatang: unit, note: note.trim() })
             }
           >
-            {missing.length ? `เลือก${missing[0]!.name}ก่อน` : `เพิ่มลงตะกร้า · ${formatBaht(unit * qty)}`}
+            เพิ่มลงตะกร้า · {formatBaht(unit * qty)}
           </button>
         </div>
       </div>
