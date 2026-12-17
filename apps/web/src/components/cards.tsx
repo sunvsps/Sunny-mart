@@ -64,8 +64,8 @@ export function ShopCard({ shop }: { shop: ShopCardDto }) {
           {shop.topItems.map((i) => (
             <div key={i.id}>
               <Img src={i.photoUrl} alt={i.name} className="d" />
-              <div>{i.name}</div>
-              <b>{formatBaht(i.priceSatang)}</b>
+              <b className="mini-price">{formatBaht(i.priceSatang)}</b>
+              <div className="mini-name">{i.name}</div>
             </div>
           ))}
         </div>
