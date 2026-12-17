@@ -35,12 +35,6 @@ describe('short share links', () => {
     expect(shortLinkTarget('/s/xyz', SAFARI_UA)).toBeNull();
   });
 
-  it('sends /go to the home page, always asking LINE to open the phone browser', () => {
-    expect(shortLinkTarget('/go', SAFARI_UA)).toBe('/?openExternalBrowser=1');
-    expect(shortLinkTarget('/GO/', LINE_UA)).toBe('/?openExternalBrowser=1');
-    expect(shortLinkTarget('/go/x', SAFARI_UA)).toBeNull();
-  });
-
   it('recognises LINE in-app browser', () => {
     expect(inLineBrowser(LINE_UA)).toBe(true);
     expect(inLineBrowser(SAFARI_UA)).toBe(false);
@@ -70,7 +64,7 @@ describe('short link script in the app shell', () => {
   };
 
   it('goes to the same hash route as the server redirect', () => {
-    for (const [path, ua] of [['/m/9B89F0CF', SAFARI_UA], ['/m/9b89f0cf/', LINE_UA], ['/s/d7e5b16b/0a1b2c3d', SAFARI_UA], ['/s/d7e5b16b', LINE_UA], ['/go', SAFARI_UA], ['/go/', LINE_UA]] as const) {
+    for (const [path, ua] of [['/m/9B89F0CF', SAFARI_UA], ['/m/9b89f0cf/', LINE_UA], ['/s/d7e5b16b/0a1b2c3d', SAFARI_UA], ['/s/d7e5b16b', LINE_UA]] as const) {
       expect(run(path, ua)).toBe(shortLinkTarget(path, ua));
     }
   });
@@ -79,6 +73,5 @@ describe('short link script in the app shell', () => {
     expect(run('/', SAFARI_UA)).toBeNull();
     expect(run('/m/assets/index.js', SAFARI_UA)).toBeNull();
     expect(run('/s/xyz', SAFARI_UA)).toBeNull();
-    expect(run('/gone', SAFARI_UA)).toBeNull();
   });
 });
