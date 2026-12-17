@@ -1,4 +1,5 @@
 import type { ApiError, TokenPair } from '@sunnymart/shared';
+import { askForPhone } from './phone-required';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
 let currentTokens: TokenPair | null = null;
@@ -85,7 +86,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok) {
     const err = (data as ApiError | null)?.error;
     // Buying, selling and opening a shop need a verified phone: open the OTP sheet (components/PhoneVerify).
-    if (err?.code === 'phone_unverified') window.dispatchEvent(new Event('sunnymart:phone-required'));
+    if (err?.code === 'phone_unverified') askForPhone();
     throw new ApiFailure(res.status, err?.code ?? 'unknown', err?.message ?? 'ระบบขัดข้อง ลองใหม่อีกครั้ง');
   }
   return data as T;

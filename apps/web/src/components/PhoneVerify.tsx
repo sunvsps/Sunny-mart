@@ -4,11 +4,8 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { toast, useAction } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { askForPhone, PHONE_REQUIRED_EVENT, takePendingPhoneRequest } from '../lib/phone-required';
 import { Sheet } from '../ix/kit';
-
-/** Fired by usePhoneGate and by api() when the server answers phone_unverified. */
-export const PHONE_REQUIRED_EVENT = 'sunnymart:phone-required';
-export const askForPhone = () => window.dispatchEvent(new Event(PHONE_REQUIRED_EVENT));
 
 /** Returns false and opens the phone OTP sheet when this resident still has to verify a phone. */
 export function usePhoneGate() {
@@ -45,12 +42,14 @@ export function PhoneVerifySheet() {
 
   useEffect(() => {
     const show = () => {
+      takePendingPhoneRequest();
       setStep(1);
       setCode('');
       setDev(undefined);
       setOpen(true);
     };
     window.addEventListener(PHONE_REQUIRED_EVENT, show);
+    if (takePendingPhoneRequest()) show();
     return () => window.removeEventListener(PHONE_REQUIRED_EVENT, show);
   }, []);
 
@@ -96,7 +95,7 @@ export function PhoneVerifySheet() {
       ) : (
         <>
           <h2>{L('ใส่รหัส OTP', 'Enter the code')}</h2>
-          <p className="hint">
+          <p className="hint" style={{ marginBottom: 12 }}>
             {L('ส่งรหัสไปที่', 'Code sent to')} <b>{phone}</b> (SMS)
           </p>
           <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="OTP" />
