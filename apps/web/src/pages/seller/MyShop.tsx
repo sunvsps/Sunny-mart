@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { dayLabel } from '../../components/cards';
 import { IconBack, IconEye, IconGear } from '../../components/icons';
 import { ErrorBox, Img, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
+import { Ic } from '../../ix/icons';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
 import { ShopForm } from './ShopForm';
@@ -120,16 +121,16 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
 
       <div className="qrow">
         <Link to="/seller/menu">
-          <i>📋</i>เมนู/สต๊อก<small>{offCount ? `${offCount} รายการหมด` : 'มีของครบ'}</small>
+          <i><Ic n="book" /></i>เมนู/สต๊อก<small>{offCount ? `${offCount} รายการหมด` : 'มีของครบ'}</small>
         </Link>
         <Link to="/seller/sales">
-          <i>📊</i>สรุปยอด<small>วันนี้ {formatBaht(t?.paidSatang ?? 0)}</small>
+          <i><Ic n="chart" /></i>สรุปยอด<small>วันนี้ {formatBaht(t?.paidSatang ?? 0)}</small>
         </Link>
         <Link to="/seller/reviews">
-          <i>⭐</i>รีวิวร้าน<small>{shop.rating ? `★ ${shop.rating.avg.toFixed(1)}` : 'ยังไม่มี'}</small>
+          <i><Ic n="star" /></i>รีวิวร้าน<small>{shop.rating ? `★ ${shop.rating.avg.toFixed(1)}` : 'ยังไม่มี'}</small>
         </Link>
         <button onClick={() => setInvite(true)}>
-          <i>📣</i>ประกาศรอบ<small>ใน OpenChat</small>
+          <i><Ic n="mega" /></i>ประกาศรอบ<small>ใน OpenChat</small>
         </button>
       </div>
 

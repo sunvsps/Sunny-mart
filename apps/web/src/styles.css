@@ -708,3 +708,4 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .line-banner span{flex:1}
 .line-banner a{padding:6px 12px;border-radius:999px;background:#fff;color:#06c755;font-weight:600;text-decoration:none;white-space:nowrap}
 .line-banner button{border:0;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.fx .qrow i{color:var(--brand-deep)}.fx .qrow i svg{width:26px;height:26px}.fx .qrow i svg[fill=currentColor]{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
