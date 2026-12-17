@@ -10,6 +10,15 @@ import './chat.css';
 import './market-order.css';
 import './responsive.css';
 
+// A page chunk from an older deploy can be gone from the server: reload once to get the new build.
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem('chunk-reload')) return;
+  sessionStorage.setItem('chunk-reload', '1');
+  event.preventDefault();
+  window.location.reload();
+});
+window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('chunk-reload'), 10_000));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LangProvider>
