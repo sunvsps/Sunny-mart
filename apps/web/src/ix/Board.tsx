@@ -59,7 +59,7 @@ export function NewPost() {
     <Ix>
       <Bar back="/" title={L('ตั้งกระทู้', 'New post')} />
       <form
-        className="section-body"
+        className="section-body narrow"
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {

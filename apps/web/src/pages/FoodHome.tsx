@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ModeList, ShopResults } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
-import { ErrorBox, ShopListSkeleton } from '../components/ui';
+import { BellLink, ErrorBox, ShopListSkeleton } from '../components/ui';
 import { apiUrl } from '../lib/api';
 import { useApi, useImagesReady } from '../lib/hooks';
 import { ActiveBanner } from './Home';
@@ -47,6 +47,7 @@ export function FoodHomePage() {
           <IconSearch />
           <input type="search" placeholder={L('สั่งอะไรดี?', 'Search food & drinks')} value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาร้านหรือเมนู" />
         </div>
+        <BellLink />
       </div>
       <ActiveBanner orders={active.data?.items ?? []} />
       <div className="chips" style={{ paddingTop: 2 }}>

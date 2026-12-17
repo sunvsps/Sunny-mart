@@ -50,6 +50,13 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
     }
   };
 
+  const missing = [
+    !(photo || initial?.photoUrl) && 'รูปร้าน',
+    !name.trim() && 'ชื่อร้าน',
+    !kinds.length && 'ประเภทร้าน',
+    !zones.length && 'จุดส่ง',
+    !hasPayment && (paymentMethod === 'promptpay' ? (!promptpay.trim() ? 'เบอร์ PromptPay' : 'ชื่อผู้รับเงิน') : 'บัญชีธนาคาร'),
+  ].filter(Boolean) as string[];
   const save = () => {
     if (!(photo || initial?.photoUrl) || !name.trim()) return toast('ใส่รูปร้านและชื่อร้านก่อน (บังคับ)', 'error');
     if (!kinds.length || !zones.length) return toast('เลือกประเภทร้านและที่ส่งอย่างน้อย 1 อย่าง', 'error');
@@ -74,7 +81,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
 
   return (
     <>
-      <div className="pad" style={{ paddingTop: 8, paddingBottom: 110 }}>
+      <div className="pad shop-form-pad" style={{ paddingTop: 8, paddingBottom: 110 }}>
         <div className="sfrow">
           <div className="ph sm shopic" role="button" tabIndex={0} aria-label="รูปร้าน" onClick={() => setCrop(true)} onKeyDown={(e) => e.key === 'Enter' && setCrop(true)}>
             {photo ? (
@@ -187,7 +194,8 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
         </div>
       </div>
       <div className="foot">
-        <button className="btn y" disabled={busy || !hasPayment} onClick={save}>
+        {missing.length > 0 && <p className="foot-miss" role="status">ยังขาด: {missing.join(' · ')}</p>}
+        <button className="btn y" disabled={busy || missing.length > 0} onClick={save}>
           {busy ? 'กำลังบันทึก…' : initial ? 'บันทึก' : 'เปิดร้าน'}
         </button>
       </div>

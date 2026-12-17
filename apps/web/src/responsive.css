@@ -1,0 +1,45 @@
+/* Larger screens. Phones keep the single 460px column; tablets get a wider page with
+   more items per row and two-column detail pages. Every fixed bar and sheet follows
+   --app-w, so they always line up with the page. */
+
+/* Wherever the page is narrower than the screen, the green headers run edge to edge. */
+@media (min-width:461px){
+  .ix .top,.ix .shead{box-shadow:0 0 0 100vmax var(--brand);clip-path:inset(0 -100vmax)}
+  #app{box-shadow:0 0 0 1px var(--line)}
+}
+
+@media (min-width:768px){
+  :root{--app-w:900px}
+
+  /* Lists of cards: more per row */
+  .ix .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .ix .strip>*,.ix .strip>.market-card-wrap{flex-basis:31%}
+  .ix .strip.hs>.home-food-card{flex-basis:23.5%}
+  .ix .strip.hi>*{flex-basis:23.5%}
+  .ix .strip>.home-seeall{flex-basis:15%}
+  .shop-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .shop-list>*{margin-bottom:0}
+  .fx .mg{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ix .qt{gap:14px}
+  .ix .listing-manage-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .ix .listing-manage-list>*{margin:0}
+
+  /* Market item: photos on the left, details on the right */
+  .ix .mitem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;row-gap:16px;align-items:start}
+  .ix .mitem>*{grid-column:2}
+  .ix .mitem>.mitem-photos{grid-column:1;grid-row:1 / span 12;margin:0;border-radius:18px;overflow:hidden;position:sticky;top:76px}
+  .ix .mitem-photos:has(img+img) img{width:100%}
+
+  /* Order pages: two balanced columns, read top to bottom then left to right */
+  .fx .order-page,.fx .mo{column-count:2;column-gap:20px}
+  .fx .order-page>*,.fx .mo>*{break-inside:avoid}
+  .fx .order-page>.pill,.fx .order-page>.meta{column-span:all}
+
+  /* Shop page: taller cover, info card not stretched */
+  .fx .shead img.hero,.fx .shead .ph-img.hero{height:280px}
+  .fx .sinfo{max-width:620px;margin:-120px auto 0}
+
+  /* Forms and single-reading pages stay at a comfortable width */
+  .account-content,.ix .listing-flow,.ix .topic-detail,.fx .shop-form-pad,.narrow{max-width:640px;margin-left:auto;margin-right:auto}
+  .ix .listing-flow{padding-left:0;padding-right:0}
+}
