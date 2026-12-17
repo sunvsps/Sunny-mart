@@ -2,7 +2,7 @@ import { REPORT_REASONS, formatThaiDateTime, type Paged } from '@sunnymart/share
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Loading } from '../components/ui';
-import { adminTokenStore, ApiFailure, api } from '../lib/api';
+import { adminTokenStore, ApiFailure, api, fetchBlob } from '../lib/api';
 import { toast, useAction, useApi } from '../lib/hooks';
 
 import { AdminOrderDetail } from './AdminOrderDetail';
@@ -144,7 +144,6 @@ function ReportsTab() {
 }
 
 async function openSlip(orderId: string, reason: string) {
-  const { fetchBlob } = await import('../lib/api');
   try {
     const blob = await fetchBlob(`/admin/orders/${orderId}/slip?reason=${encodeURIComponent(reason)}`);
     window.open(URL.createObjectURL(blob), '_blank');
