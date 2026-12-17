@@ -4,6 +4,7 @@ import { api } from './lib/api';
 import { buyerStepNotices, chatNotices, finishedNotice, notificationNotices, sellerNewNotices, sellerSlipNotices } from './lib/liveNotices';
 import { markNotificationRead, setNotifications, type NotificationRow } from './lib/inbox';
 import { BottomNav, NoticeToaster, Toaster } from './components/ui';
+import { PhoneVerifySheet } from './components/PhoneVerify';
 import type { OrderDto, Paged, UnreadChatsDto } from '@sunnymart/shared';
 import { announceOrdersChanged, notice, useApi } from './lib/hooks';
 import { useAuth } from './lib/auth';
@@ -243,6 +244,7 @@ export function App() {
         <NoticeToaster />
         <CartProvider>
           <Shell />
+          <PhoneVerifySheet />
         </CartProvider>
       </HashRouter>
     </>

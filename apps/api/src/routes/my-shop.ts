@@ -13,6 +13,7 @@ import { audit } from '../lib/audit.js';
 import { notify } from '../lib/notifications.js';
 import { assertNotBanned } from '../lib/banned.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { requirePhoneVerified } from '../lib/verified.js';
 import {
   effectiveStatus,
   menuInclude,
@@ -108,6 +109,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
 
   /** UC-03: open a shop instantly, no admin approval. */
   app.post('/my/shop', async (req, reply) => {
+    requirePhoneVerified(app.deps.env, req.user!);
     const body = shopUpsertBody.parse(req.body);
     // ตลาดลูกบ้าน rule: a shop needs both a (small, cropped) photo and a name.
     if (!body.photoUrl) throw badRequest('photo_required', 'ใส่รูปร้านก่อนเปิดร้าน');

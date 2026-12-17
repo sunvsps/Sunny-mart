@@ -5,6 +5,7 @@ import { ErrorBox, Img, Loading, Money, TopBar } from '../components/ui';
 import { ApiFailure, api, apiUrl, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAction, useApi } from '../lib/hooks';
+import { useAskPhoneOnOpen } from '../components/PhoneVerify';
 import { Bar, Ix, PhotoCrop } from '../ix/kit';
 
 const CONDITION_LABELS: Record<ListingCondition, string> = { new: 'ใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ/ผ่านการใช้งาน' };
@@ -111,6 +112,7 @@ export function SellNewPage() {
   const [cropKey, setCropKey] = useState<string | null>(null);
   const [pickup, setPickup] = useState<Zone[]>(['A', 'B']);
   const [bannedMsg, setBannedMsg] = useState<string | null>(null);
+  useAskPhoneOnOpen();
   const { busy, run } = useAction();
   const active = drafts.find((d) => d.key === activeKey) ?? drafts[0]!;
   const patchDraft = (key: string, patch: Partial<ListingDraft>) => {
