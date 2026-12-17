@@ -15,6 +15,7 @@ import {
   type RegisterResponse,
   type TokenPair,
 } from '@sunnymart/shared';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/audit.js';
@@ -64,6 +65,18 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   const safeReturn = (value: unknown) => typeof value === 'string' && /^\/(?!\/)[^\\\r\n]*$/.test(value) && !value.startsWith('/login') ? value : '/';
   const webOrigin = allowedOrigins[0]!;
   app.get('/providers', async () => ({ google: !!env.GOOGLE_CLIENT_ID, line: !!(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET && env.LINE_REDIRECT_URI) }));
+
+  /** Environment-only admin credentials; this login creates no User or Session row. */
+  app.post('/admin/login', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req) => {
+    assertBrowserOrigin(req.headers.origin);
+    if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD) throw forbidden('admin_login_unavailable', 'ยังไม่ได้ตั้งค่าบัญชีแอดมินใน environment');
+    const body = z.object({ username: z.string().trim().max(100), password: z.string().max(256) }).parse(req.body);
+    const digest = (value: string) => createHash('sha256').update(value).digest();
+    const usernameOk = timingSafeEqual(digest(body.username), digest(env.ADMIN_USERNAME));
+    const passwordOk = timingSafeEqual(digest(body.password), digest(env.ADMIN_PASSWORD));
+    if (!usernameOk || !passwordOk) throw unauthorized('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง');
+    return { status: 'logged_in', username: env.ADMIN_USERNAME, accessToken: await tokens.signAdminAccess(env.ADMIN_USERNAME) };
+  });
 
   app.get('/line/start', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const config = lineConfig();

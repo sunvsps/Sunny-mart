@@ -26,10 +26,12 @@ declare module 'fastify' {
   interface FastifyInstance {
     deps: AppDeps;
     authenticate: (req: FastifyRequest) => Promise<void>;
+    authenticateAdmin: (req: FastifyRequest) => Promise<void>;
     browseAuthenticate: (req: FastifyRequest) => Promise<void>;
   }
   interface FastifyRequest {
     user?: User;
+    adminIdentity?: { username: string };
   }
 }
 
@@ -97,6 +99,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   const idParam = z.object({ id: z.uuid().optional() });
   app.addHook('preValidation', async req => { idParam.parse(req.params); });
   app.decorateRequest('user', undefined);
+  app.decorateRequest('adminIdentity', undefined);
   app.decorate('authenticate', async (req) => {
     const header = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw unauthorized();
@@ -111,6 +114,17 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     if (!user || user.status === 'deleted') throw unauthorized();
     if (user.status === 'suspended') throw forbidden('suspended', 'บัญชีนี้ถูกพักการใช้งาน ติดต่อแอดมินคอนโด');
     req.user = user;
+  });
+  app.decorate('authenticateAdmin', async (req) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ') || !deps.env.ADMIN_USERNAME || !deps.env.ADMIN_PASSWORD) throw unauthorized();
+    try {
+      const { username } = await deps.tokens.verifyAdminAccess(header.slice(7));
+      if (username !== deps.env.ADMIN_USERNAME) throw new Error('admin credential changed');
+      req.adminIdentity = { username };
+    } catch {
+      throw unauthorized();
+    }
   });
   app.decorate('browseAuthenticate', async (req) => {
     if (req.headers.authorization) await app.authenticate(req);
