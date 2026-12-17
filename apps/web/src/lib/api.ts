@@ -4,6 +4,7 @@ import { askForPhone } from './phone-required';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
 let currentTokens: TokenPair | null = null;
+let currentAdminToken: string | null = (() => { try { return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('sunnymart.adminToken'); } catch { return null; } })();
 const REFRESH_KEY = 'sunnymart.refreshToken';
 
 function storedRefreshToken(): string | null {
@@ -40,6 +41,15 @@ export const tokenStore = {
   },
 };
 
+/** Isolated, tab-scoped credential for the env-backed admin identity. */
+export const adminTokenStore = {
+  get() { return currentAdminToken; },
+  set(token: string | null) {
+    currentAdminToken = token;
+    try { if (token) sessionStorage.setItem('sunnymart.adminToken', token); else sessionStorage.removeItem('sunnymart.adminToken'); } catch { /* memory-only if storage is unavailable */ }
+  },
+};
+
 let refreshing: Promise<boolean> | null = null;
 
 export async function refreshSession(): Promise<boolean> {
@@ -66,7 +76,8 @@ export async function refreshSession(): Promise<boolean> {
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}, retry = true): Promise<T> {
-  const tokens = tokenStore.get();
+  const adminRequest = path.startsWith('/admin/');
+  const tokens = adminRequest ? (currentAdminToken ? { accessToken: currentAdminToken } : null) : tokenStore.get();
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (tokens) headers.authorization = `Bearer ${tokens.accessToken}`;
@@ -83,7 +94,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiFailure(0, 'offline', 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
   }
 
-  if (res.status === 401 && retry && (await refreshSession())) return api<T>(path, init, false);
+  if (res.status === 401 && retry && adminRequest) adminTokenStore.set(null);
+  else if (res.status === 401 && retry && (await refreshSession())) return api<T>(path, init, false);
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -121,9 +133,11 @@ export async function upload<T>(path: string, file: Blob | null, fields: Record<
 
 /** Authenticated binary GET (private photos, slips, CSV). */
 export async function fetchBlob(path: string, retry = true): Promise<Blob> {
-  const tokens = tokenStore.get();
+  const adminRequest = path.startsWith('/admin/');
+  const tokens = adminRequest ? (currentAdminToken ? { accessToken: currentAdminToken } : null) : tokenStore.get();
   const res = await fetch(apiUrl(path), { headers: tokens ? { authorization: `Bearer ${tokens.accessToken}` } : {}, credentials: 'include' });
-  if (res.status === 401 && retry && (await refreshSession())) return fetchBlob(path, false);
+  if (res.status === 401 && retry && adminRequest) adminTokenStore.set(null);
+  else if (res.status === 401 && retry && (await refreshSession())) return fetchBlob(path, false);
   if (!res.ok) throw new ApiFailure(res.status, 'download_failed', 'โหลดไฟล์ไม่สำเร็จ');
   return res.blob();
 }
