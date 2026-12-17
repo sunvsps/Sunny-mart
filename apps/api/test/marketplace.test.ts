@@ -60,6 +60,18 @@ describe('seller setup', () => {
     expect((await seller.call('PATCH', '/my/shop', { bio: '' })).json().bio).toBeNull();
   });
 
+  it('finds a shop by the first 8 characters of its id for short share links', async () => {
+    const { seller } = await sellerWithMenu();
+    const shopId: string = (await seller.call('GET', '/my/shop')).json().id;
+    const guest = (url: string) => ctx.app.inject({ method: 'GET', url });
+    const res = await guest(`/shops/by-code/${shopId.slice(0, 8).toUpperCase()}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ id: shopId });
+    const other = shopId.startsWith('0') ? '1' : '0';
+    expect((await guest(`/shops/by-code/${other}${shopId.slice(1, 8)}`)).statusCode).toBe(404);
+    expect((await guest('/shops/by-code/not-hex!')).statusCode).toBe(400);
+  });
+
   it('warns about banned items until the seller confirms', async () => {
     const { seller } = await sellerWithMenu();
     const beer = { ...kaprao, name: 'เบียร์เย็น ๆ', optionGroups: [] };

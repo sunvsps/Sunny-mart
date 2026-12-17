@@ -14,8 +14,8 @@ self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
-// Never answer API calls from the cache; only the app shell.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/api\//] }));
+// Never answer API calls from the cache; only the app shell. Short share links (/s/…) go to the server, which redirects them.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/api\//, /^\/s\//] }));
 registerRoute(
   ({ url }) => /\/assets\/.*\.js$/.test(url.pathname),
   new CacheFirst({ cacheName: 'page-javascript', plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 })] }),

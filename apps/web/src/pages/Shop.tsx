@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 import { toast, useApi } from '../lib/hooks';
 import { ShareButton } from '../components/ShareButton';
 import { useNavigate } from 'react-router-dom';
-import { apiUrl } from '../lib/api';
+import { api, apiUrl } from '../lib/api';
 import { PhotoViewer } from '../ix/kit';
 
 export function ShopPage() {
@@ -60,11 +60,11 @@ export function ShopPage() {
     return [...m];
   }, [shop]);
 
-  // Deep link from search: /shop/:id?item=…
+  // Deep link from search: /shop/:id?item=…, or the first 8 characters of the id from a short share link.
   useEffect(() => {
-    const want = params.get('item');
+    const want = params.get('item')?.toLowerCase();
     if (!want || !shop) return;
-    const it = shop.menu.find((m) => m.id === want);
+    const it = shop.menu.find((m) => m.id === want) ?? (want.length === 8 ? shop.menu.find((m) => m.id.startsWith(want)) : undefined);
     if (it && shop.orderable && shop.ownerId !== me?.id) setPicked(it);
     setParams({}, { replace: true });
   }, [params, shop, setParams, me?.id]);
@@ -462,4 +462,19 @@ function ItemSheet({ shopId, item, onAdd, onClose }: { shopId: string; item: Men
       </div>
     </div>
   );
+}
+
+/** Short share link /s/<shop>[/<item>]: looks up the shop by the start of its id, then opens it. */
+export function ShortLinkPage() {
+  const { code, item } = useParams();
+  const nav = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    api<{ id: string }>(`/shops/by-code/${encodeURIComponent(code ?? '')}`)
+      .then(({ id }) => { if (active) nav(`/shop/${id}${item ? `?item=${encodeURIComponent(item)}` : ''}`, { replace: true }); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'ไม่พบร้านนี้'); });
+    return () => { active = false; };
+  }, [code, item, nav]);
+  return error ? <ErrorBox message={error} /> : <ShopDetailSkeleton />;
 }

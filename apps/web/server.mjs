@@ -30,6 +30,18 @@ export function parseGlobalHeaders(source) {
   }));
 }
 
+/**
+ * Short share link (/s/<shop>[/<item>], 8 hex characters each) → the app's hash route.
+ * Inside LINE's in-app browser it also asks LINE to open the page in the phone's own browser.
+ */
+const SHORT_LINK = /^\/s\/([0-9a-f]{8})(?:\/([0-9a-f]{8}))?\/?$/i;
+export function shortLinkTarget(pathname, userAgent = '') {
+  const m = SHORT_LINK.exec(pathname);
+  if (!m) return null;
+  const route = `/s/${m[1].toLowerCase()}${m[2] ? `/${m[2].toLowerCase()}` : ''}`;
+  return `/${/\bLine\//i.test(userAgent) ? '?openExternalBrowser=1' : ''}#${route}`;
+}
+
 export async function createWebServer() {
   const headers = parseGlobalHeaders(await readFile(resolve(dist, '_headers'), 'utf8'));
   return createServer(async (req, res) => {
@@ -39,7 +51,15 @@ export async function createWebServer() {
       return;
     }
     try {
-      const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+      let pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+      const target = shortLinkTarget(pathname, req.headers['user-agent']);
+      if (target) {
+        res.writeHead(302, { Location: target, 'Cache-Control': 'no-store', Vary: 'User-Agent' }).end();
+        return;
+      }
+      // A service worker from an older deploy may answer /s/… with the app shell, whose
+      // relative asset URLs then point under /s/. Serve those from the root.
+      if (pathname.startsWith('/s/')) pathname = pathname.replace(/^\/s\/(?:[0-9a-f]{8}\/)*/i, '/');
       const file = resolve(dist, '.' + (pathname === '/' ? '/index.html' : pathname));
       if (!file.startsWith(resolve(dist) + sep) || pathname.split('/').some((part) => part.startsWith('.'))) {
         res.writeHead(404).end();

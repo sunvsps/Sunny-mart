@@ -2,12 +2,23 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '../lib/hooks';
 import { useLang } from '../lib/lang';
+import { EXTERNAL_BROWSER_PARAM } from '../lib/lineBrowser';
 
-/** Makes LINE open a link in the phone's own browser (Safari/Chrome) instead of its in-app browser. */
-export const EXTERNAL_BROWSER_PARAM = 'openExternalBrowser';
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const SHOP_PATH = new RegExp(`^/shop/(${UUID})(?:\\?item=(${UUID}))?$`, 'i');
 
-/** Link to an in-app route that works when opened outside the app. */
-export const shareUrl = (path: string) => `${location.origin}${location.pathname}?${EXTERNAL_BROWSER_PARAM}=1#${path}`;
+/**
+ * Link to an in-app route that works when opened outside the app. A shop or menu item gets a
+ * short link (/s/<shop>[/<item>], the first 8 characters of each id); the web server redirects it
+ * and sends LINE users to their own browser.
+ */
+export function shareUrl(path: string, base: string = location.href) {
+  const app = new URL('.', base);
+  const shop = SHOP_PATH.exec(path);
+  const code = (id: string) => id.slice(0, 8).toLowerCase();
+  if (shop) return new URL(`s/${code(shop[1]!)}${shop[2] ? `/${code(shop[2])}` : ''}`, app).href;
+  return `${app.origin}${app.pathname}?${EXTERNAL_BROWSER_PARAM}=1#${path}`;
+}
 
 const APP_NAME = 'ตลาดลูกบ้าน';
 
