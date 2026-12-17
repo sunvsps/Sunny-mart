@@ -15,7 +15,7 @@ import { Ix } from '../ix/kit';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
-import { externalBrowserUrl, inLineBrowser } from '../lib/lineBrowser';
+import { externalBrowserName, externalBrowserUrl, inLineBrowser } from '../lib/lineBrowser';
 
 function ProfileStep(props: {
   busy: boolean;
@@ -248,7 +248,7 @@ export function LoginPage() {
             <div className="login-providers">
               {inLineBrowser()
                 // Google refuses to sign in inside LINE's in-app browser, so offer the phone's own browser instead.
-                ? <a className="btn login-open-browser" href={externalBrowserUrl()}>{en ? 'Open in Safari/Chrome to log in with Google' : 'เปิดใน Safari/Chrome เพื่อเข้าสู่ระบบด้วย Google'}</a>
+                ? <a className="btn login-open-browser" href={externalBrowserUrl()}>{en ? `Open in ${externalBrowserName()} to log in with Google` : `เปิดใน ${externalBrowserName()} เพื่อเข้าสู่ระบบด้วย Google`}</a>
                 : <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />}
             </div>
           </>}
