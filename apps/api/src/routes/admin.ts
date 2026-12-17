@@ -15,7 +15,7 @@ const REPORT_STALE_MS = 48 * 3600_000;
 
 /** Admin (Sunny / นิติ). Every sensitive read and every change is written to the audit log with a reason. */
 export const adminRoutes: FastifyPluginAsync = async (app) => {
-  const { db, cipher, storage, env, tokens } = app.deps;
+  const { db, cipher, storage, env, tokens, push } = app.deps;
   app.addHook('preHandler', app.authenticateAdmin);
   const condo = () => env.DEFAULT_CONDO_ID;
 
@@ -51,6 +51,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       otpToday, otpFailRate, otpAlert: otpToday >= 5 && otpFailRate > 20, newUsers,
       dbMs: Date.now() - started, uptimeSeconds: Math.round(process.uptime()), startedAt: STARTED_AT.toISOString(),
       requests: metrics.requests, errors: metrics.errors,
+      pushEnabled: !!push.publicKey,
     };
   });
   app.get('/admin/metrics', async () => metrics);

@@ -61,8 +61,11 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.byteLength === b.byteLength && new Uint8Array(a).every((v, i) => v === b[i]);
 
+/** The server's key as last fetched: undefined until known, null when push is off on the server. */
+let knownKey: string | null | undefined;
 async function serverKey(): Promise<string | null> {
-  return (await api<{ publicKey: string | null }>('/push/key')).publicKey;
+  knownKey = (await api<{ publicKey: string | null }>('/push/key')).publicKey;
+  return knownKey;
 }
 
 /** Subscribes this browser (reusing a subscription made with the same key) and tells the API. */
@@ -81,6 +84,8 @@ async function subscribe(reg: ServiceWorkerRegistration, publicKey: string) {
 export async function pushStatus(): Promise<PushStatus> {
   const blocked = blocker();
   if (blocked) return blocked;
+  // Known up front, so the switch is never offered (and iPhone never asks) when the server cannot send.
+  if ((await serverKey().catch(() => undefined)) === null) return 'server-off';
   if (Notification.permission === 'denied') return 'denied';
   const reg = await registration();
   if (!reg) return 'unsupported';
@@ -92,13 +97,14 @@ export async function pushStatus(): Promise<PushStatus> {
 export async function enablePush(): Promise<PushStatus> {
   const blocked = blocker();
   if (blocked) return blocked;
+  if (knownKey === null) return 'server-off';
   // Ask first, before any network wait, so the browser still counts it as part of the tap.
   const permission = await Notification.requestPermission();
   if (permission === 'denied') return 'denied';
   if (permission !== 'granted') return 'off';
   const reg = await registration();
   if (!reg) return 'unsupported';
-  const publicKey = await serverKey();
+  const publicKey = knownKey ?? (await serverKey());
   if (!publicKey) return 'server-off';
   await subscribe(reg, publicKey);
   setWanted(true);

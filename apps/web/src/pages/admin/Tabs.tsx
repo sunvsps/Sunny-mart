@@ -33,7 +33,7 @@ export function usePagedList<T>(base: string, initial: Record<string, string>) {
 type Health = {
   ordersToday: number; openShops: number; suspendedShops: number; slipsWaiting: number; disputed: number; stalePending: number; staleSlips: number;
   openReports: number; staleReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number;
-  dbMs: number; uptimeSeconds: number; startedAt: string; requests: number; errors: number;
+  dbMs: number; uptimeSeconds: number; startedAt: string; requests: number; errors: number; pushEnabled: boolean;
 };
 
 export function HealthTab({ navigate }: { navigate: (section: Section, filter?: string) => void }) {
@@ -59,6 +59,7 @@ export function HealthTab({ navigate }: { navigate: (section: Section, filter?: 
     <div className="admin-panel"><h2>งานที่ต้องติดตาม</h2>
       {tasks.map(([text, count, section, filter, urgent]) => <button key={text} className={`admin-task ${urgent && count > 0 ? 'urgent' : ''}`} onClick={() => navigate(section, filter)}>
         {text} <b>{count} รายการ ›</b></button>)}
+      {!data.pushEnabled && <button className="admin-task urgent" onClick={() => navigate('system')}>ยังไม่ได้ตั้งค่า Push ลูกบ้านเปิดแจ้งเตือนบนมือถือไม่ได้ <b>วิธีตั้งค่า ›</b></button>}
       <button className={`admin-task ${data.otpAlert ? 'urgent' : ''}`} onClick={() => navigate('system')}>การส่งรหัส OTP และ API <b>{data.otpAlert ? 'ตรวจสอบ OTP' : 'ปกติ'} ›</b></button>
     </div>
   </section>;
@@ -70,6 +71,7 @@ export function SystemTab() {
   if (!data) return <Loading />;
   const up = data.uptimeSeconds >= 86400 ? `${Math.floor(data.uptimeSeconds / 86400)} วัน ${Math.floor((data.uptimeSeconds % 86400) / 3600)} ชั่วโมง` : `${Math.floor(data.uptimeSeconds / 3600)} ชั่วโมง ${Math.floor((data.uptimeSeconds % 3600) / 60)} นาที`;
   return <section className="admin-panel"><h2>บริการที่ต้องติดตาม</h2><dl className="admin-metrics">
+    <dt>แจ้งเตือนบนมือถือ (Web Push)</dt><dd>{data.pushEnabled ? 'เปิดใช้งาน' : <>ยังไม่ได้ตั้งค่า · ใส่ VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY และ VAPID_SUBJECT ใน environment ของ API แล้วรีสตาร์ต (สร้างคีย์ด้วย <code>npx web-push generate-vapid-keys</code>)</>}</dd>
     <dt>เวลาตอบกลับฐานข้อมูล</dt><dd>{data.dbMs} ms</dd>
     <dt>API ทำงานต่อเนื่อง</dt><dd>{up} (เริ่ม {when(data.startedAt)})</dd>
     <dt>คำขอ / ข้อผิดพลาด ตั้งแต่ API เริ่มรอบนี้</dt><dd>{data.requests.toLocaleString('th-TH')} / {data.errors.toLocaleString('th-TH')}{data.requests > 0 && ` (${((data.errors / data.requests) * 100).toFixed(1)}%)`}</dd>
