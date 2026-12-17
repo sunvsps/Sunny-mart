@@ -38,7 +38,7 @@ const toDto = (l: Row, isFavorited = false): ListingDto => ({
 export const listingRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.deps;
   app.addHook('preHandler', async (req) => {
-    if (req.method === 'GET' && ['/listings', '/listings/:id'].includes(req.routeOptions.url ?? '')) await app.browseAuthenticate(req);
+    if (req.method === 'GET' && ['/listings', '/listings/:id', '/listings/by-code/:code'].includes(req.routeOptions.url ?? '')) await app.browseAuthenticate(req);
     else await app.authenticate(req);
   });
   const withFavoriteState = async (rows: Row[], userId: string) => {
@@ -67,6 +67,17 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
       take: 100,
     });
     return req.user ? withFavoriteState(rows, req.user.id) : rows.map((row) => toDto(row));
+  });
+
+  /** Short share link: the first 8 hex characters of a listing's id → the full id. */
+  app.get('/listings/by-code/:code', async (req) => {
+    const { code } = z.object({ code: z.string().regex(/^[0-9a-f]{8}$/i) }).parse(req.params);
+    const condoId = req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID;
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT id::text AS id FROM listings WHERE condo_id = ${condoId}::uuid AND id::text LIKE ${`${code.toLowerCase()}%`} LIMIT 2`;
+    // Two listings sharing a prefix is very unlikely, but never send the buyer to the wrong one.
+    if (rows.length !== 1) throw notFound('ไม่พบประกาศนี้');
+    return { id: rows[0]!.id };
   });
 
   app.get('/listings/:id', async (req) => {
