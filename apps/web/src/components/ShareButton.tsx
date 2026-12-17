@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '../lib/hooks';
 import { useLang } from '../lib/lang';
-import { EXTERNAL_BROWSER_PARAM } from '../lib/lineBrowser';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const SHOP_PATH = new RegExp(`^/shop/(${UUID})(?:\\?item=(${UUID}))?$`, 'i');
@@ -11,7 +10,8 @@ const LISTING_PATH = new RegExp(`^/market/item/(${UUID})$`, 'i');
 /**
  * Link to an in-app route that works when opened outside the app. A shop, menu item or market
  * listing gets a short link (/s/<shop>[/<item>] or /m/<listing>, the first 8 characters of each id);
- * the web server redirects it and sends LINE users to their own browser.
+ * the web server redirects it and sends LINE users to their own browser. Shared links never carry
+ * LINE's openExternalBrowser parameter: inside LINE the app itself offers the phone's browser.
  */
 export function shareUrl(path: string, base: string = location.href) {
   const app = new URL('.', base);
@@ -20,7 +20,7 @@ export function shareUrl(path: string, base: string = location.href) {
   if (shop) return new URL(`s/${code(shop[1]!)}${shop[2] ? `/${code(shop[2])}` : ''}`, app).href;
   const listing = LISTING_PATH.exec(path);
   if (listing) return new URL(`m/${code(listing[1]!)}`, app).href;
-  return `${app.origin}${app.pathname}?${EXTERNAL_BROWSER_PARAM}=1#${path}`;
+  return `${app.origin}${app.pathname}#${path}`;
 }
 
 const APP_NAME = 'ตลาดลูกบ้าน';
@@ -63,11 +63,11 @@ function ShareSheet({ title, url, onClose }: { title: string; url: string; onClo
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
-      toast(L('คัดลอกลิงก์แล้ว', 'Link copied'));
+      await navigator.clipboard.writeText(message);
+      toast(L('คัดลอกข้อความแล้ว', 'Message copied'));
       onClose();
     } catch {
-      toast(L('คัดลอกลิงก์ไม่ได้', 'Could not copy the link'), 'error');
+      toast(L('คัดลอกข้อความไม่ได้', 'Could not copy the message'), 'error');
     }
   };
 
@@ -77,7 +77,7 @@ function ShareSheet({ title, url, onClose }: { title: string; url: string; onClo
   };
 
   const targets: Target[] = [
-    { key: 'copy', label: L('คัดลอกลิงก์', 'Copy link'), bg: '#eaf5f6', icon: <IconLink />, run: () => void copy() },
+    { key: 'copy', label: L('คัดลอกข้อความ', 'Copy message'), bg: '#eaf5f6', icon: <IconLink />, run: () => void copy() },
     { key: 'wa', label: 'WhatsApp', bg: '#5dcc70', icon: <IconWhatsApp />, href: `https://wa.me/?text=${text}` },
     {
       key: 'fbm',
