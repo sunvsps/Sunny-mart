@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { dayLabel } from '../../components/cards';
 import { IconBack, IconEye, IconGear } from '../../components/icons';
 import { ErrorBox, Img, Loading, Segmented, Sheet, StatusPill, copyText } from '../../components/ui';
+import { Ic } from '../../ix/icons';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
 import { ShopForm } from './ShopForm';
@@ -40,7 +41,6 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   const { busy, run } = useAction();
   const [invite, setInvite] = useState(false);
   const [stmenu, setStmenu] = useState(false);
-  const [lockMsg, setLockMsg] = useState(false);
   const sales = useApi<SalesSummaryDto>('/my/sales?range=today&kind=food&pageSize=1', { pollMs: 30_000 });
 
   const setStatus = (status: 'open' | 'busy' | 'paused' | 'schedule') =>
@@ -50,86 +50,54 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   const setMode = (mode: 'now' | 'round') =>
     run(async () => setShop(await api<MyShopDto>('/my/shop/mode', { body: { mode } })), mode === 'round' ? 'เปลี่ยนเป็นร้านรอบส่งแล้ว' : 'เปลี่ยนเป็นร้านปกติแล้ว').catch(() => undefined);
   const locked = shop.mode === 'round' && shop.modeLock.locked;
-  const st = shop.availabilityMode === 'schedule' && shop.status === 'paused' ? ['ปิดตามเวลาเปิดร้าน', 'closed'] as const : STATUS[shop.status];
+  const st = shop.mode === 'round' ? (['รอบส่ง (พรีออเดอร์)', 'open'] as const) : shop.availabilityMode === 'schedule' && shop.status === 'paused' ? (['ปิดตามเวลาเปิดร้าน', 'closed'] as const) : STATUS[shop.status];
   const t = sales.data?.totals;
   const offCount = shop.menu.filter((m) => m.soldOut !== 'no').length;
 
   return (
     <>
-      <div className="top">
+      <div className="top hub-top">
         <HubHead shop={shop} />
-        <div className="hmode" role="tablist" aria-label="รูปแบบร้าน">
-          <button role="tab" aria-selected={shop.mode === 'now'} className={`${shop.mode === 'now' ? 'on' : ''} ${locked ? 'lk' : ''}`} disabled={busy} onClick={() => (locked ? setLockMsg(!lockMsg) : shop.mode !== 'now' && setMode('now'))}>
-            {locked ? '🔒' : '⚡'} เปิดร้านปกติ
-          </button>
-          <button role="tab" aria-selected={shop.mode === 'round'} className={shop.mode === 'round' ? 'on' : ''} disabled={busy} onClick={() => shop.mode !== 'round' && setMode('round')}>
-            🛵 รอบส่ง (พรีออเดอร์)
-          </button>
-        </div>
-        {locked && lockMsg ? (
-          <div className="lockbox" role="alert">
-            <b>🔒 ยังเปลี่ยนเป็นร้านปกติไม่ได้</b>
-            <div style={{ marginTop: 4 }}>รอบส่งนี้ยังค้าง {shop.modeLock.pendingOrders} ออเดอร์ (ยังไม่ได้ส่งหรือยังไม่ได้เก็บเงิน) ต้องจบรอบก่อน ระบบล็อกไว้เพื่อไม่ให้ออเดอร์ที่ลูกค้าจองไว้หายไป</div>
-            <div className="row2">
-              <button className="p" onClick={() => setLockMsg(false)}>
-                เข้าใจแล้ว
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="hmhint">
-            {shop.mode === 'now' ? shop.availabilityMode === 'schedule' ? 'เปิด–ปิดรับตามเวลาในตั้งค่าร้าน' : 'รับออเดอร์ตามสถานะที่เลือก' : 'ลูกค้าจองสั่งล่วงหน้า ถึงเวลาปิดรับ'}
-            {locked && (
-              <>
-                {' · '}
-                <b>ปุ่มร้านปกติล็อกอยู่จนกว่าจะจบรอบ</b>
-              </>
-            )}
-          </div>
-        )}
-        {shop.mode === 'now' && (
-          <>
-            <button className="stbar" onClick={() => setStmenu(!stmenu)}>
-              <span className={`dot ${st[1]}`} />
-              <span style={{ flex: 1, textAlign: 'left' }}>{st[0]}</span>
-              <span>เปลี่ยน ▾</span>
-            </button>
-            {stmenu && (
-              <div className="stpick">
-                {(
-                  [
-                    ['schedule', 'ตามเวลาเปิด–ปิดร้าน'],
-                    ['open', 'เปิดรับออเดอร์ (เปิดนอกเวลาได้)'],
-                    ['busy', 'ยุ่ง: บอกลูกค้าว่าได้ของช้าลง 15 นาที'],
-                    ['paused', 'พักร้าน: ซ่อนปุ่มสั่งชั่วคราว'],
-                  ] as const
-                ).map(([k, n]) => (
-                  <button key={k} className={(k === 'schedule' ? shop.availabilityMode === 'schedule' : shop.availabilityMode === 'manual' && shop.status === k) ? 'on' : ''} disabled={busy} onClick={() => setStatus(k)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            )}
-            {shop.status === 'busy' && shop.busyUntil && <div className="hmhint">ยุ่งถึง {formatThaiTime(shop.busyUntil)} แล้วกลับเป็นเปิดรับเอง</div>}
-            {shop.availabilityMode === 'schedule' && shop.status === 'paused' && <div className="hmhint">ปิดตามเวลาเปิดร้าน ลูกค้าจะสั่งได้อีกครั้งเมื่อถึงเวลาเปิด</div>}
-          </>
-        )}
+        {/* One status button: tap to change open / busy / paused and the shop mode in a sheet. */}
+        <button className="stbar" onClick={() => setStmenu(true)}>
+          <span className={`dot ${st[1]}`} />
+          <span style={{ flex: 1, textAlign: 'left' }}>
+            {st[0]}
+            {shop.mode === 'now' && shop.status === 'busy' && shop.busyUntil && <small className="stsub">ถึง {formatThaiTime(shop.busyUntil)}</small>}
+          </span>
+          <span className="stchg">เปลี่ยน ▾</span>
+        </button>
       </div>
 
-      {shop.mode === 'now' && <NewOrderAlert />}
+      <Link className="hub-sum" to="/seller/sales" aria-label="สรุปยอดวันนี้">
+        <span>
+          <small>ยอดวันนี้</small>
+          <b>{formatBaht((t?.paidSatang ?? 0) + (t?.outstandingSatang ?? 0))}</b>
+        </span>
+        <span>
+          <small>ออเดอร์</small>
+          <b>{t?.orders ?? 0}</b>
+        </span>
+        <span>
+          <small>ค้างรับเงิน</small>
+          <b className={t?.outstandingSatang ? 'due' : ''}>{formatBaht(t?.outstandingSatang ?? 0)}</b>
+        </span>
+        <Ic n="chev" />
+      </Link>
 
-      <div className="qrow">
+      <div className="hub-tools">
         <Link to="/seller/menu">
-          <i>📋</i>เมนู/สต๊อก<small>{offCount ? `${offCount} รายการหมด` : 'มีของครบ'}</small>
-        </Link>
-        <Link to="/seller/sales">
-          <i>📊</i>สรุปยอด<small>วันนี้ {formatBaht(t?.paidSatang ?? 0)}</small>
+          <Ic n="book" />
+          เมนู
+          {offCount > 0 && <em>หมด {offCount}</em>}
         </Link>
         <Link to="/seller/reviews">
-          <i>⭐</i>รีวิวร้าน<small>{shop.rating ? `★ ${shop.rating.avg.toFixed(1)}` : 'ยังไม่มี'}</small>
+          <Ic n="star" />
+          {shop.rating ? `★ ${shop.rating.avg.toFixed(1)}` : 'รีวิว'}
         </Link>
         <button onClick={() => setInvite(true)}>
-          <i>📣</i>ประกาศรอบ<small>ใน OpenChat</small>
+          <Ic n="mega" />
+          {shop.mode === 'round' ? 'ประกาศรอบ' : 'ชวนลูกค้า'}
         </button>
       </div>
 
@@ -146,26 +114,37 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
         </div>
       )}
 
-      <>
-          <div className="pad" style={{ paddingBottom: 0 }}>
-            <div className="two" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
-              <Link className="kpi" to="/seller/sales">
-                <span>ยอดขายวันนี้</span>
-                {/* Same total as the sales page: money received plus money still to collect. */}
-                <b>{formatBaht((t?.paidSatang ?? 0) + (t?.outstandingSatang ?? 0))}</b>
-              </Link>
-              <Link className="kpi" to="/seller/sales">
-                <span>ออเดอร์</span>
-                <b>{t?.orders ?? 0}</b>
-              </Link>
-              <Link className="kpi" to="/seller/sales">
-                <span>ค้างรับเงิน</span>
-                <b style={{ color: 'var(--acc)' }}>{formatBaht(t?.outstandingSatang ?? 0)}</b>
-              </Link>
-            </div>
+      {shop.mode === 'now' ? <NowOrders /> : <RoundHome shop={shop} />}
+
+      <Sheet open={stmenu} onClose={() => setStmenu(false)} title="สถานะร้าน">
+        <div className="hmode sheet-mode" role="tablist" aria-label="รูปแบบร้าน">
+          <button role="tab" aria-selected={shop.mode === 'now'} className={`${shop.mode === 'now' ? 'on' : ''} ${locked ? 'lk' : ''}`} disabled={busy || locked} onClick={() => shop.mode !== 'now' && setMode('now')}>
+            {locked ? '🔒' : '⚡'} ร้านปกติ
+          </button>
+          <button role="tab" aria-selected={shop.mode === 'round'} className={shop.mode === 'round' ? 'on' : ''} disabled={busy} onClick={() => shop.mode !== 'round' && setMode('round')}>
+            🛵 รอบส่ง
+          </button>
+        </div>
+        {locked && <p className="meta">รอบส่งนี้ยังค้าง {shop.modeLock.pendingOrders} ออเดอร์ ต้องจบรอบก่อนถึงเปลี่ยนเป็นร้านปกติได้</p>}
+        {shop.mode === 'now' ? (
+          <div className="stpick sheet-pick">
+            {(
+              [
+                ['schedule', 'ตามเวลาเปิด–ปิดร้าน'],
+                ['open', 'เปิดรับออเดอร์'],
+                ['busy', 'ยุ่ง (ลูกค้าได้ของช้าลง 15 นาที)'],
+                ['paused', 'พักร้าน'],
+              ] as const
+            ).map(([k, n]) => (
+              <button key={k} className={(k === 'schedule' ? shop.availabilityMode === 'schedule' : shop.availabilityMode === 'manual' && shop.status === k) ? 'on' : ''} disabled={busy} onClick={() => setStatus(k)}>
+                {n}
+              </button>
+            ))}
           </div>
-          {shop.mode === 'now' ? <NowOrders /> : <RoundHome shop={shop} />}
-        </>
+        ) : (
+          <p className="meta">ลูกค้าจองสั่งล่วงหน้า แล้วร้านส่งตามรอบที่ตั้งไว้</p>
+        )}
+      </Sheet>
 
       <Sheet open={invite} onClose={() => setInvite(false)} title={shop.mode === 'round' ? 'ประกาศรอบส่งใน OpenChat' : 'ชวนลูกค้าจาก OpenChat'}>
         <InviteText shop={shop} />
@@ -174,25 +153,7 @@ function Dashboard({ shop, setShop }: { shop: MyShopDto; setShop: (s: MyShopDto)
   );
 }
 
-/** Yellow alert for new orders; the seller accepts from the list below, no countdown (ตลาดลูกบ้าน rule). */
-function NewOrderAlert() {
-  const list = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=food&tab=new&pageSize=20', { pollMs: 10_000 });
-  const nw = list.data?.items ?? [];
-  if (!nw.length) return null;
-  return (
-    <div className="sec neworders" role="region" aria-label="ออเดอร์ใหม่รอรับ">
-      <div className="kv" style={{ padding: '0 2px 6px' }}>
-        <b>🔔 ออเดอร์ใหม่ รอรับ {nw.length} รายการ</b>
-      </div>
-      {nw.slice(0, 3).map((o) => (
-        <SellerOrderCard key={o.id} order={o} onChange={() => void list.reload()} />
-      ))}
-      {nw.length > 3 && <div className="meta">อีก {nw.length - 3} รายการในช่อง “ใหม่” ด้านล่าง</div>}
-    </div>
-  );
-}
-
-/** Shop header: small photo, name, kinds, customer view and settings (prototype `hubHead`). */
+/** Shop header: small photo, name, and icon buttons for customer view and settings. */
 function HubHead({ shop }: { shop: MyShopDto }) {
   return (
     <div className="hh">
@@ -203,13 +164,11 @@ function HubHead({ shop }: { shop: MyShopDto }) {
         <div className="hn">{shop.name}</div>
         <div className="hk">{shop.category}</div>
       </div>
-      <Link className="hb" to={`/shop/${shop.id}`}>
+      <Link className="hb i" to={`/shop/${shop.id}`} aria-label="มุมมองลูกค้า">
         <IconEye />
-        มุมมองลูกค้า
       </Link>
-      <Link className="hb" to="/seller/settings">
+      <Link className="hb i" to="/seller/settings" aria-label="ตั้งค่าร้าน">
         <IconGear />
-        ตั้งค่าร้าน
       </Link>
     </div>
   );
@@ -250,7 +209,7 @@ function NowOrders({ roundId }: { roundId?: string | null }) {
         {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
         {roundId === null && <div className="empty">ยังไม่มีรอบส่ง กดตั้งรอบเพื่อเปิดรับจอง</div>}
         {roundId !== null && !list.data && !list.error && <Loading />}
-        {list.data?.items.length === 0 && <div className="empty">{tab === 'new' ? 'ยังไม่มีออเดอร์ใหม่ (หน้านี้อัปเดตเองทุก 10 วินาที)' : 'ไม่มีออเดอร์ในช่องนี้'}</div>}
+        {list.data?.items.length === 0 && <div className="empty">{tab === 'new' ? 'ยังไม่มีออเดอร์ใหม่' : 'ไม่มีออเดอร์ในช่องนี้'}</div>}
         {list.data?.items.map((o) => (
           <SellerOrderCard
             key={o.id}
@@ -271,12 +230,12 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
   const now = useNow(30_000);
   const { busy, run } = useAction();
   const nav = useNavigate();
-  /** One tap accepts with the prep time the seller picked. */
-  const accept = (e: React.MouseEvent, prepMinutes: number) => {
+  /** One tap accepts; no prep-time question. */
+  const accept = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (busy) return;
-    void run(async () => onChange?.(await api<OrderDto>(`/orders/${o.id}/accept`, { body: { prepMinutes } })), `รับแล้ว ทำให้เสร็จใน ${prepMinutes} นาที`).catch(() => undefined);
+    void run(async () => onChange?.(await api<OrderDto>(`/orders/${o.id}/accept`, { body: {} })), 'รับออเดอร์แล้ว').catch(() => undefined);
   };
   const quick =
     o.status === 'pending' ? (
@@ -323,14 +282,9 @@ export function SellerOrderCard({ order: o, onChange }: { order: OrderDto; onCha
         {quick}
       </div>
       {o.status === 'pending' && (
-        <div className="prep" onClick={(e) => e.preventDefault()}>
-          <span className="meta">รับออเดอร์ · ทำเสร็จใน</span>
-          {[10, 20, 30, 45].map((m) => (
-            <button key={m} type="button" className="qa" disabled={busy} onClick={(e) => accept(e, m)}>
-              {m} นาที
-            </button>
-          ))}
-        </div>
+        <button type="button" className="btn y hc-accept" disabled={busy} onClick={accept}>
+          รับออเดอร์
+        </button>
       )}
     </Link>
   );

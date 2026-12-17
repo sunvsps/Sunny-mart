@@ -11,7 +11,6 @@ const MARKET_REJECT = ['ขายไปแล้ว', 'ของมีปัญ�
 /** Reasons for cancelling after accepting (the buyer has not paid yet). */
 const FOOD_CANCEL = ['วัตถุดิบหมดกะทันหัน', 'ทำไม่ทันเวลา', 'ติดธุระด่วน'];
 const MARKET_CANCEL = ['ขายไปแล้ว', 'ของมีปัญหา', 'นัดกันไม่ได้'];
-const PREP_CHOICES = [10, 20, 30, 45];
 
 /** The seller's one next step on an order (prototype `vOrder` seller side). */
 export function SellerOrderActions({ order, onChange, market = false }: { order: OrderDto; onChange: (o: OrderDto) => void; compact?: boolean; market?: boolean }) {
@@ -20,7 +19,6 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
   // The order card's "ปฏิเสธ" opens this page with ?reject=1: go straight to the reasons.
   const [rejecting, setRejecting] = useState(params.get('reject') === '1' && order.status === 'pending');
   const [cancelling, setCancelling] = useState(false);
-  const [prep, setPrep] = useState(20);
   const [handover, setHandover] = useState<'meet' | 'drop'>(order.listing ? 'meet' : 'drop');
   const [meetPlace, setMeetPlace] = useState(order.zone === 'door' ? 'ล็อบบี้' : `ล็อบบี้ ตึก ${order.zone}`);
   const [meetAt, setMeetAt] = useState('');
@@ -39,23 +37,11 @@ export function SellerOrderActions({ order, onChange, market = false }: { order:
 
   const rejectReasons = order.listing ? MARKET_REJECT : FOOD_REJECT;
   if (order.status === 'pending') {
-    // Market items have no prep time; food asks how long it will take so the buyer knows.
+    // One tap accepts; the seller is not asked for a prep time.
     return (
       <>
-        {!order.listing && !order.round && (
-          <>
-            <label>จะทำเสร็จในกี่นาที</label>
-            <div className="seg-row" role="radiogroup" aria-label="เวลาทำ">
-              {PREP_CHOICES.map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={prep === m} className={prep === m ? 'on' : ''} onClick={() => setPrep(m)}>
-                  {m} นาที
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <button className="btn y" disabled={busy} onClick={() => act('accept', { prepMinutes: order.listing ? 20 : prep }, order.listing ? 'รับออเดอร์แล้ว นัดส่งมอบได้เลย' : `รับแล้ว ทำให้เสร็จใน ${prep} นาที`)}>
-          {order.listing ? 'รับออเดอร์' : `รับออเดอร์ · เสร็จใน ${prep} นาที`}
+        <button className="btn y" disabled={busy} onClick={() => act('accept', {}, order.listing ? 'รับออเดอร์แล้ว นัดส่งมอบได้เลย' : 'รับออเดอร์แล้ว')}>
+          รับออเดอร์
         </button>
         <p className="meta" style={{ textAlign: 'center' }}>
           {order.listing ? 'กดรับแล้วสต็อกจะถูกกันไว้ให้ลูกค้าคนนี้ ทักแชทนัดส่งมอบได้เลย' : 'กดรับแล้วออเดอร์ย้ายไปช่อง “กำลังทำ” ทันที'}
