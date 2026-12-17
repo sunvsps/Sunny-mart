@@ -1,7 +1,7 @@
 /* ตลาดลูกบ้าน main screens (home, orders, me, buy & sell, services, community).
    Ported 1:1 from the approved prototype index.html; every rule is scoped under .ix so it
    does not clash with the Grab-style food screens in styles.css. */
-.ix{--blue:#dfeaff;--mint:#d9f3e4;--peach:#ffe2d6;line-height:1.5}
+.ix{--blue:var(--aqua);--mint:#d9f3e4;--peach:#ffe2d6;line-height:1.5}
 .ix .section-body,.ix .stack{display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
 .ix .section-body{padding:16px 16px 100px}
 .ix .section-body .chips{padding:0 0 4px}
@@ -190,6 +190,8 @@
 .ix .pill.ok{background:var(--mint);color:var(--ok)}
 .ix .pill.no{background:var(--peach);color:var(--acc)}
 .ix .pill.b{background:var(--blue)}
+.ix .pill.w{background:#fff4cc;color:#6b5200}
+.ix .pill.act{background:var(--brand-deep);color:#fff}
 .ix .pill.d{background:var(--ink);color:var(--bg)}
 .ix .kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
 .ix .kv svg,.ix .box>svg,.ix .note svg{width:18px;height:18px;vertical-align:-3px}
@@ -592,3 +594,21 @@
 .ix .order-state.done{background:#d8f3e6;color:#08734f}
 .ix .order-state.off{background:#eceeec;color:#5d6561}
 .ix .market-order-card.off{opacity:.7}
+
+/* Home: order in progress */
+.ix .ab{display:flex;align-items:center;gap:10px;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:var(--brand-deep);color:#fff;text-decoration:none}
+.ix .ab b{font-family:Prompt;display:block}.ix .ab small{opacity:.9}.ix .ab>svg{width:28px;height:28px;flex:none}.ix .ab .go{margin-left:auto;font-size:20px}
+
+/* Notifications */
+.ix .ntf-h{margin:14px 16px 6px;font-size:14px;color:var(--mut)}
+.ix .li.ntf{align-items:flex-start;text-decoration:none}
+.ix .li.ntf.read{opacity:.7}
+.ix .ntf-ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:var(--brand-deep)}
+.ix .ntf.read .ntf-ic{background:#eef1ee;color:var(--mut)}
+.ix .ntf-ic svg{width:19px;height:19px}
+.ix .ntf-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--brand);margin-top:6px}
+.ix .mcart-group{display:flex;flex-direction:column;gap:10px}
+.ix .mcart-seller{margin:10px 2px 0;font-size:15px}
+.ix .mcart-all{margin:0}
+:is(.ix,.fx) .listing-missing{background:#fff4cc;border-radius:14px;padding:10px 14px;font-size:14px}
+:is(.ix,.fx) .listing-missing ul{margin:4px 0 0;padding-left:18px}

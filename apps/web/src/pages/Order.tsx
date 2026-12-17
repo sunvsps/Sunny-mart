@@ -67,6 +67,7 @@ export function OrderPage() {
                 <Stepper o={o} />
               </div>
             )}
+            {o.status === 'completed' && !o.review && o.viewerRole === 'buyer' && <ReviewBox o={o} onChange={setData} />}
           </>
         ) : (
           !ended && (
@@ -248,7 +249,7 @@ export function BuyerActions({ o, onChange, market = false }: { o: OrderDto; onC
       )}
       {p?.status === 'slip_uploaded' && !ended && <p className="meta">ส่งสลิปแล้ว รอ {o.seller.nickname} ยืนยันรับเงิน</p>}
       {o.status === 'dropped' && !o.payRequestedAt && <p className="meta">วางของแล้ว รอร้านแจ้งให้จ่ายเงิน</p>}
-      {o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
+      {market && o.status === 'completed' && !o.review && <ReviewBox o={o} onChange={onChange} />}
       {!market && o.status === 'completed' && <p className="ok">ออเดอร์สำเร็จ {sellerWord(o)}ได้รับเงินแล้ว{o.review ? ' · รีวิวแล้ว' : ''}</p>}
       {o.status === 'completed' && o.shop && (
         <Link className="btn g" style={{ marginTop: 8 }} to={`/shop/${o.shop.id}`}>

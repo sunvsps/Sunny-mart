@@ -327,21 +327,74 @@ export function MarketItem() {
 }
 export function MarketCart() {
   const { items, remove } = useBasket<Line>('market'),
-    { L } = useLang();
+    { L } = useLang(),
+    nav = useNavigate(),
+    requireLogin = useLoginGate(),
+    { busy, run } = useAction();
+  const [listings, setListings] = useState<Record<string, ListingDto | null>>({});
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const ids = items.map((i) => i.id).join(',');
+  useEffect(() => {
+    let live = true;
+    void Promise.all(items.map((i) => api<ListingDto>('/listings/' + i.id).then((l) => [i.id, l] as const, () => [i.id, null] as const)))
+      .then((rows) => { if (live) setListings(Object.fromEntries(rows)); });
+    return () => { live = false; };
+  }, [ids]);
   const drop = (line: Line) => {
     remove(line.id);
     toast(L(`เอา “${line.title}” ออกจากรถเข็นแล้ว`, `Removed “${line.title}”`));
   };
+  const goneOf = (line: Line) => {
+    if (!(line.id in listings)) return null;
+    const l = listings[line.id];
+    if (!l) return L('ประกาศนี้ไม่มีแล้ว', 'No longer listed');
+    const closed = !!l.closeAt && Date.parse(l.closeAt) <= Date.now();
+    return l.status === 'sold' || l.qty < 1 ? L('ขายแล้ว', 'Sold')
+      : l.status === 'pending' ? L('มีคนจองแล้ว', 'Reserved')
+        : l.status !== 'active' || closed ? L('ปิดรับแล้ว', 'Closed') : null;
+  };
+  // One group per seller, so everything from the same neighbour can be ordered in one go.
+  const groups = new Map<string, { name: string; lines: Line[] }>();
+  for (const line of items) {
+    const l = listings[line.id];
+    const key = l?.seller.id ?? (line.id in listings ? 'gone' : 'loading');
+    const name = l?.seller.nickname ?? (key === 'gone' ? L('ไม่มีแล้ว', 'Gone') : '');
+    groups.set(key, { name, lines: [...(groups.get(key)?.lines ?? []), line] });
+  }
+  const ready = (lines: Line[]) => lines.filter((line) => line.id in listings && !goneOf(line));
+  const open = confirm ? groups.get(confirm) : undefined;
+  const orderAll = (lines: Line[]) => void run(async () => {
+    for (const line of lines) {
+      await api<OrderDto>('/listings/' + line.id + '/order', { body: { qty: line.qty, zone: line.zone } });
+      remove(line.id);
+    }
+    setConfirm(null);
+    nav('/market/orders');
+  }, L('ส่งคำสั่งซื้อแล้ว รอผู้ขายรับ', 'Orders sent. Waiting for the seller')).catch(() => undefined);
   return (
     <SectionPage section="market" title={L('รถเข็น', 'Cart')} back="/market">
       {items.length > 0 && (
         <p className="mcart-hint">
-          {L(`${items.length} รายการ · แต่ละรายการสั่งและจ่ายกับผู้ขายแยกกัน`, `${items.length} items · each one is ordered and paid with its seller`)}
+          {L(`${items.length} รายการ จาก ${[...groups.keys()].filter((k) => k !== 'gone' && k !== 'loading').length || 1} ผู้ขาย · จ่ายกับผู้ขายแต่ละคนแยกกัน`, `${items.length} items · you pay each seller separately`)}
         </p>
       )}
-      {items.map((line) => (
-        <CartLine key={line.id} line={line} onRemove={() => drop(line)} />
-      ))}
+      {[...groups].map(([key, g]) => {
+        const ok = ready(g.lines);
+        const total = ok.reduce((n, line) => n + line.price * line.qty, 0);
+        return (
+          <section key={key} className="mcart-group">
+            {g.name && <h3 className="mcart-seller">{key === 'gone' ? g.name : L(`จาก ${g.name}`, `From ${g.name}`)}</h3>}
+            {g.lines.map((line) => (
+              <CartLine key={line.id} line={line} listing={listings[line.id]} gone={goneOf(line)} onRemove={() => drop(line)} />
+            ))}
+            {key !== 'gone' && key !== 'loading' && ok.length > 1 && (
+              <button className="btn y mcart-all" onClick={() => { if (requireLogin()) setConfirm(key); }}>
+                {L(`สั่งทั้งหมดจาก ${g.name}`, `Order all from ${g.name}`)} · {formatBaht(total)}
+              </button>
+            )}
+          </section>
+        );
+      })}
       {!items.length && (
         <EmptyState
           icon="cart"
@@ -350,27 +403,35 @@ export function MarketCart() {
           action={<Link className="btn y" to="/market">{L('ดูของขาย', 'Browse items')}</Link>}
         />
       )}
+      <Sheet open={!!open} onClose={() => setConfirm(null)}>
+        {open && <>
+          <h2>{L(`สั่งทั้งหมดจาก ${open.name}`, `Order all from ${open.name}`)}</h2>
+          <div className="box">
+            {ready(open.lines).map((line) => (
+              <div className="kv" key={line.id}><span>{line.title}{line.qty > 1 ? ` × ${line.qty}` : ''} · {ZONE_LABELS[line.zone]}</span><b>{formatBaht(line.price * line.qty)}</b></div>
+            ))}
+            <div className="kv"><b>{L('รวม', 'Total')}</b><b>{formatBaht(ready(open.lines).reduce((n, line) => n + line.price * line.qty, 0))}</b></div>
+          </div>
+          <p className="meta">{L(`ส่งเป็น ${ready(open.lines).length} ออเดอร์ แยกตามชิ้น ยังไม่ต้องจ่ายตอนนี้`, `Sent as ${ready(open.lines).length} orders, one per item. Nothing to pay yet.`)}</p>
+          <ol className="mitem-steps">
+            <li>{L('ผู้ขายกดรับออเดอร์', 'The seller accepts')}</li>
+            <li>{L('ผู้ขายส่งมอบของ แล้วแจ้งวิธีจ่าย', 'The seller hands it over and shares how to pay')}</li>
+            <li>{L('คุณโอนเงินและแนบสลิปในหน้าออเดอร์', 'You pay and attach the slip on the order')}</li>
+          </ol>
+          <div className="btns">
+            <button className="btn g" onClick={() => setConfirm(null)}>{L('ยังก่อน', 'Not yet')}</button>
+            <button className="btn y" disabled={busy} onClick={() => orderAll(ready(open.lines))}>{busy ? L('กำลังส่ง…', 'Sending…') : L('ยืนยันสั่งซื้อ', 'Place orders')}</button>
+          </div>
+        </>}
+      </Sheet>
     </SectionPage>
   );
 }
 
 /** One item in the market cart: photo, title, seller, pickup and price, with its live listing
  * status so an item that has sold or closed since it was added cannot be ordered. */
-function CartLine({ line, onRemove }: { line: Line; onRemove: () => void }) {
+function CartLine({ line, listing: l, gone, onRemove }: { line: Line; listing: ListingDto | null | undefined; gone: string | null; onRemove: () => void }) {
   const { L } = useLang();
-  const { data: l, error } = useApi<ListingDto>('/listings/' + line.id);
-  const closed = !!l?.closeAt && Date.parse(l.closeAt) <= Date.now();
-  const gone: string | null = error
-    ? L('ประกาศนี้ไม่มีแล้ว', 'No longer listed')
-    : !l
-      ? null
-      : l.status === 'sold' || l.qty < 1
-        ? L('ขายแล้ว', 'Sold')
-        : l.status === 'pending'
-          ? L('มีคนจองแล้ว', 'Reserved')
-          : l.status !== 'active' || closed
-            ? L('ปิดรับแล้ว', 'Closed')
-            : null;
   const photo = l?.photoUrls[0];
   return (
     <article className={'box mcart-item' + (gone ? ' gone' : '')}>

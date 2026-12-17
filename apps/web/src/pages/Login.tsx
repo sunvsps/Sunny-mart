@@ -9,7 +9,6 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CONDO_NAME } from '../components/Logo';
-import { InstallApp } from '../components/InstallApp';
 import { Ix } from '../ix/kit';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -100,7 +99,7 @@ function GoogleButton({ onCredential }: { onCredential: (credential: string) => 
       script?.removeEventListener('error', fail);
     };
   }, []);
-  if (!googleClientId) return <button type="button" className="btn g login-social" disabled title="Set VITE_GOOGLE_CLIENT_ID"><span className="google-mark">G</span> Sign in with Google</button>;
+  if (!googleClientId) return null;
   return <div><div ref={element} />{failed && <p className="note">โหลด Google Login ไม่สำเร็จ กรุณาลองอีกครั้ง</p>}</div>;
 }
 
@@ -206,7 +205,6 @@ export function LoginPage() {
       </header>
       <div className="account-content">
       <div className="account-intro">
-        {step === 'login' && <InstallApp lang={lang} />}
         <h1>{title}</h1>
         <p>{step === 'login' ? (en ? 'Sign in to your neighbourhood marketplace.' : 'เข้าสู่ตลาดของลูกบ้านในคอนโดเรา') :
           step === 'otp' || step === 'resetCode' ? (en ? `Enter the code sent to ${email}` : `กรอกรหัสที่ส่งไปยัง ${email}`) :
@@ -215,23 +213,24 @@ export function LoginPage() {
       <section className="login-panel">
         {step === 'login' && <>
           <form onSubmit={submitLogin}>
-            <label htmlFor="login-email">Email</label>
+            <label htmlFor="login-email">{en ? 'Email' : 'อีเมล'}</label>
             <input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={en ? 'Enter your email' : 'กรอกอีเมล'} maxLength={120} />
             <label htmlFor="login-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
             <PasswordInput id="login-password" value={password} onChange={setPassword} />
             <button type="button" className="login-text-link" onClick={() => switchStep('reset')}>{en ? 'Forgot password?' : 'ลืมรหัสผ่าน?'}</button>
             <button className="btn y login-primary" disabled={busy}>{en ? 'Log in' : 'เข้าสู่ระบบ'}</button>
           </form>
-          <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
-          <div className="login-providers">
-            <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
-          </div>
-          {!googleClientId && <p className="login-hint">{en ? 'Google login requires configuration.' : 'Google Login จะแสดงให้ใช้งานเมื่อตั้งค่าแล้ว'}</p>}
+          {googleClientId && <>
+            <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
+            <div className="login-providers">
+              <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
+            </div>
+          </>}
           <p className="login-signup">{en ? 'New here?' : 'ยังไม่มีบัญชี?'} <button type="button" onClick={() => switchStep('signup')}>{en ? 'Sign up' : 'สมัครสมาชิก'}</button></p>
           <Link className="login-back" to="/">{en ? 'Browse as guest' : 'เข้าชมก่อน'}</Link>
         </>}
         {step === 'signup' && <form onSubmit={(e) => { e.preventDefault(); void sendCode(false); }}>
-          <label htmlFor="signup-email">Email</label>
+          <label htmlFor="signup-email">{en ? 'Email' : 'อีเมล'}</label>
           <input id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={120} />
           <label htmlFor="signup-password">{en ? 'Password' : 'รหัสผ่าน'}</label>
           <PasswordInput id="signup-password" value={password} onChange={setPassword} autoComplete="new-password" />
@@ -239,7 +238,7 @@ export function LoginPage() {
           <button className="btn y login-primary" disabled={busy || password.length < PASSWORD_MIN_LENGTH}>{en ? 'Send verification code' : 'ส่งรหัสยืนยันอีเมล'}</button>
         </form>}
         {step === 'reset' && <form onSubmit={(e) => { e.preventDefault(); void sendCode(true); }}>
-          <label htmlFor="reset-email">Email</label>
+          <label htmlFor="reset-email">{en ? 'Email' : 'อีเมล'}</label>
           <input id="reset-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={120} />
           <button className="btn y login-primary" disabled={busy}>{en ? 'Send reset code' : 'ส่งรหัสตั้งรหัสผ่านใหม่'}</button>
         </form>}

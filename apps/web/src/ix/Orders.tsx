@@ -33,7 +33,7 @@ export function MainOrdersPage() {
   const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=past&pageSize=50');
   const bookings = useApi<BookingDto[]>('/my/bookings?scope=buyer', { pollMs: 30_000 });
 
-  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: '', act: 'b' })[t] ?? '';
+  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: 'w', act: 'act' })[t] ?? '';
   const rows: Row[] = [
     ...[...(active.data?.items ?? []), ...(past.data?.items ?? [])].map((o): Row => {
       const h = orderHeadline(o);
@@ -98,7 +98,7 @@ export function MainOrdersPage() {
           {historyOnly ? L('ประวัติรายการ', 'Order history') : L('รายการของฉัน', 'My orders')}
           <small>{L('ทุกอย่างที่ซื้อและจองไว้ รวมไว้ที่เดียว', 'Everything you bought or booked')}</small>
         </h2>
-        <Link className="ib t" to={historyOnly ? '/orders' : '/orders?view=history'}>{historyOnly ? L('รายการทั้งหมด', 'All orders') : L('ประวัติรายการ', 'Order history')}</Link>
+        {historyOnly && <Link className="ib t" to="/orders">{L('รายการทั้งหมด', 'All orders')}</Link>}
       </div>
       <div className="chips">
         {(
@@ -135,7 +135,7 @@ export function MarketOrdersPage() {
   const { L, lang } = useLang();
   const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=active&pageSize=50', { pollMs: 20_000 });
   const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=past&pageSize=50');
-  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: '', act: 'b' })[t] ?? '';
+  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: 'w', act: 'act' })[t] ?? '';
   const row = (o: OrderDto) => {
     const h = orderHeadline(o);
     const qty = o.items.reduce((total, item) => total + item.qty, 0);

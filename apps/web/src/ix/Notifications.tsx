@@ -7,12 +7,24 @@ import { Bar, Ix, MainFooter } from './kit';
 
 type NotificationRow = {
   id: string;
+  kind?: string;
   title: string;
   body: string;
   href: string | null;
   readAt: string | null;
   createdAt: string;
 };
+
+/** Icon by topic, so money, orders and posts are told apart at a glance. */
+function iconFor(kind = ''): 'bank' | 'bag' | 'cmt' | 'info' | 'cal' | 'bell' {
+  if (kind.startsWith('payment_') || kind === 'order_pay_requested') return 'bank';
+  if (kind.startsWith('order_')) return 'bag';
+  if (kind.startsWith('post_')) return 'cmt';
+  if (kind.startsWith('report_')) return 'info';
+  if (kind.startsWith('booking_')) return 'cal';
+  return 'bell';
+}
+const bkkDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 
 export function NotificationsPage() {
   const { L, lang } = useLang();
@@ -52,27 +64,36 @@ export function NotificationsPage() {
           <p>{L('ยังไม่มีการแจ้งเตือน', 'No notifications yet')}</p>
         </div>
       )}
-      {rows.length > 0 && (
-        <div className="lst">
-          {rows.map((n) => (
-            <Link
-              key={n.id}
-              className="li"
-              to={n.href ?? '/'}
-              onClick={() => { if (!n.readAt) markRead(n.id); }}
-              style={{ alignItems: 'flex-start', opacity: n.readAt ? .72 : 1, textDecoration: 'none' }}
-            >
-              <Ic n={n.readAt ? 'bell' : 'info'} style={{ marginTop: 3, color: n.readAt ? 'var(--mut)' : 'var(--blue)' }} />
-              <div className="b">
-                <b>{n.title}</b>
-                <small>{n.body}</small>
-                <small>{new Date(n.createdAt).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })}</small>
-              </div>
-              {!n.readAt && <span className="pill ok">{L('ใหม่', 'New')}</span>}
-            </Link>
-          ))}
-        </div>
-      )}
+      {rows.length > 0 && (() => {
+        const today = bkkDay(new Date().toISOString());
+        const groups: [string, NotificationRow[]][] = [
+          [L('วันนี้', 'Today'), rows.filter((n) => bkkDay(n.createdAt) === today)],
+          [L('ก่อนหน้านี้', 'Earlier'), rows.filter((n) => bkkDay(n.createdAt) !== today)],
+        ];
+        return groups.filter(([, list]) => list.length).map(([label, list]) => (
+          <section key={label} className="ntf-group">
+            <h3 className="ntf-h">{label}</h3>
+            <div className="lst">
+              {list.map((n) => (
+                <Link
+                  key={n.id}
+                  className={`li ntf ${n.readAt ? 'read' : ''}`}
+                  to={n.href ?? '/'}
+                  onClick={() => { if (!n.readAt) markRead(n.id); }}
+                >
+                  <span className="ntf-ic"><Ic n={iconFor(n.kind)} /></span>
+                  <div className="b">
+                    <b>{n.title}</b>
+                    <small>{n.body}</small>
+                    <small>{new Date(n.createdAt).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', label === L('วันนี้', 'Today') ? { timeStyle: 'short', timeZone: 'Asia/Bangkok' } : { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })}</small>
+                  </div>
+                  {!n.readAt && <span className="ntf-dot" aria-label={L('ยังไม่อ่าน', 'Unread')} />}
+                </Link>
+              ))}
+            </div>
+          </section>
+        ));
+      })()}
       <MainFooter />
     </Ix>
   );

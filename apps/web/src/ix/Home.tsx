@@ -1,4 +1,4 @@
-import { formatBaht, formatThaiTime, type ListingDto, type ShopCardDto } from '@sunnymart/shared';
+import { formatBaht, formatThaiTime, type ListingDto, type OrderDto, type Paged, type ShopCardDto } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, apiUrl } from '../lib/api';
@@ -7,6 +7,7 @@ import { useLoginGate } from '../lib/login-gate';
 import { useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
+import { ActiveBanner } from '../pages/Home';
 import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
@@ -77,6 +78,7 @@ export function HomePage() {
   const shops = useApi<ShopCardDto[]>('/shops', { pollMs: 60_000 });
   const listings = useApi<ListingDto[]>('/listings');
   const posts = useApi<PostCardDto[]>('/posts?sort=hot&limit=3');
+  const active = useApi<Paged<OrderDto>>(me ? '/orders?scope=buyer&tab=active&pageSize=10' : null, { pollMs: 20_000 });
   const notifications = useApi<{ id: string; readAt: string | null }[]>(me ? '/notifications' : null, { pollMs: 30_000 });
 
   const all = shops.data ?? [];
@@ -131,6 +133,7 @@ export function HomePage() {
           {q && <button type="button" className="search-clear" aria-label={L('ล้างคำค้นหา', 'Clear search')} onClick={() => setQ('')}>×</button>}
         </form>
       </header>
+      <ActiveBanner orders={active.data?.items ?? []} />
       {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (

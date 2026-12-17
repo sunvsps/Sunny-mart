@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Loading, TopBar } from '../../components/ui';
+import { EmptyState } from '../../components/EmptyState';
+import { Loading, Sheet, TopBar } from '../../components/ui';
 import { api, apiUrl } from '../../lib/api';
 import { useAction, useApi } from '../../lib/hooks';
 
@@ -10,6 +11,12 @@ export function ShopReviewsPage() {
   const list = useApi<MyReview[]>('/my/reviews');
   const [draft, setDraft] = useState<Record<string, string>>({});
   const { busy, run } = useAction();
+  const [confirm, setConfirm] = useState<MyReview | null>(null);
+  const send = (x: MyReview) => void run(async () => {
+    await api(`/reviews/${x.id}/reply`, { body: { reply: draft[x.id]!.trim() } });
+    setConfirm(null);
+    await list.reload();
+  }, 'ตอบรีวิวแล้ว').catch(() => undefined);
   return (
     <>
       <TopBar title="รีวิวร้าน" />
@@ -18,7 +25,7 @@ export function ShopReviewsPage() {
           รีวิวมาจากผู้ซื้อจริงเท่านั้น ตอบกลับได้ครั้งละหนึ่งข้อความ ลูกค้าทุกคนจะเห็นคำตอบ
         </p>
         {!list.data && <Loading />}
-        {list.data?.length === 0 && <div className="empty">ยังไม่มีรีวิว</div>}
+        {list.data?.length === 0 && <EmptyState icon="shop" title="ยังไม่มีรีวิว" hint="ลูกค้าจะรีวิวได้หลังออเดอร์สำเร็จ" />}
         {list.data?.map((x) => (
           <div key={x.id} className="box">
             <span className="stars">{'★'.repeat(x.rating) + '☆'.repeat(5 - x.rating)}</span> <b>{x.reviewer}</b>
@@ -40,10 +47,7 @@ export function ShopReviewsPage() {
                   className="btn"
                   style={{ width: 'auto', padding: '0 16px' }}
                   disabled={busy || !draft[x.id]?.trim()}
-                  onClick={() => void run(async () => {
-                    await api(`/reviews/${x.id}/reply`, { body: { reply: draft[x.id]!.trim() } });
-                    await list.reload();
-                  }, 'ตอบรีวิวแล้ว').catch(() => undefined)}
+                  onClick={() => setConfirm(x)}
                 >
                   ตอบ
                 </button>
@@ -52,6 +56,16 @@ export function ShopReviewsPage() {
           </div>
         ))}
       </div>
+      <Sheet open={!!confirm} onClose={() => setConfirm(null)} title="ส่งคำตอบนี้?">
+        {confirm && <>
+          <p className="meta" style={{ marginTop: 0 }}>ตอบได้ครั้งเดียว แก้ไขภายหลังไม่ได้ และลูกค้าทุกคนจะเห็นคำตอบนี้</p>
+          <div className="reply"><b>คุณตอบ {confirm.reviewer}:</b> {draft[confirm.id]?.trim()}</div>
+          <div className="two" style={{ marginTop: 12 }}>
+            <button className="btn g" onClick={() => setConfirm(null)}>แก้ข้อความ</button>
+            <button className="btn y" disabled={busy} onClick={() => send(confirm)}>{busy ? 'กำลังส่ง…' : 'ส่งคำตอบ'}</button>
+          </div>
+        </>}
+      </Sheet>
     </>
   );
 }
