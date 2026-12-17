@@ -3,6 +3,7 @@ import {
   OTP_TTL_SECONDS,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
+  PASSWORD_SPECIALS,
   otpRequestBody,
   otpVerifyBody,
   emailOtpRequestBody,
@@ -52,7 +53,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   };
   const emailKey = (email: string) => hmac(env.PHONE_HASH_KEY, `login-email:${email}`);
   const resetKey = (email: string) => hmac(env.PHONE_HASH_KEY, `password-reset:${email}`);
-  const passwordSchema = z.string().refine(validPassword, `รหัสผ่านต้องมี ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ตัวอักษร`);
+  const passwordSchema = z.string().refine(validPassword, `รหัสผ่านต้องยาวไม่ต่ำกว่า ${PASSWORD_MIN_LENGTH} ตัวอักษร มี A–Z a–z 0–9 และอักขระพิเศษ เช่น ${PASSWORD_SPECIALS}`);
   const lineCookie = (name: string, value: string, age: number) =>
     `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${env.NODE_ENV === 'production' ? '; Secure' : ''}`;
   const lineConfig = () => {

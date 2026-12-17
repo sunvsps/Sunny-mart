@@ -5,8 +5,21 @@ import { normalizeThaiPhone } from './phone.js';
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;
 export const OTP_RESEND_SECONDS = 60;
-export const PASSWORD_MIN_LENGTH = 6;
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_SPECIALS = '@$!%*#?&';
+
+/** Rules a new password must meet, in the order the sign-up form lists them. */
+export const PASSWORD_RULES: { th: string; en: string; ok: (pw: string) => boolean }[] = [
+  { th: `ยาวไม่ต่ำกว่า ${PASSWORD_MIN_LENGTH} ตัวอักษร`, en: `At least ${PASSWORD_MIN_LENGTH} characters`, ok: (pw) => pw.length >= PASSWORD_MIN_LENGTH },
+  { th: 'ตัวพิมพ์ใหญ่ A–Z', en: 'An uppercase letter A–Z', ok: (pw) => /[A-Z]/.test(pw) },
+  { th: 'ตัวพิมพ์เล็ก a–z', en: 'A lowercase letter a–z', ok: (pw) => /[a-z]/.test(pw) },
+  { th: 'ตัวเลข 0–9', en: 'A number 0–9', ok: (pw) => /[0-9]/.test(pw) },
+  { th: `อักขระพิเศษ เช่น ${PASSWORD_SPECIALS}`, en: `A symbol such as ${PASSWORD_SPECIALS}`, ok: (pw) => /[^A-Za-z0-9]/.test(pw) },
+];
+
+/** True when a new password meets every rule and fits the length cap. */
+export const strongPassword = (pw: string) => pw.length <= PASSWORD_MAX_LENGTH && PASSWORD_RULES.every((r) => r.ok(pw));
 
 export const phoneSchema = z
   .string()

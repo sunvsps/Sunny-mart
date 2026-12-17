@@ -612,3 +612,8 @@
 .ix .mcart-all{margin:0}
 :is(.ix,.fx) .listing-missing{background:#fff4cc;border-radius:14px;padding:10px 14px;font-size:14px}
 :is(.ix,.fx) .listing-missing ul{margin:4px 0 0;padding-left:18px}
+.ix .pw-rules{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.ix .pw-rules li{display:flex;gap:8px;align-items:center}
+.ix .pw-rules li>span:first-child{width:16px;text-align:center;font-weight:700}
+.ix .pw-rules li.ok{color:var(--brand-deep)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
