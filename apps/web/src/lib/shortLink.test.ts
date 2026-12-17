@@ -20,8 +20,8 @@ describe('short share links', () => {
     expect(shareUrl(`/market/item/${ITEM}`, 'https://talatlukbaan.com/#/market')).toBe('https://talatlukbaan.com/m/0a1b2c3d');
   });
 
-  it('keeps the full link for other pages', () => {
-    expect(shareUrl('/board/abc', 'https://talatlukbaan.com/#/board')).toBe('https://talatlukbaan.com/?openExternalBrowser=1#/board/abc');
+  it('keeps the full link for other pages, without LINE\'s parameter', () => {
+    expect(shareUrl('/board/abc', 'https://talatlukbaan.com/#/board')).toBe('https://talatlukbaan.com/#/board/abc');
   });
 
   it('redirects to the app, asking LINE to open the phone browser', () => {

@@ -8,6 +8,7 @@ import { Ic } from '../../ix/icons';
 import { api } from '../../lib/api';
 import { toast, useAction, useApi, useNow } from '../../lib/hooks';
 import { ShopForm } from './ShopForm';
+import { shareUrl } from '../../components/ShareButton';
 
 type Tab = 'new' | 'cooking' | 'awaiting_pay' | 'done';
 
@@ -325,7 +326,7 @@ function RoundHome({ shop }: { shop: MyShopDto }) {
 }
 
 function InviteText({ shop }: { shop: MyShopDto }) {
-  const link = `${location.origin}${location.pathname}#/shop/${shop.id}`;
+  const link = shareUrl(`/shop/${shop.id}`);
   const r = shop.rounds.find((x) => x.status === 'open');
   const menuLines = (r ? shop.menu.filter((m) => r.items.some((i) => i.itemId === m.id)) : shop.menu)
     .slice(0, 12)
