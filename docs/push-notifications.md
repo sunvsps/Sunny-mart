@@ -37,7 +37,7 @@ API ต้องออกเน็ตไปหา push service ได้: `fcm.g
 ## ส่วนประกอบ
 
 - API: `apps/api/src/lib/push.ts` (ส่ง, ลบเครื่องที่ push service ตอบ 404/410), `lib/notifications.ts` (`notify()` ส่ง push หลังบันทึก; ใน `$transaction` ให้เรียก `sendPush(row)` หลัง commit), `routes/push.ts` (`/push/key`, `/push/subscribe`, `/push/unsubscribe`, `/push/test`)
-- เว็บ: `src/sw.ts` (service worker แบบ injectManifest: แสดงการแจ้งเตือน, กดแล้วเปิดหน้าที่เกี่ยวข้อง), `src/lib/push.ts` (สมัคร/ยกเลิกบนเครื่องนี้), `src/lib/sound.ts` (เสียงในแอป), หน้า "ฉัน → การแจ้งเตือนและเสียง" (`/me/notification-settings`)
+- เว็บ: `src/sw.ts` (service worker แบบ injectManifest: แสดงการแจ้งเตือน, กดแล้วเปิดหน้าที่เกี่ยวข้อง), `src/lib/push.ts` (สมัคร/ยกเลิกบนเครื่องนี้), `src/lib/sound.ts` (เสียงในแอป), หน้า "ฉัน" หัวข้อ "แจ้งเตือน"
 - ถ้าแอปเปิดอยู่บนจอตอน push มา service worker จะไม่แสดงการแจ้งเตือนซ้ำ (ยกเว้น Safari ที่บังคับให้แสดงทุกครั้ง) แต่บอกแอปให้ดึงข้อมูลทันที แล้วแอปแสดง toast + เล่นเสียงเอง
 - ออกจากระบบ = ยกเลิกการรับแจ้งเตือนของเครื่องนั้น
 
@@ -45,6 +45,6 @@ API ต้องออกเน็ตไปหา push service ได้: `fcm.g
 
 ต้องใช้ build จริง (`pnpm build` แล้ว `pnpm preview` หรือ deploy) เพราะโหมด dev ไม่ได้ลงทะเบียน service worker และต้องเป็น HTTPS (ยกเว้น localhost)
 
-1. Android Chrome: เปิดเว็บ → ฉัน → การแจ้งเตือนและเสียง → เปิดสวิตช์ → กด "ทดสอบการแจ้งเตือน" → ล็อกจอ
+1. Android Chrome: เปิดเว็บ → ฉัน → หัวข้อ "แจ้งเตือน" → เปิดสวิตช์ → กด "ทดสอบการแจ้งเตือน" → ล็อกจอ
 2. iPhone (iOS 16.4+): Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม → เปิดจากไอคอน → ทำเหมือนข้อ 1
 3. เปิดจากในแอป LINE จะรับ push ไม่ได้ หน้าตั้งค่าจะบอกให้เปิดใน Safari/Chrome

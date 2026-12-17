@@ -25,7 +25,6 @@ import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/
 import { HomePage } from './ix/Home';
 import { AccountSettingsPage, MePage, PaymentSettingsPage } from './ix/Me';
 import { NotificationsPage } from './ix/Notifications';
-import { NotificationSettingsPage } from './ix/NotificationSettings';
 import { MainOrdersPage, MarketOrdersPage } from './ix/Orders';
 import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
@@ -192,7 +191,8 @@ function Shell() {
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
           <Route path="/me/account-settings" element={<AccountSettingsPage />} />
-          <Route path="/me/notification-settings" element={<NotificationSettingsPage />} />
+          {/* Notification settings now live on the Me page. */}
+          <Route path="/me/notification-settings" element={<Navigate to="/me" replace />} />
           <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
@@ -265,6 +265,7 @@ export function App() {
   return (
     <>
       <Toaster />
+      <LineBrowserBanner />
       <HashRouter>
         {/* Inside the router so a tapped heads-up navigates like any in-app link (back works). */}
         <NoticeToaster />

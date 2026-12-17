@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
+import { NotificationSettings } from './NotificationSettings';
 import { Ic } from './icons';
 import { Avatar, Bar, Ix, MainFooter, PhotoCrop, Sheet } from './kit';
 
@@ -81,6 +82,7 @@ export function MePage() {
           <small>{L('ประกาศและออเดอร์ของฉัน', 'My listings and orders')}</small>
         </Link>
       </div>
+      <NotificationSettings />
       <div className="me-sec">{L('บัญชีและการตั้งค่า', 'Account and settings')}</div>
       <div className="lst">
         <div className="li" style={{ cursor: 'default' }}>
@@ -128,14 +130,6 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
-        <Link className="li" to="/me/notification-settings">
-          <Ic n="bell" />
-          <div className="b">
-            {L('การแจ้งเตือนและเสียง', 'Notifications and sound')}
-            <small>{L('แจ้งเตือนแม้ปิดแอป ทดสอบเสียง', 'Alerts with the app closed, test the sound')}</small>
-          </div>
-          <Ic n="chev" />
-        </Link>
         <Link className="li" to="/me/payment-settings">
           <Ic n="bank" />
           <div className="b">

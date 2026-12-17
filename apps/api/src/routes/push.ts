@@ -46,7 +46,7 @@ export const pushRoutes = (pusher: Pusher): FastifyPluginAsync => async (app) =>
       level: 'urgent',
       title: 'ทดสอบการแจ้งเตือน',
       body: 'ถ้าเห็นข้อความนี้และได้ยินเสียง แปลว่าเครื่องนี้พร้อมรับออเดอร์แล้ว',
-      href: '/me/notification-settings',
+      href: '/me',
       tag: 'test',
       renotify: true,
     });

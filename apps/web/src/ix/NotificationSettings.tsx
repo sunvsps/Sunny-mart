@@ -6,7 +6,6 @@ import { useLang } from '../lib/lang';
 import { disablePush, enablePush, pushStatus, testPush, type PushStatus } from '../lib/push';
 import { bell, setSoundEnabled, soundEnabled } from '../lib/sound';
 import { Ic } from './icons';
-import { Bar, Ix, MainFooter } from './kit';
 
 type L = (th: string, en: string) => string;
 
@@ -54,8 +53,8 @@ function usePush() {
   return { status, busy, turnOn, turnOff };
 }
 
-/** หน้า "ฉัน" → การแจ้งเตือน: push on this device, a test, and in-app sound. */
-export function NotificationSettingsPage() {
+/** หน้า "ฉัน" → section "แจ้งเตือน": push on this device, a test, and in-app sound. */
+export function NotificationSettings() {
   const { L, lang } = useLang();
   const { status, busy, turnOn, turnOff } = usePush();
   const [sound, setSound] = useState(soundEnabled);
@@ -76,83 +75,58 @@ export function NotificationSettingsPage() {
   };
 
   return (
-    <Ix>
-      <Bar title={L('การแจ้งเตือน', 'Notifications')} back="/me" />
-      <div className="section-body">
-        <p className="hint">{L('ตั้งค่าเฉพาะเครื่องนี้ ถ้าใช้หลายเครื่องให้เปิดในแต่ละเครื่อง', 'These settings are for this device only')}</p>
-        <div className="lst">
-          <div className="li" style={{ cursor: 'default' }}>
-            <Ic n="bell" />
-            <div className="b">
-              {L('แจ้งเตือนบนเครื่องนี้', 'Alerts on this device')}
-              <small>{statusText(status, L)}</small>
-            </div>
-            {canToggle && (
-              <button
-                type="button"
-                className={`sw${on ? ' on' : ''}`}
-                role="switch"
-                aria-checked={on}
-                aria-label={L('แจ้งเตือนบนเครื่องนี้', 'Alerts on this device')}
-                disabled={busy}
-                onClick={() => void (on ? turnOff() : turnOn())}
-              />
-            )}
+    <>
+      <div className="me-sec">{L('แจ้งเตือน', 'Notifications')}</div>
+      <div className="lst">
+        <div className="li" style={{ cursor: 'default' }}>
+          <Ic n="bell" />
+          <div className="b">
+            {L('แจ้งเตือนบนเครื่องนี้', 'Alerts on this device')}
+            <small>{statusText(status, L)}</small>
           </div>
-          {status === 'needs-install' && <InstallApp lang={lang} variant="row" />}
-          {on && (
-            <button type="button" className="li" disabled={testing} onClick={() => void test()}>
-              <Ic n="send" />
-              <div className="b">
-                {L('ทดสอบการแจ้งเตือน', 'Send a test notification')}
-                <small>{L('ส่งการแจ้งเตือนแบบด่วนมาที่เครื่องนี้', 'Sends an urgent alert to this device')}</small>
-              </div>
-            </button>
-          )}
-          <div className="li" style={{ cursor: 'default' }}>
-            <Ic n="mega" />
-            <div className="b">
-              {L('เสียงในแอป', 'In-app sound')}
-              <small>{L('เสียงกริ่งเมื่อมีเรื่องใหม่ขณะเปิดแอปอยู่ · ร้านจะได้ยินเสียงพูดด้วย', 'A bell while the app is open · shops also hear it spoken')}</small>
-            </div>
+          {canToggle && (
             <button
               type="button"
-              className={`sw${sound ? ' on' : ''}`}
+              className={`sw${on ? ' on' : ''}`}
               role="switch"
-              aria-checked={sound}
-              aria-label={L('เสียงในแอป', 'In-app sound')}
-              onClick={() => {
-                setSoundEnabled(!sound);
-                setSound(!sound);
-                if (!sound) bell();
-              }}
+              aria-checked={on}
+              aria-label={L('แจ้งเตือนบนเครื่องนี้', 'Alerts on this device')}
+              disabled={busy}
+              onClick={() => void (on ? turnOff() : turnOn())}
             />
-          </div>
+          )}
         </div>
-        <div className="me-sec">{L('ระดับการแจ้งเตือน', 'How alerts sound')}</div>
-        <div className="lst">
-          <div className="li" style={{ cursor: 'default' }}>
+        {status === 'needs-install' && <InstallApp lang={lang} variant="row" />}
+        {on && (
+          <button type="button" className="li" disabled={testing} onClick={() => void test()}>
+            <Ic n="send" />
             <div className="b">
-              {L('ด่วน · เสียงดังและค้างบนจอ', 'Urgent · loud and stays on screen')}
-              <small>{L('ออเดอร์ใหม่ คำขอจองใหม่ ของมาถึงแล้ว ให้จ่ายเงิน', 'New orders and bookings, delivered, time to pay')}</small>
+              {L('ทดสอบการแจ้งเตือน', 'Send a test notification')}
+              <small>{L('ส่งการแจ้งเตือนแบบด่วนมาที่เครื่องนี้', 'Sends an urgent alert to this device')}</small>
             </div>
+          </button>
+        )}
+        <div className="li" style={{ cursor: 'default' }}>
+          <Ic n="mega" />
+          <div className="b">
+            {L('เสียงในแอป', 'In-app sound')}
+            <small>{L('เสียงกริ่งเมื่อมีเรื่องใหม่ขณะเปิดแอปอยู่ · ร้านจะได้ยินเสียงพูดด้วย', 'A bell while the app is open · shops also hear it spoken')}</small>
           </div>
-          <div className="li" style={{ cursor: 'default' }}>
-            <div className="b">
-              {L('ปกติ · เสียงแจ้งเตือนของเครื่อง', 'Normal · your usual notification sound')}
-              <small>{L('ร้านรับหรือปฏิเสธออเดอร์ ส่งสลิป แชท', 'Order accepted or declined, slips, chat')}</small>
-            </div>
-          </div>
-          <div className="li" style={{ cursor: 'default' }}>
-            <div className="b">
-              {L('เงียบ · เข้าศูนย์แจ้งเตือนไม่มีเสียง', 'Quiet · no sound')}
-              <small>{L('ได้รับเงินแล้ว ความคิดเห็นในกระทู้', 'Payment received, board comments')}</small>
-            </div>
-          </div>
+          <button
+            type="button"
+            className={`sw${sound ? ' on' : ''}`}
+            role="switch"
+            aria-checked={sound}
+            aria-label={L('เสียงในแอป', 'In-app sound')}
+            onClick={() => {
+              setSoundEnabled(!sound);
+              setSound(!sound);
+              if (!sound) bell();
+            }}
+          />
         </div>
       </div>
-      <MainFooter />
-    </Ix>
+    </>
   );
 }
 
@@ -173,7 +147,7 @@ export function PushPrompt() {
           <Ic n="chev" />
         </button>
       ) : (
-        <Link className="li" to="/me/notification-settings">
+        <Link className="li" to="/me">
           <Ic n="bell" style={{ color: 'var(--brand)' }} />
           <div className="b">
             <b>{L('อยากได้การแจ้งเตือนบน iPhone?', 'Want alerts on iPhone?')}</b>
