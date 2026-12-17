@@ -41,12 +41,23 @@ export const tokenStore = {
   },
 };
 
+const adminListeners = new Set<(token: string | null) => void>();
+
 /** Isolated, tab-scoped credential for the env-backed admin identity. */
 export const adminTokenStore = {
   get() { return currentAdminToken; },
   set(token: string | null) {
+    const had = currentAdminToken;
     currentAdminToken = token;
     try { if (token) sessionStorage.setItem('sunnymart.adminToken', token); else sessionStorage.removeItem('sunnymart.adminToken'); } catch { /* memory-only if storage is unavailable */ }
+    // Signed out or expired: admin screens must not linger in the shared cache.
+    if (!token && had) clearApiCache();
+    for (const listener of adminListeners) listener(token);
+  },
+  /** The console listens so an expired session goes straight back to the login screen. */
+  subscribe(listener: (token: string | null) => void) {
+    adminListeners.add(listener);
+    return () => { adminListeners.delete(listener); };
   },
 };
 

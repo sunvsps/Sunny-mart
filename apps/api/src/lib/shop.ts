@@ -109,6 +109,6 @@ export function toShopCard(shop: ShopCardRow, rating: { avg: number; count: numb
 
 export async function shopRatings(db: Pick<Db, 'review'>, shopIds: string[]) {
   if (!shopIds.length) return new Map<string, { avg: number; count: number }>();
-  const rows = await db.review.groupBy({ by: ['shopId'], where: { shopId: { in: shopIds } }, _avg: { rating: true }, _count: true });
+  const rows = await db.review.groupBy({ by: ['shopId'], where: { shopId: { in: shopIds }, hiddenAt: null }, _avg: { rating: true }, _count: true });
   return new Map(rows.map((r) => [r.shopId ?? '', { avg: Math.round((r._avg.rating ?? 0) * 10) / 10, count: r._count }]));
 }

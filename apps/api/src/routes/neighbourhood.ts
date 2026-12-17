@@ -131,7 +131,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   const postInclude = (userId?: string) => ({
     author: person,
     likes: { where: { userId: userId ?? '00000000-0000-0000-0000-000000000000' }, select: { userId: true } },
-    _count: { select: { likes: true, comments: true } },
+    _count: { select: { likes: true, comments: { where: { hiddenAt: null } } } },
   });
   const counts = (p: { likes: unknown[]; _count: { likes: number; comments: number } }) => ({
     liked: !!p.likes.length,
@@ -154,7 +154,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
       where: { id: idOf(req.params), deletedAt: null, ...visible(req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID) },
-      include: { ...postInclude(req.user?.id), comments: { where: { parentId: null }, include: { author: person, replies: { include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { ...postInclude(req.user?.id), comments: { where: { parentId: null, hiddenAt: null }, include: { author: person, replies: { where: { hiddenAt: null }, include: { author: person }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!p) throw notFound();
     return { ...p, ...counts(p), commentList: p.comments.map((c, i) => ({ ...c, n: i + 1, replies: c.replies.map((reply, index) => ({ ...reply, n: index + 1 })) })) };
@@ -164,7 +164,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     if (!(await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } }))) throw notFound();
     const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
     const fields = commentBody.parse(req.body);
-    if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null }, select: { id: true } })) {
+    if (fields.parentId && !await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null, hiddenAt: null }, select: { id: true } })) {
       throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
     }
     const comment = await db.comment.create({ data: { postId, authorId: req.user!.id, ...fields } });

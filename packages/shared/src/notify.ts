@@ -27,6 +27,13 @@ export const NOTIFICATION_LEVELS: Record<string, NotificationLevel> = {
   report_new: 'normal',
   post_comment: 'silent',
   report_update: 'silent',
+  // From the condo admin
+  announcement: 'normal',
+  shop_suspended: 'normal',
+  listing_hidden: 'normal',
+  shop_restored: 'silent',
+  post_hidden: 'silent',
+  account_restored: 'silent',
 };
 
 export function notificationLevel(kind: string): NotificationLevel {
