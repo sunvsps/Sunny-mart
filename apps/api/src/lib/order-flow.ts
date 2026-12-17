@@ -36,6 +36,7 @@ type PaymentInfo = { method: 'promptpay' | 'bank'; promptpayId: string | null; p
 export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'totalSatang'>, info: PaymentInfo) {
   const existing = await tx.payment.findUnique({ where: { orderId: order.id } });
   if (existing) return existing;
+  if (order.totalSatang <= 0) return freePayment(tx, order.id);
   if (info.method === 'promptpay' && (!info.promptpayId || !info.promptpayName)) throw new Error('กรุณาตั้งค่า PromptPay และชื่อผู้รับเงิน');
   if (info.method === 'bank' && (!info.bankName || !info.bankAccountName || !info.bankAccountNo)) throw new Error('กรุณาตั้งค่าบัญชีธนาคารให้ครบ');
   return tx.payment.create({
@@ -50,5 +51,18 @@ export async function ensurePayment(tx: Tx, order: Pick<OrderFull, 'id' | 'total
       bankAccountName: info.method === 'bank' ? info.bankAccountName : null,
       bankAccountNo: info.method === 'bank' ? info.bankAccountNo : null,
     },
+  });
+}
+
+/**
+ * A free order (฿0, e.g. "น้ำเปล่าฟรี") has nothing to pay: its payment is settled from the start,
+ * so the order completes once handed over and the buyer is never asked for a ฿0 transfer or slip.
+ */
+export async function freePayment(tx: Tx, orderId: string) {
+  const now = new Date();
+  return tx.payment.upsert({
+    where: { orderId },
+    create: { orderId, amountSatang: 0, method: 'external', status: 'confirmed', confirmedAt: now },
+    update: { amountSatang: 0, qrPayload: null, status: 'confirmed', confirmedAt: now },
   });
 }

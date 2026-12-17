@@ -23,6 +23,9 @@ function buyerHead(o: OrderDto): [string, string] {
   if (o.payRequestedAt && o.payment?.status !== 'confirmed')
     return o.status === 'dropped' ? ['ของมาถึงแล้ว ไปรับและจ่ายเงินได้เลย', dropText(o)] : ['จ่ายเงินได้เลย', `${who}เก็บเงินก่อนทำ`];
   if (o.status === 'dropped') return [`${who}วางของแล้ว`, `${dropText(o)} · รอ${who}แจ้งให้จ่ายเงิน`];
+  // A free order (฿0) is never asked to pay; say so instead of "pay after you get it".
+  if (o.totalSatang <= 0 && (o.status === 'accepted' || o.status === 'pending'))
+    return [o.status === 'pending' ? `รอ${who}ยืนยันออเดอร์` : o.listing ? 'ผู้ขายรับออเดอร์แล้ว' : 'ร้านกำลังเตรียมของ', 'รายการนี้ฟรี ไม่ต้องจ่ายเงิน'];
   if (o.status === 'accepted')
     return o.round
       ? ['จองรอบส่งแล้ว', `ส่ง${dayLabel(o.round.deliverAt)} ${formatThaiTime(o.round.deliverAt)} ที่${ZONE_LABELS[o.zone]} · จ่ายเงินหลังได้ของ`]

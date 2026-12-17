@@ -13,6 +13,7 @@ import {
   UNPAID_CANCEL_AFTER_MS,
   endOrder,
   ensurePayment,
+  freePayment,
   maybeComplete,
 } from '../lib/order-flow.js';
 import { effectiveSoldOut, isNowOrderable, menuInclude, roundOrderedCounts } from '../lib/shop.js';
@@ -148,7 +149,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         }
 
         const gpSatang = Math.round((subtotal * shop.gpBps) / 10_000);
-        const payNow = !!round && shop.payFirst;
+        const payNow = !!round && shop.payFirst && subtotal > 0; // nothing to pay for a free order
         if (payNow && shop.paymentMethod === 'external') throw badRequest('invalid_shop_payment', 'ร้านอาหารต้องตั้งค่า PromptPay หรือบัญชีธนาคาร');
         const order = await tx.order.create({
           data: {
@@ -380,7 +381,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       : null;
     if (!meet && !file) throw badRequest('photo_required', 'กรุณาถ่ายรูปของที่วาง');
     const slot = meet ? null : z.string().trim().min(1, 'กรุณาใส่เลขช่อง').max(20).parse(fields.slot ?? '');
-    const marketPay = o.listingId ? z.object({
+    const marketPay = o.listingId && o.totalSatang > 0 ? z.object({
       method: z.enum(['promptpay', 'bank_transfer', 'external']).optional(),
       promptpayId: z.string().trim().max(40).optional(),
       bankName: z.string().trim().max(80).optional(),
@@ -390,8 +391,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     }).parse(Object.fromEntries(Object.entries(fields).filter(([key]) => !['slot', 'handover', 'meetPlace', 'meetAt'].includes(key)))) : null;
     const key = file ? await storage.put('private', file.ext, file.data) : null;
     const now = new Date();
-    const requestPay = !o.roundId; // rounds notify everyone in one tap later
-    const paymentInfo = o.listingId ? null : await paymentInfoOf(o);
+    const free = o.totalSatang <= 0;
+    const requestPay = !o.roundId && !free; // rounds notify everyone in one tap later; free orders never ask
+    const paymentInfo = o.listingId || free ? null : await paymentInfoOf(o);
     await db.$transaction(async (tx) => {
       if (key) await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot: slot ?? '' } });
       await tx.order.update({
@@ -430,7 +432,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         const encryptedInstructions = instructions ? cipher.encrypt(instructions) : null;
         const promptpay = method === 'promptpay' ? { promptpayId: marketPay.promptpayId || saved.promptpayId, promptpayName: saved.nickname } : { promptpayId: null, promptpayName: null };
         await tx.payment.upsert({ where: { orderId: o.id }, create: { orderId: o.id, amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions, ...promptpay }, update: { amountSatang: o.totalSatang, qrPayload, method: dbMethod, instructions: encryptedInstructions, ...promptpay } });
-      } else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
+      } else if (free) await freePayment(tx, o.id);
+      else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
       await maybeComplete(tx, o.id);
     });
     await logStatus(req, o, 'order.drop', { status: 'dropped', slot, ...(meet ? { handover: 'meet' } : {}) });
@@ -439,9 +442,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       userId: o.buyerId,
       kind: requestPay ? 'order_pay_requested' : 'order_dropped',
       title: meet ? 'ผู้ขายนัดส่งของแล้ว' : requestPay ? 'ของมาถึงแล้ว จ่ายเงินได้เลย' : 'ของมาถึงแล้ว',
-      body: meet
+      body: (meet
         ? `นัดรับที่ ${meet.meetPlace}${meet.meetAt ? ` · ${meet.meetAt}` : ''}`
-        : `${sellerWord(o)}วางของไว้ที่ ${o.zone === 'door' ? 'ล็อบบี้' : `ตึก ${o.zone} ช่อง ${slot}`}`,
+        : `${sellerWord(o)}วางของไว้ที่ ${o.zone === 'door' ? 'ล็อบบี้' : `ตึก ${o.zone} ช่อง ${slot}`}`) + (free ? ' · ไม่มีค่าใช้จ่าย' : ''),
       href: '/order/' + o.id,
     });
     return dto(req, o.id);

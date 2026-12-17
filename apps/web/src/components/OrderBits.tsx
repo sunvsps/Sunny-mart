@@ -19,6 +19,7 @@ export function Stepper({ o }: { o: OrderDto }) {
     : o.listing
       ? ['สั่งแล้ว', 'ผู้ขายรับ', 'ส่งมอบ', 'จ่ายเงิน', 'สำเร็จ']
       : ['สั่งแล้ว', 'ร้านรับ', 'วางของ', 'จ่ายเงิน', 'สำเร็จ'];
+  if (o.totalSatang <= 0) lab[3] = 'ฟรี'; // nothing to pay
   const ic = ['bag', 'chef', round ? 'scoot' : 'box', 'qr', 'ok'] as const;
   return (
     <div className="stp" role="list" aria-label="สถานะออเดอร์">
