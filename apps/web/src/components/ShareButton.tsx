@@ -3,8 +3,11 @@ import { createPortal } from 'react-dom';
 import { toast } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 
+/** Makes LINE open a link in the phone's own browser (Safari/Chrome) instead of its in-app browser. */
+export const EXTERNAL_BROWSER_PARAM = 'openExternalBrowser';
+
 /** Link to an in-app route that works when opened outside the app. */
-export const shareUrl = (path: string) => `${location.origin}${location.pathname}#${path}`;
+export const shareUrl = (path: string) => `${location.origin}${location.pathname}?${EXTERNAL_BROWSER_PARAM}=1#${path}`;
 
 const APP_NAME = 'ตลาดลูกบ้าน';
 

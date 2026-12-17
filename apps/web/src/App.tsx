@@ -1,3 +1,4 @@
+import { LineBrowserBanner } from './components/LineBrowserBanner';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { api } from './lib/api';
@@ -240,6 +241,7 @@ export function App() {
   return (
     <>
       <Toaster />
+      <LineBrowserBanner />
       <HashRouter>
         {/* Inside the router so a tapped heads-up navigates like any in-app link (back works). */}
         <NoticeToaster />
