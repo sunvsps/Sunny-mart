@@ -2,11 +2,14 @@ import { useLang } from '../lib/lang';
 import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiUrl, fetchBlob } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { setToastImpl } from '../lib/hooks';
+import { setNoticeImpl, setToastImpl, type Notice } from '../lib/hooks';
 import { compressImage } from '../lib/image';
+import { useUnreadCount } from '../lib/inbox';
+import { Ic } from '../ix/icons';
 import { IconBack, IconCart, IconX } from './icons';
 import { TabBar, useNewSalesCount, useToPayCount, useUnreadChats } from './TabBar';
 
@@ -113,6 +116,49 @@ export function Toaster() {
       {t.msg}
     </div>
   ) : null;
+}
+
+export function BellLink() {
+  const { me } = useAuth();
+  const unread = useUnreadCount();
+  if (!me) return null;
+  return (
+    <Link className="ib bell" to="/notifications" aria-label={unread ? `การแจ้งเตือน (${unread} ยังไม่อ่าน)` : 'การแจ้งเตือน'}>
+      <Ic n="bell" />
+      {unread > 0 && <span className="bell-n">{unread > 9 ? '9+' : unread}</span>}
+    </Link>
+  );
+}
+
+export function NoticeToaster() {
+  const nav = useNavigate();
+  const [queue, setQueue] = useState<(Notice & { id: number })[]>([]);
+  const current = queue[0];
+  useEffect(() => {
+    let seq = 0;
+    setNoticeImpl((n) => setQueue((q) => (q.length >= 5 ? q : [...q, { ...n, id: Date.now() + seq++ }])));
+  }, []);
+  useEffect(() => {
+    if (!current) return;
+    const h = setTimeout(() => setQueue((q) => q.slice(1)), 5000);
+    return () => clearTimeout(h);
+  }, [current]);
+  if (!current) return null;
+  const close = () => setQueue((q) => q.slice(1));
+  const open = () => {
+    current.onOpen?.();
+    if (current.href) nav(current.href);
+    close();
+  };
+  return (
+    <div className="notice" role="status" aria-live="polite" key={current.id}>
+      <button type="button" className="notice-main" onClick={open}>
+        <b>{current.title}</b>
+        {current.body && <span>{current.body}</span>}
+      </button>
+      <button type="button" className="notice-x" aria-label="ปิด" onClick={close}>×</button>
+    </div>
+  );
 }
 
 export const ORDER_STATUS_TH: Record<OrderDto['status'], string> = {
