@@ -93,10 +93,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 export const apiUrl = (path: string) => ((path.startsWith('http') || path.startsWith('/demo-images/')) ? path : `${BASE}${path}`);
 
 /** multipart upload with one image under "photo" plus text fields. */
-export async function upload<T>(path: string, file: Blob, fields: Record<string, string> = {}, retry = true): Promise<T> {
+export async function upload<T>(path: string, file: Blob | null, fields: Record<string, string> = {}, retry = true): Promise<T> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  form.append('photo', file, 'photo.jpg');
+  if (file) form.append('photo', file, 'photo.jpg');
   const tokens = tokenStore.get();
   let res: Response;
   try {

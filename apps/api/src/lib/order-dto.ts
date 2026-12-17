@@ -63,6 +63,8 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
           status: o.payment.status,
           amountSatang: o.payment.amountSatang,
           qrPayload: o.payment.qrPayload,
+          promptpayId: o.payment.promptpayId,
+          promptpayName: o.payment.promptpayName,
           method: o.payment.method === 'bank' ? 'bank_transfer' : o.payment.method,
           instructions: o.payment.instructions?.startsWith('v1:') && decrypt
             ? decrypt(o.payment.instructions)
@@ -73,6 +75,7 @@ export function toOrderDto(o: OrderFull, role: OrderDto['viewerRole'], now = new
           confirmedAt: o.payment.confirmedAt?.toISOString() ?? null,
         }
       : null,
+    meet: o.handover === 'meet' && o.meetPlace ? { place: o.meetPlace, at: o.meetAt } : null,
     review: o.review ? { rating: o.review.rating, text: o.review.text, reply: o.review.reply, photoUrls: o.review.photoUrls } : null,
     chatOpen,
     viewerRole: role,

@@ -21,16 +21,16 @@ function head(o: OrderDto, seller: boolean): [Tone, string, string] {
       : ['ok', 'ได้รับของแล้ว', 'ซื้อสำเร็จ · ขอบคุณที่อุดหนุนเพื่อนบ้าน'];
   if (seller) {
     if (p?.status === 'slip_uploaded') return ['wait', 'ผู้ซื้อส่งสลิปแล้ว', 'เช็กยอดในแอปธนาคาร แล้วกดยืนยันด้านล่าง'];
-    if (o.status === 'dropped') return ['wait', o.payRequestedAt ? 'วางของแล้ว รอผู้ซื้อจ่ายเงิน' : 'วางของแล้ว', dropText(o)];
-    if (o.status === 'accepted') return ['wait', 'รับออเดอร์แล้ว', `นำของไปวางที่ ${dropText(o)} แล้วแจ้งด้านล่าง`];
+    if (o.status === 'dropped') return ['wait', o.meet ? 'นัดส่งแล้ว รอเจอผู้ซื้อ' : o.payRequestedAt ? 'วางของแล้ว รอผู้ซื้อจ่ายเงิน' : 'วางของแล้ว', dropText(o)];
+    if (o.status === 'accepted') return ['wait', 'รับออเดอร์แล้ว', 'เลือกนัดเจอส่งเอง หรือวางไว้ที่ช่องรับของ แล้วแจ้งด้านล่าง'];
     return ['wait', 'ออเดอร์ใหม่', `${o.buyer.nickname} รอคุณกดรับออเดอร์`];
   }
   if (p?.status === 'slip_uploaded') return ['wait', 'รอผู้ขายยืนยันรับเงิน', 'ส่งสลิปแล้ว'];
   if (p?.status === 'not_received') return ['wait', 'ผู้ขายแจ้งว่ายอดยังไม่เข้า', 'ตรวจสอบแล้วแนบสลิปอีกครั้ง หรือทักแชทผู้ขาย'];
   if (o.payRequestedAt && p?.status !== 'confirmed')
-    return ['wait', o.status === 'dropped' ? 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย' : 'จ่ายเงินได้เลย', o.status === 'dropped' ? dropText(o) : 'ผู้ขายขอให้จ่ายก่อนส่งของ'];
+    return ['wait', o.meet ? '🤝 ผู้ขายนัดส่งของแล้ว' : o.status === 'dropped' ? 'ของวางแล้ว ไปรับและจ่ายเงินได้เลย' : 'จ่ายเงินได้เลย', o.meet ? `${dropText(o)} · จ่ายตอนรับของได้เลย` : o.status === 'dropped' ? dropText(o) : 'ผู้ขายขอให้จ่ายก่อนส่งของ'];
   if (o.status === 'dropped') return ['wait', 'ผู้ขายวางของแล้ว', `${dropText(o)} · รอผู้ขายแจ้งให้จ่ายเงิน`];
-  if (o.status === 'accepted') return ['wait', 'ผู้ขายรับออเดอร์แล้ว', `กำลังเตรียมส่งที่ ${dropText(o)}`];
+  if (o.status === 'accepted') return ['wait', 'ผู้ขายรับออเดอร์แล้ว', 'รอผู้ขายนัดเวลาส่งของ ทักแชทคุยกันได้เลย'];
   return ['wait', 'รอผู้ขายยืนยัน', 'ยังไม่ต้องจ่ายเงิน ยกเลิกได้จนกว่าผู้ขายจะกดรับ'];
 }
 
@@ -76,7 +76,7 @@ export function MarketOrderView({ o, onChange }: { o: OrderDto; onChange: (o: Or
   const [slip, setSlip] = useState(false);
   const listing = o.listing!;
   const qty = o.items.reduce((n, i) => n + i.qty, 0);
-  const other = seller ? { name: o.buyer.nickname, sub: `ผู้ซื้อ · ห้อง ${o.buyer.room}` } : { name: o.seller.nickname, sub: 'ผู้ขาย · ลูกบ้าน ยืนยันเบอร์แล้ว' };
+  const other = seller ? { name: o.buyer.nickname, sub: `ผู้ซื้อ · ห้อง ${o.buyer.room}` } : { name: o.seller.nickname, sub: 'ผู้ขาย · ลูกบ้านคอนโดนี้' };
   const p = o.payment;
 
   return (
@@ -170,7 +170,7 @@ export function MarketOrderView({ o, onChange }: { o: OrderDto; onChange: (o: Or
               <small>
                 {o.deliveryPhotoUrl
                   ? `${seller ? 'รูปที่คุณถ่ายตอนวางของ' : 'รูปจุดวางของจากผู้ขาย'}${o.droppedAt ? ` · ${formatThaiTime(o.droppedAt)}` : ''} · แตะเพื่อดูรูปใหญ่`
-                  : 'ยังไม่ได้วางของ'}
+                  : o.meet ? 'นัดเจอส่งของกันเอง' : 'ยังไม่ได้วางของ'}
               </small>
             </span>
           </div>

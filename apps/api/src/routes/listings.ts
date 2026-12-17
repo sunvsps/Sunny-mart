@@ -8,8 +8,9 @@ import { assertNotBanned } from '../lib/banned.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { orderInclude, toOrderDto } from '../lib/order-dto.js';
 import { notify } from '../lib/notifications.js';
+import { verifiedBy } from '../lib/verified.js';
 
-const include = { seller: { select: { id: true, nickname: true } }, _count: { select: { favorites: true } } } satisfies Prisma.ListingInclude;
+const include = { seller: { select: { id: true, nickname: true, phoneHash: true, emailVerifiedAt: true } }, _count: { select: { favorites: true } } } satisfies Prisma.ListingInclude;
 type Row = Prisma.ListingGetPayload<{ include: typeof include }>;
 
 const toDto = (l: Row, isFavorited = false): ListingDto => ({
@@ -28,7 +29,7 @@ const toDto = (l: Row, isFavorited = false): ListingDto => ({
   status: l.status,
   interestCount: l._count.favorites,
   isFavorited,
-  seller: l.seller,
+  seller: { id: l.seller.id, nickname: l.seller.nickname, verified: verifiedBy(l.seller) },
   createdAt: l.createdAt.toISOString(),
 });
 
@@ -71,7 +72,9 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
     const l = await db.listing.findFirst({ where: { id: (req.params as { id: string }).id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, ...(!req.user ? { status: 'active' as const, seller: { status: 'active' as const } } : {}) }, include });
     if (!l || (l.status === 'hidden' && l.sellerId !== req.user?.id)) throw notFound('ไม่พบประกาศนี้');
     const favorite = req.user ? await db.listingFavorite.findUnique({ where: { listingId_userId: { listingId: l.id, userId: req.user.id } }, select: { listingId: true } }) : null;
-    return toDto(l, !!favorite);
+    const talk = req.user && l.sellerId !== req.user.id ? await db.conversation.findUnique({ where: { kind_subjectId_buyerId: { kind: 'market', subjectId: l.id, buyerId: req.user.id } }, select: { agreedPriceSatang: true } }) : null;
+    const mine = talk?.agreedPriceSatang;
+    return { ...toDto(l, !!favorite), myPriceSatang: mine != null && mine !== l.priceSatang ? mine : null };
   });
 
   app.get('/my/listings', async (req) => {
@@ -216,7 +219,10 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
     if (l.closeAt && l.closeAt <= new Date()) throw conflict('closed', 'ปิดรับแล้ว');
     if (l.qty < qty) throw conflict('out_of_stock', `เหลือ ${l.qty} ชิ้น`);
     if (!l.pickup.includes(zone)) throw badRequest('zone_unavailable', 'ผู้ขายไม่ส่งที่จุดนี้');
-    const total = l.priceSatang * qty;
+    // A price agreed in chat (seller's offer, or the buyer's offer the seller accepted) wins.
+    const talk = await db.conversation.findUnique({ where: { kind_subjectId_buyerId: { kind: 'market', subjectId: l.id, buyerId: req.user!.id } } });
+    const unit = talk?.agreedPriceSatang ?? l.priceSatang;
+    const total = unit * qty;
     const order = await db.order.create({
       data: {
         condoId: l.condoId,
@@ -227,12 +233,12 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
         note: note ?? null,
         subtotalSatang: total,
         totalSatang: total,
-        items: { create: [{ name: l.title, qty, unitPriceSatang: l.priceSatang }] },
+        items: { create: [{ name: l.title, qty, unitPriceSatang: unit }] },
       },
       include: orderInclude,
     });
     await audit(db, { condoId: l.condoId, actorId: req.user!.id, action: 'order.create', targetType: 'order', targetId: order.id, after: { listingId: l.id, totalSatang: total }, ip: req.ip });
-    await notify(db, { userId: l.sellerId, kind: 'order_new', title: 'ออเดอร์มาแล้ว', body: 'มีออเดอร์ใหม่จากลูกบ้าน', href: `/order/${order.id}` });
+    await notify(db, { userId: l.sellerId, kind: 'order_new', title: `มีคนสั่งซื้อ ${l.title}`, body: `${qty} ชิ้น · ฿${(total / 100).toLocaleString('th-TH')} · ห้อง ${req.user!.room}`, href: `/order/${order.id}` });
     reply.status(201);
     return toOrderDto(order, 'buyer');
   });

@@ -10,6 +10,7 @@ import { setNoticeImpl, setToastImpl, type Notice } from '../lib/hooks';
 import { compressImage } from '../lib/image';
 import { useUnreadCount } from '../lib/inbox';
 import { Ic } from '../ix/icons';
+import { PhotoViewer } from '../ix/kit';
 import { IconBack, IconCart, IconX } from './icons';
 import { TabBar, useNewSalesCount, useToPayCount, useUnreadChats } from './TabBar';
 
@@ -230,6 +231,31 @@ export function AuthImage({ path, alt, className }: { path: string; alt: string;
   return src ? <img src={src} alt={alt} className={className} /> : <div className={`ph-img ${className ?? ''}`} style={{ fontSize: 14 }}>กำลังโหลดรูป…</div>;
 }
 
+/** A private photo (e.g. a payment slip) shown whole, never cropped; tap to open it full screen and zoom. */
+export function ZoomAuthImage({ path, alt }: { path: string; alt: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let url: string | null = null;
+    fetchBlob(path)
+      .then((b) => setSrc((url = URL.createObjectURL(b))))
+      .catch(() => setSrc(null));
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  if (!src) return <div className="ph-img" style={{ fontSize: 14, minHeight: 120 }}>กำลังโหลดรูป…</div>;
+  return (
+    <>
+      <button type="button" className="zoomimg" onClick={() => setOpen(true)} aria-label={`${alt} แตะเพื่อดูเต็มจอ`}>
+        <img src={src} alt={alt} />
+        <span>🔍 แตะเพื่อขยาย</span>
+      </button>
+      {open && <PhotoViewer urls={[src]} start={0} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 export function DeliveryPhotoButton({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -244,6 +270,32 @@ export function DeliveryPhotoButton({ path }: { path: string }) {
 
 export const Img = ({ src, alt, className }: { src: string | null; alt: string; className?: string }) =>
   src ? <img src={apiUrl(src)} alt={alt} className={className} loading="lazy" /> : <div className={`ph-img ${className ?? ''}`} aria-hidden>🍱</div>;
+
+/**
+ * Saves a PromptPay QR as an image so a buyer paying from the same phone can pick it in their
+ * bank app ("สแกนจากรูป"). Uses the share sheet when the phone offers it, else a download.
+ */
+export async function saveQrImage(payload: string, name: string) {
+  const url = await QRCode.toDataURL(payload, { width: 720, margin: 2 });
+  const blob = await (await fetch(url)).blob();
+  const file = new File([blob], `${name}.png`, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  if (nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title: name });
+      return true;
+    } catch {
+      // Cancelled share sheet: fall back to a download below.
+    }
+  }
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
 
 export function QrCode({ payload, size = 240 }: { payload: string; size?: number }) {
   const [src, setSrc] = useState('');

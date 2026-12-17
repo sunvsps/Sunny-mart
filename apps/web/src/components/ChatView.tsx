@@ -6,7 +6,7 @@ import { useLang } from '../lib/lang';
 import { AuthImage } from './ui';
 
 /** One message, the same shape for order chats and market/service conversations. */
-export type ChatMsg = { id: string; mine: boolean; text: string; photoUrl: string | null; at: string; readAt: string | null };
+export type ChatMsg = { id: string; mine: boolean; text: string; photoUrl: string | null; at: string; readAt: string | null; offer?: { satang: number; fromBuyer: boolean } | null };
 
 type Pending = { key: string; text: string; preview: string | null; file: Blob | null; failed: boolean };
 
@@ -27,6 +27,8 @@ export function ChatView({
   quick = [],
   closed,
   emptyHint,
+  renderOffer,
+  tools,
 }: {
   back: string;
   title: string;
@@ -42,6 +44,10 @@ export function ChatView({
   /** When set, the chat is read-only and this explains why. */
   closed?: string | null;
   emptyHint?: string;
+  /** Draws a price-offer message as a card with its own buttons. */
+  renderOffer?: (m: ChatMsg) => ReactNode;
+  /** Extra buttons above the composer, such as "เสนอราคา". */
+  tools?: ReactNode;
 }) {
   const { L, lang } = useLang();
   const nav = useNavigate();
@@ -131,6 +137,15 @@ export function ChatView({
           <div key={m.id} className="cv-group">
             {(i === 0 || dayOf(rows[i - 1]!.at) !== dayOf(m.at)) && <div className="cv-day"><span>{dayLabel(m.at)}</span></div>}
             <div className={`cv-row ${m.mine ? 'mine' : ''}`}>
+              {m.offer && renderOffer ? (
+                <div className="cv-bub offer">
+                  {renderOffer(m)}
+                  <span className="cv-meta">
+                    {formatThaiTime(m.at)}
+                    {m.mine && <Ticks read={!!m.readAt} />}
+                  </span>
+                </div>
+              ) : (
               <div className={`cv-bub ${m.photoUrl ? 'photo' : ''}`}>
                 {m.photoUrl && (
                   <button type="button" className="cv-photo" aria-label={L('ดูรูปขนาดเต็ม', 'View photo')} onClick={() => setZoom(m.photoUrl)}>
@@ -143,6 +158,7 @@ export function ChatView({
                   {m.mine && <Ticks read={!!m.readAt} />}
                 </span>
               </div>
+              )}
             </div>
             {m === lastMine && !pending.length && (
               <div className="cv-status">{m.readAt ? L(`อ่านแล้ว ${formatThaiTime(m.readAt)}`, `Read ${formatThaiTime(m.readAt)}`) : L('ส่งแล้ว', 'Sent')}</div>
@@ -179,8 +195,9 @@ export function ChatView({
           <p className="cv-closed">{closed}</p>
         ) : (
           <>
-            {quick.length > 0 && (
+            {(quick.length > 0 || tools) && (
               <div className="cv-quick" role="group" aria-label={L('ข้อความด่วน', 'Quick replies')}>
+                {tools}
                 {quick.map((q) => (
                   <button key={q} type="button" onClick={() => submit(q)}>
                     {q}
