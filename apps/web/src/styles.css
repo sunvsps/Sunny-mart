@@ -508,6 +508,9 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .delivery-photo-preview,.fx .delivery-photo-view img{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:12px}
 .fx .order-evidence{flex:0 0 100%}
 .fx .order-evidence .btn{width:100%;margin-top:0}
+/* Order cards with a full-width evidence row: wrap so the summary keeps its width. */
+.fx .oc.oc-wrap{flex-wrap:wrap}
+.fx .oc.oc-wrap .qa{flex:none;white-space:nowrap}
 
 /* Fresh Neighbourhood controls and surfaces */
 .fx .top{color:#10251b}
@@ -608,3 +611,13 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .adm-stats>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column}
 .fx .adm-stats b{font:700 26px Prompt;color:var(--brand-deep)}
 .fx .adm-stats span{font-size:13px;color:var(--mut)}
+/* Live heads-up (NoticeToaster): sits above both app sections, so it is not scoped to .fx/.ix. */
+.notice{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));z-index:70;display:flex;align-items:stretch;background:#fff;color:#1d1d1b;border:1px solid rgba(0,0,0,.12);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.notice-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:start;background:none;border:0;padding:11px 4px 11px 14px;font:inherit;color:inherit;cursor:pointer}
+.notice-main b{font:600 15px Prompt,sans-serif}
+.notice-main span{font-size:14px;color:#5f5e5a}
+.notice-x{flex:none;width:40px;background:none;border:0;font-size:22px;line-height:1;color:#888780;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.notice{animation:notice-in .2s ease-out}@keyframes notice-in{from{opacity:0;transform:translate(-50%,-10px)}}}
+/* Notification bell (BellLink): used in both app sections, so not scoped to .fx/.ix. */
+.ib.bell{position:relative;flex:none}
+.bell-n{position:absolute;top:3px;right:3px;background:#d93a22;color:#fff;border-radius:999px;font:600 11px/1 Prompt,sans-serif;min-width:18px;height:18px;display:grid;place-items:center;padding:0 5px;pointer-events:none}
