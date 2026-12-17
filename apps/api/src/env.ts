@@ -1,3 +1,4 @@
+import { validateAdminEnv } from './lib/admin-accounts.js';
 import 'dotenv/config';
 import { z } from 'zod';
 
@@ -41,6 +42,10 @@ const schema = z.object({
   // Optional admin-only credential pair. This identity is env-backed and has no User row.
   ADMIN_USERNAME: optionalSetting(z.string().trim().min(1).max(100)),
   ADMIN_PASSWORD: optionalSetting(z.string().min(12)),
+  // Optional authenticator-app secret (base32) for the main admin login: adds a 6-digit code step.
+  ADMIN_TOTP_SECRET: optionalSetting(z.string().trim().min(16)),
+  // Optional extra admin logins, one per person (see src/lib/admin-accounts.ts).
+  ADMIN_ACCOUNTS: optionalSetting(z.string()),
   UPLOAD_DIR: z.string().default('./uploads-dev'),
   STORAGE_PROVIDER: z.enum(['auto', 'local', 'r2']).default('auto'),
   R2_ACCOUNT_ID: optionalSetting(z.string()),
@@ -73,6 +78,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');
   }
   if (!!parsed.data.ADMIN_USERNAME !== !!parsed.data.ADMIN_PASSWORD) throw new Error('ADMIN_USERNAME and ADMIN_PASSWORD must both be set');
+  validateAdminEnv(parsed.data);
   const r2 = [parsed.data.R2_BUCKET_NAME, parsed.data.R2_ENDPOINT, parsed.data.R2_ACCESS_KEY_ID, parsed.data.R2_SECRET_ACCESS_KEY];
   const line = [parsed.data.LINE_CHANNEL_ID, parsed.data.LINE_CHANNEL_SECRET, parsed.data.LINE_REDIRECT_URI];
   if (line.some(Boolean) && line.some((value) => !value)) throw new Error('LINE Login requires channel ID, secret and redirect URI');

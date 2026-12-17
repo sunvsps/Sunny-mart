@@ -52,7 +52,9 @@ function ProfileStep(props: {
       <label className="radio" style={{ alignItems: 'flex-start', marginTop: 14 }}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ marginTop: 3 }} />
         <span style={{ fontSize: 14 }}>
-          {en ? 'I agree to the privacy policy and the retention of payment slips for up to one year for dispute or fraud investigations.' : 'ยอมรับนโยบายความเป็นส่วนตัว และยินยอมให้เก็บสลิปโอนเงินไว้ 1 ปีเพื่อใช้ตรวจสอบข้อพิพาทหรือการโกง'}
+          {en
+            ? 'I agree to the privacy policy. For dispute and fraud checks, payment slips are kept for 1 year, and if I delete my profile, my phone number, room, contact and payout details and trade history are kept for admins for 1 year after deletion.'
+            : 'ยอมรับนโยบายความเป็นส่วนตัว และยินยอมให้เก็บสลิปโอนเงินไว้ 1 ปี และหากลบโปรไฟล์ ระบบจะเก็บเบอร์โทร ห้อง ข้อมูลติดต่อ บัญชีรับเงิน และประวัติซื้อขายไว้ให้แอดมินตรวจสอบอีก 1 ปีหลังลบ เพื่อใช้ตรวจสอบข้อพิพาทหรือการโกง'}
         </span>
       </label>
       <button className="btn y" disabled={props.busy || !consent}>

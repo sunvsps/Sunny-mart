@@ -12,7 +12,7 @@ import { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { notify } from '../lib/notifications.js';
 import { assertNotBanned } from '../lib/banned.js';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { requirePhoneVerified } from '../lib/verified.js';
 import {
   effectiveStatus,
@@ -64,7 +64,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
       include: {
         ...shopCardInclude,
         menuItems: { where: { archivedAt: null }, include: menuInclude, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
-        reviews: { orderBy: { createdAt: 'desc' }, take: 20, include: { reviewer: { select: { nickname: true } } } },
+        reviews: { where: { hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: 20, include: { reviewer: { select: { nickname: true } } } },
       },
     });
     const rounds = await db.round.findMany({
@@ -98,6 +98,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
       bankAccountName: shop.bankAccountName,
       bankAccountNo: shop.bankAccountNo,
       gpBps: shop.gpBps,
+      suspended: shop.suspendedAt ? { at: shop.suspendedAt.toISOString(), reason: shop.suspendReason } : null,
       rounds: roundDtos,
       modeLock: await modeLock(shop.id),
     };
@@ -142,6 +143,7 @@ export const myShopRoutes: FastifyPluginAsync = async (app) => {
   app.post('/my/shop/status', async (req) => {
     const shop = await myShop(req);
     const { status } = z.object({ status: z.enum(['open', 'busy', 'paused', 'schedule']) }).parse(req.body);
+    if (shop.suspendedAt && status !== 'paused') throw forbidden('shop_suspended', 'ร้านนี้ถูกแอดมินระงับชั่วคราว เปิดร้านไม่ได้จนกว่าแอดมินจะปลดระงับ');
     const scheduled = status === 'schedule';
     await db.shop.update({
       where: { id: shop.id },

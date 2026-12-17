@@ -17,7 +17,7 @@
    ```
 3. รัน migration `20261218100000_push_subscriptions` (`pnpm db:migrate` หรือ `db:deploy`)
 
-ถ้าไม่ตั้งค่า VAPID: push ปิดอยู่ ทุกอย่างทำงานเหมือนเดิม และหน้าตั้งค่าจะบอกว่า "ระบบยังไม่เปิดใช้การแจ้งเตือน"
+ถ้าไม่ตั้งค่า VAPID: push ปิดอยู่ ทุกอย่างทำงานเหมือนเดิม หน้าตั้งค่าของลูกบ้านจะบอกว่า "ยังใช้ไม่ได้ · รอผู้ดูแลระบบเปิดใช้งาน" (ไม่ขออนุญาตแจ้งเตือนจากเครื่อง) และหน้าแอดมินจะเตือนให้ตั้งค่า
 
 API ต้องออกเน็ตไปหา push service ได้: `fcm.googleapis.com` (Chrome/Android), `*.push.apple.com` (Safari/iPhone),
 `*.push.services.mozilla.com` (Firefox), `*.notify.windows.com` (Edge บางรุ่น) — API รับ subscription เฉพาะ host เหล่านี้

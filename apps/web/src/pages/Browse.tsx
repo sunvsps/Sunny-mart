@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ListingCard, ModeList, ShopCard, ShopResults, isSnack } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
 import { Loading, TopBar } from '../components/ui';
-import { useApi } from '../lib/hooks';
+import { useApi, useDebounced } from '../lib/hooks';
 
 const TITLE: Record<string, string> = { food: 'ร้านอาหาร', snack: 'ขนม & เบเกอรี่', used: 'เฟอร์นิเจอร์ & ของใช้', pre: 'พรีออเดอร์ / ฝากหิ้ว' };
 const POPULAR: Record<string, string[]> = {
@@ -15,14 +15,6 @@ const POPULAR: Record<string, string[]> = {
   pre: ['ญี่ปุ่น', 'เกาหลี', 'ขนมปัง'],
 };
 
-function useDebounced(v: string, ms = 300) {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d.trim();
-}
 
 /** Category page from the home tiles (prototype `vSect`). */
 export function BrowsePage() {
@@ -94,8 +86,9 @@ export function SearchPage() {
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
   const providers = useApi<ProviderCardDto[]>('/services');
-  const posts = useApi<PostCardDto[]>('/posts');
   const dq = useDebounced(q);
+  // Every post, not only the latest page: the board searches on the server.
+  const posts = useApi<PostCardDto[]>(dq ? '/posts?limit=20&q=' + encodeURIComponent(dq) : null);
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>(() => JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]);
   const shops = useApi<ShopCardDto[]>(dq ? `/shops?q=${encodeURIComponent(dq)}` : null);
@@ -130,7 +123,7 @@ export function SearchPage() {
         <div className="sec">
           <div className="ix">
             {providers.data?.filter(p => [p.name, p.description, ...p.packages.map(x => x.name)].join(' ').toLowerCase().includes(dq.toLowerCase())).map(p => <ProviderRow key={p.id} p={p} />)}
-            {posts.data?.filter(p => (p.title + ' ' + p.body).toLowerCase().includes(dq.toLowerCase())).map(p => <PostRow key={p.id} p={p} />)}
+            {posts.data?.map(p => <PostRow key={p.id} p={p} />)}
           </div>
           {shops.loading && !shops.data ? <Loading /> : <ShopResults q={dq} shops={ss} />}
           {!!listings.data?.length && (

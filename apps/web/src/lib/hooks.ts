@@ -168,3 +168,23 @@ export function useImagesReady(urls: string[] | null, timeoutMs = 2500) {
   }, [key, ready, timeoutMs]);
   return ready;
 }
+
+/** `v` once it has stopped changing for `ms`, trimmed: for search boxes that ask the server. */
+export function useDebounced(v: string, ms = 300) {
+  const [d, setD] = useState(v);
+  useEffect(() => {
+    const t = setTimeout(() => setD(v), ms);
+    return () => clearTimeout(t);
+  }, [v, ms]);
+  return d.trim();
+}
+
+/** An in-app, on-theme replacement for window.confirm. Resolves true only when the action button is tapped. */
+export type ConfirmOptions = { title: string; message?: string; confirmText: string; cancelText?: string; danger?: boolean };
+type ConfirmFn = (o: ConfirmOptions) => Promise<boolean>;
+let confirmImpl: ConfirmFn | null = null;
+export const confirmDialog: ConfirmFn = (o) =>
+  confirmImpl ? confirmImpl(o) : Promise.resolve(window.confirm(o.message ? `${o.title}\n${o.message}` : o.title));
+export const setConfirmImpl = (fn: ConfirmFn | null) => {
+  confirmImpl = fn;
+};
