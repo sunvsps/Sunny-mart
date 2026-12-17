@@ -47,3 +47,10 @@
 /* Keep overlays and input bars inside the visible area when the iOS keyboard is open (lib/viewport.ts). */
 .ix .ov,.fx .shade,.shs-ov{top:var(--vv-top,0px);bottom:auto;height:var(--vv-h,100%)}
 .cv-foot,.ix .compose,.ix .topic-reply-composer,.fx .chfoot{bottom:var(--kb,0px)}
+/* Typing in a bottom sheet: open it full screen with its content at the top, so the field stays
+   visible even where iOS does not report the keyboard (no reliance on lib/viewport.ts). */
+.ix .ov:has(.sheet :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit]),textarea):focus),
+.fx .shade:has(.sheet :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit]),textarea):focus){align-items:stretch;padding:0}
+.ix .ov:has(.sheet :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit]),textarea):focus) .sheet{max-height:none;height:100%;border-radius:0;padding-top:calc(18px + env(safe-area-inset-top))}
+.fx .shade:has(.sheet :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit]),textarea):focus) .sheet{max-height:none;height:100%;border-radius:0;padding-top:env(safe-area-inset-top)}
+.ix .ov:has(.sheet :is(input,textarea):focus) .grab{display:none}
