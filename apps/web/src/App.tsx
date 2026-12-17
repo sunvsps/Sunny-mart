@@ -1,3 +1,4 @@
+import { LineBrowserBanner } from './components/LineBrowserBanner';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { api } from './lib/api';
