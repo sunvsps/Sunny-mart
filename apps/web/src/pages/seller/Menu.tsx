@@ -150,7 +150,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
       <TopBar title={existing ? 'แก้ไขเมนู' : 'เพิ่มเมนูใหม่'} />
       <form
         id="amf"
-        className="pad"
+        className="pad narrow"
         style={{ paddingTop: 6, paddingBottom: 120 }}
         noValidate
         onSubmit={(e) => {

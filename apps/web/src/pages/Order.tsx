@@ -54,7 +54,7 @@ export function OrderPage() {
   return (
     <>
       <TopBar title={`ออเดอร์ #${o.number}`} />
-      <div className="pad">
+      <div className="pad order-page">
         <StatusPill order={o} /> <span className="meta">สั่งเมื่อ {formatThaiTime(o.placedAt)}</span>
         {!seller ? (
           <>

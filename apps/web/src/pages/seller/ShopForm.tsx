@@ -81,7 +81,7 @@ export function ShopForm({ initial, onSaved }: { initial?: MyShopDto; onSaved: (
 
   return (
     <>
-      <div className="pad" style={{ paddingTop: 8, paddingBottom: 110 }}>
+      <div className="pad shop-form-pad" style={{ paddingTop: 8, paddingBottom: 110 }}>
         <div className="sfrow">
           <div className="ph sm shopic" role="button" tabIndex={0} aria-label="รูปร้าน" onClick={() => setCrop(true)} onKeyDown={(e) => e.key === 'Enter' && setCrop(true)}>
             {photo ? (
