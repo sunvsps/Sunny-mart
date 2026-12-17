@@ -28,6 +28,7 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
       where: {
         condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID,
         owner: { status: 'active' },
+        suspendedAt: null,
         ...(mode ? { mode } : {}),
         ...(q
           ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { menuItems: { some: { name: { contains: q, mode: 'insensitive' }, archivedAt: null } } }] }
@@ -57,11 +58,11 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
   app.get('/shops/:id', async (req): Promise<ShopDetailDto> => {
     const { id } = req.params as { id: string };
     const shop = await db.shop.findFirst({
-      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' } },
+      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' }, suspendedAt: null },
       include: {
         ...shopCardInclude,
         menuItems: { where: { archivedAt: null }, include: menuInclude, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
-        reviews: { orderBy: { createdAt: 'desc' }, take: 20, include: { reviewer: { select: { nickname: true } } } },
+        reviews: { where: { hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: 20, include: { reviewer: { select: { nickname: true } } } },
       },
     });
     if (!shop) throw notFound('ไม่พบร้านนี้');
@@ -105,12 +106,12 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
   app.get('/shops/:id/reviews', async (req) => {
     const { id } = req.params as { id: string };
     const shop = await db.shop.findFirst({
-      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' } },
+      where: { id, condoId: req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID, owner: { status: 'active' }, suspendedAt: null },
       select: { id: true },
     });
     if (!shop) throw notFound('ไม่พบร้านนี้');
     const reviews = await db.review.findMany({
-      where: { shopId: shop.id },
+      where: { shopId: shop.id, hiddenAt: null },
       orderBy: { createdAt: 'desc' },
       include: { reviewer: { select: { nickname: true } } },
     });

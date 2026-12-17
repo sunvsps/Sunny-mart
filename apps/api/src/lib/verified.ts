@@ -8,7 +8,7 @@ type PhoneOwner = Pick<User, 'phoneHash'>;
 /**
  * A phone number only ever reaches a user row through an SMS OTP check
  * (phone login/signup or the phone change on หน้า "ฉัน"), so having one means it was verified.
- * Deleted accounts get a "deleted:<uuid>" placeholder that never counts.
+ * Deleted accounts get a "deleted:[<old hash>:]<uuid>" placeholder that never counts.
  */
 export function isPhoneVerified(user: PhoneOwner): boolean {
   return Boolean(user.phoneHash && !user.phoneHash.startsWith('deleted:'));

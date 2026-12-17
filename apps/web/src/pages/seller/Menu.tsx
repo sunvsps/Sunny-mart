@@ -6,7 +6,7 @@ import { Img, Loading, Money, Sheet, TopBar } from '../../components/ui';
 import { PhotoCrop } from '../../ix/kit';
 import { formatBaht } from '@sunnymart/shared';
 import { ApiFailure, api, upload } from '../../lib/api';
-import { toast, useAction, useApi } from '../../lib/hooks';
+import { confirmDialog, toast, useAction, useApi } from '../../lib/hooks';
 
 const SOLD_LABEL = { no: 'มีขาย', indefinite: 'หมดแล้ว' } as const;
 
@@ -293,7 +293,7 @@ function MenuForm({ existing, sections, onSaved }: { existing?: MenuItemDto; sec
             className="btn g"
             style={{ marginTop: 22, color: 'var(--acc)' }}
             disabled={busy}
-            onClick={() => window.confirm(`ลบเมนู “${existing.name}” ออกจากร้าน? ลบแล้วกู้คืนไม่ได้`) && run(() => api(`/my/shop/menu/${existing.id}`, { method: 'DELETE' }), 'ลบเมนูแล้ว').then(() => nav('/seller/menu', { replace: true })).catch(() => undefined)}
+            onClick={async () => (await confirmDialog({ title: 'ลบเมนูนี้ออกจากร้าน?', message: `“${existing.name}” ลบแล้วกู้คืนไม่ได้`, confirmText: 'ลบเมนู', cancelText: 'ไม่ลบ', danger: true })) && run(() => api(`/my/shop/menu/${existing.id}`, { method: 'DELETE' }), 'ลบเมนูแล้ว').then(() => nav('/seller/menu', { replace: true })).catch(() => undefined)}
           >
             ลบเมนูนี้
           </button>

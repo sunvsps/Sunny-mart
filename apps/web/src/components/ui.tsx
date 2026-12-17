@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiUrl, fetchBlob } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { setNoticeImpl, setToastImpl, type Notice } from '../lib/hooks';
+import { setConfirmImpl, setNoticeImpl, setToastImpl, type ConfirmOptions, type Notice } from '../lib/hooks';
 import { compressImage } from '../lib/image';
 import { useUnreadCount } from '../lib/inbox';
 import { Ic } from '../ix/icons';
@@ -97,6 +97,49 @@ export function Sheet({ open, onClose, title, hero, children, foot }: { open: bo
           {children}
         </div>
         {foot}
+      </div>
+    </div>
+  );
+}
+
+/** Renders confirmDialog() requests: a centred card in the app's theme instead of the browser's grey box. */
+export function ConfirmHost() {
+  const [req, setReq] = useState<(ConfirmOptions & { done: (ok: boolean) => void }) | null>(null);
+  // Destructive asks start on the safe button, so Enter or a stray tap does not confirm.
+  const focusRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setConfirmImpl((o) => new Promise<boolean>((resolve) => setReq((prev) => {
+      prev?.done(false);
+      return { ...o, done: resolve };
+    })));
+    return () => setConfirmImpl(null);
+  }, []);
+  const close = (ok: boolean) => {
+    req?.done(ok);
+    setReq(null);
+  };
+  useEffect(() => {
+    if (!req) return;
+    focusRef.current?.focus({ preventScroll: true });
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      req.done(false);
+      setReq(null);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [req]);
+  if (!req) return null;
+  return (
+    <div className="cfm-shade" onClick={(e) => e.target === e.currentTarget && close(false)}>
+      <div className="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" aria-describedby={req.message ? 'cfm-m' : undefined}>
+        <div className={`cfm-ic ${req.danger ? 'bad' : ''}`} aria-hidden="true">{req.danger ? '!' : '?'}</div>
+        <h2 id="cfm-t">{req.title}</h2>
+        {req.message && <p id="cfm-m">{req.message}</p>}
+        <div className="cfm-row">
+          <button type="button" ref={req.danger ? focusRef : undefined} className="cfm-b" onClick={() => close(false)}>{req.cancelText ?? 'ไม่ใช่'}</button>
+          <button type="button" ref={req.danger ? undefined : focusRef} className={`cfm-b ok ${req.danger ? 'bad' : ''}`} onClick={() => close(true)}>{req.confirmText}</button>
+        </div>
       </div>
     </div>
   );

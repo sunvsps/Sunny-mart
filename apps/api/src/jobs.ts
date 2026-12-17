@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from './db.js';
 import type { FieldCipher } from './lib/crypto.js';
@@ -31,7 +32,21 @@ export async function runJobs(deps: { db: Db; storage: Storage; cipher: FieldCip
   await db.otpChallenge.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 86400_000) } } });
   await db.session.deleteMany({ where: { expiresAt: { lt: now } } });
 
-  const summary = { roundsClosed: closed.count, chatsDeleted: chats.count, slipsDeleted: expiredSlips.length, auditPurged: audits.count };
+  // 5. Deleted profiles: what was kept against fraud (phone, room, bank, strike link) goes after 1 year,
+  //    as agreed in the signup consent. Their deletion snapshot left with the audit purge above.
+  const stale = await db.user.findMany({
+    where: { status: 'deleted', deletedAt: { lt: new Date(now.getTime() - 365 * 86400_000) }, OR: [{ phoneEnc: { not: null } }, { bankAccountEnc: { not: null } }, { room: { not: '' } }] },
+    select: { id: true },
+    take: 100,
+  });
+  for (const u of stale) {
+    await db.user.update({
+      where: { id: u.id },
+      data: { phoneEnc: null, phoneLast4: null, phoneHash: `deleted:${randomUUID()}`, bankName: null, bankAccountName: null, bankAccountEnc: null, room: '', unpaidStrikes: 0 },
+    });
+  }
+
+  const summary = { roundsClosed: closed.count, chatsDeleted: chats.count, slipsDeleted: expiredSlips.length, auditPurged: audits.count, deletedProfilesPurged: stale.length };
   if (Object.values(summary).some((v) => v > 0)) log.info(summary, 'jobs ran');
   return summary;
 }

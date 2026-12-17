@@ -510,6 +510,10 @@
 .ix .thread-child header{flex-wrap:wrap;font-size:14px}
 .ix .thread-child p{white-space:pre-wrap;margin:6px 0 0}
 .ix .thread-target{font-size:13px;justify-content:space-between}
+.ix .topic-removed{color:var(--mut);font-style:italic;margin:6px 0 0}
+.ix .comment-edit{display:grid;gap:8px;margin-top:8px}
+.ix .comment-owner{justify-content:flex-end}
+.ix .board-more{width:100%}
 
 /* Account access uses the marketplace header, form controls and buttons. */
 .ix .account-header{padding:14px 16px;border-radius:0 0 24px 24px}
