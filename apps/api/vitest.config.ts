@@ -6,6 +6,8 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',
+      ADMIN_USERNAME: 'test-admin',
+      ADMIN_PASSWORD: 'test-admin-password',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://sunny:sunny@localhost:5432/sunnymart_test',
       JWT_SECRET: 'test-secret-test-secret-test-secret-test',
       DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),

@@ -25,6 +25,21 @@ export class TokenService {
     return { userId: payload.sub };
   }
 
+  signAdminAccess(username: string) {
+    return new SignJWT({ typ: 'admin_access' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(username)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(this.key);
+  }
+
+  async verifyAdminAccess(token: string): Promise<{ username: string }> {
+    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    if (payload.typ !== 'admin_access' || typeof payload.sub !== 'string') throw new Error('not an admin access token');
+    return { username: payload.sub };
+  }
+
   /** Proof that a phone passed OTP, used to finish signup. Holds only encrypted/hashed phone. */
   signSignup(phoneHash: string, phoneEnc: string, phoneLast4: string) {
     return new SignJWT({ typ: 'signup', ph: phoneHash, pe: phoneEnc, l4: phoneLast4 })
