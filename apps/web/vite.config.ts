@@ -28,7 +28,8 @@ export default defineConfig({
       workbox: {
         // Never cache API calls; only the app shell.
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{html,css,ico,png,svg,woff2}', 'assets/index-*.js'],
+        // Every page chunk too, so any page opens offline and after a deploy (old chunks stay cached).
+        globPatterns: ['**/*.{html,css,js,ico,png,svg,woff2}'],
         runtimeCaching: [{
           urlPattern: /\/assets\/.*\.js$/,
           handler: 'CacheFirst',
