@@ -12,6 +12,7 @@ import { Ic, TileArt, art } from './icons';
 import { Ix, MainFooter, useAgo } from './kit';
 import type { PostCardDto } from './cards';
 import { BellLink } from '../components/ui';
+import { useNewSalesCount } from '../components/TabBar';
 
 /** Marketplace card (prototype `itemCard`). */
 export function ItemCard({ l }: { l: ListingDto }) {
@@ -107,6 +108,10 @@ export function HomePage() {
     ? [...sh.slice(0, 4).map((s) => s.photoUrl ?? s.topItems[0]?.photoUrl), ...items.slice(0, 4).map((l) => l.photoUrls[0])].filter((u): u is string => !!u).map(apiUrl)
     : null;
   const ready = useImagesReady(firstPhotos);
+  // Seller work waiting in each section, the same numbers as the ร้านฉัน tab inside that section.
+  const foodSales = useNewSalesCount('food');
+  const marketSales = useNewSalesCount('market');
+  const sellerTodo: Partial<Record<string, number>> = { food: foodSales, market: marketSales };
   const qt = [
     ['/food', 'food', 't1', L('อาหาร', 'Food')],
     ['/market', 'market', 't2', L('ซื้อขาย', 'Buy & sell')],
@@ -155,9 +160,16 @@ export function HomePage() {
       {me && !installBannerDismissed && <InstallApp lang={lang} variant="banner" onDismiss={dismissInstallBanner} />}
       <nav className="qt" aria-label={L('หมวด', 'Categories')}>
         {qt.map(([to, k, c, t]) => (
-          <button key={to} className={c} disabled={k === 'svc'} onClick={() => nav(to)}>
+          <button
+            key={to}
+            className={c}
+            disabled={k === 'svc'}
+            onClick={() => nav(to)}
+            aria-label={sellerTodo[k] ? `${t} (${L(`ร้านของคุณมี ${sellerTodo[k]} ออเดอร์ต้องจัดการ`, `${sellerTodo[k]} shop orders to handle`)})` : undefined}
+          >
             <TileArt k={k} />
             <span>{t}{k === 'svc' && <small>Coming Soon</small>}</span>
+            {!!sellerTodo[k] && <i className="qt-bdg" aria-hidden="true">{sellerTodo[k]! > 9 ? '9+' : sellerTodo[k]}</i>}
           </button>
         ))}
       </nav>
