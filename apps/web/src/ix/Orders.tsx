@@ -1,6 +1,7 @@
 import { formatBaht, type BookingDto, type OrderDto, type Paged } from '@sunnymart/shared';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { EmptyOrders } from '../components/EmptyOrders';
 import { orderHeadline } from '../components/ui';
 import { useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
@@ -33,7 +34,7 @@ export function MainOrdersPage() {
   const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=past&pageSize=50');
   const bookings = useApi<BookingDto[]>('/my/bookings?scope=buyer', { pollMs: 30_000 });
 
-  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: '', act: 'b' })[t] ?? '';
+  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: 'w', act: 'act' })[t] ?? '';
   const rows: Row[] = [
     ...[...(active.data?.items ?? []), ...(past.data?.items ?? [])].map((o): Row => {
       const h = orderHeadline(o);
@@ -98,7 +99,7 @@ export function MainOrdersPage() {
           {historyOnly ? L('ประวัติรายการ', 'Order history') : L('รายการของฉัน', 'My orders')}
           <small>{L('ทุกอย่างที่ซื้อและจองไว้ รวมไว้ที่เดียว', 'Everything you bought or booked')}</small>
         </h2>
-        <Link className="ib t" to={historyOnly ? '/orders' : '/orders?view=history'}>{historyOnly ? L('รายการทั้งหมด', 'All orders') : L('ประวัติรายการ', 'Order history')}</Link>
+        {historyOnly && <Link className="ib t" to="/orders">{L('รายการทั้งหมด', 'All orders')}</Link>}
       </div>
       <div className="chips">
         {(
@@ -115,6 +116,13 @@ export function MainOrdersPage() {
         ))}
       </div>
       <div className="sec">
+        {active.data && past.data && bookings.data && !rows.length ? (
+          <EmptyOrders
+            title={L('ยังไม่มีรายการตอนนี้', 'Nothing here yet')}
+            hint={L('เมื่อคุณสั่งอาหารหรือซื้อของ รายการของคุณจะแสดงที่นี่', 'Your food orders and purchases will show up here')}
+            action={<Link className="btn g empty-orders-go" to="/">{L('เริ่มเลือกดู', 'Start browsing')}</Link>}
+          />
+        ) : <>
         {!historyOnly && <>
         <h2>{L('กำลังดำเนินการ', 'In progress')}</h2>
         {on.map(row)}
@@ -124,6 +132,7 @@ export function MainOrdersPage() {
         {done.map(row)}
         {!done.length && <p className="hint">{L('ยังไม่มีประวัติ', 'No history yet')}</p>}
         <p className="hint">{L('หน้านี้แสดงเฉพาะฝั่งที่คุณเป็นผู้ซื้อ ยอดขายของร้านดูในร้านของแต่ละหมวด', "Only purchases show here. Your sales live in each category's shop page.")}</p>
+        </>}
       </div>
       <MainFooter />
     </Ix>
@@ -135,7 +144,7 @@ export function MarketOrdersPage() {
   const { L, lang } = useLang();
   const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=active&pageSize=50', { pollMs: 20_000 });
   const past = useApi<Paged<OrderDto>>('/orders?scope=buyer&kind=market&tab=past&pageSize=50');
-  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: '', act: 'b' })[t] ?? '';
+  const tone = (t: string) => ({ ok: 'ok', bad: 'no', wait: 'w', act: 'act' })[t] ?? '';
   const row = (o: OrderDto) => {
     const h = orderHeadline(o);
     const qty = o.items.reduce((total, item) => total + item.qty, 0);
@@ -168,7 +177,14 @@ export function MarketOrdersPage() {
       <div className="sec">
         {error && <p className="err">{error}</p>}
         {loading && <p className="hint">{L('กำลังโหลด…', 'Loading…')}</p>}
-        {!error && !loading && <>
+        {!error && !loading && !on.length && !done.length && (
+          <EmptyOrders
+            title={L('ยังไม่มีรายการตอนนี้', 'Nothing here yet')}
+            hint={L('เมื่อคุณซื้อของจากเพื่อนบ้าน รายการจะแสดงที่นี่', 'Things you buy from neighbours will show up here')}
+            action={<Link className="btn g empty-orders-go" to="/market">{L('ดูของขาย', 'Browse items')}</Link>}
+          />
+        )}
+        {!error && !loading && (on.length > 0 || done.length > 0) && <>
           <h2>{L('กำลังดำเนินการ', 'In progress')}</h2>
           {on.map(row)}
           {!on.length && <p className="hint">{L('ไม่มีรายการค้าง', 'Nothing in progress')}</p>}

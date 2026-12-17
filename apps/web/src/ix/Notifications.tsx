@@ -13,10 +13,10 @@ const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 function kindIcon(kind: string): { n: IcName; color: string } {
   if (kind === 'order_rejected' || kind === 'order_cancelled') return { n: 'x', color: 'var(--acc)' };
   if (kind === 'payment_not_received') return { n: 'x', color: 'var(--acc)' };
-  if (kind === 'payment_confirmed') return { n: 'check', color: '#17804a' };
-  if (kind.startsWith('payment_')) return { n: 'bank', color: '#1f4fd1' };
-  if (kind.startsWith('order_')) return { n: 'bag', color: '#1f4fd1' };
-  if (kind.startsWith('booking_')) return { n: 'cal', color: '#1f4fd1' };
+  if (kind === 'payment_confirmed') return { n: 'check', color: 'var(--brand-deep)' };
+  if (kind.startsWith('payment_')) return { n: 'bank', color: 'var(--brand-deep)' };
+  if (kind.startsWith('order_')) return { n: 'bag', color: 'var(--brand-deep)' };
+  if (kind.startsWith('booking_')) return { n: 'cal', color: 'var(--brand-deep)' };
   if (kind === 'post_comment') return { n: 'cmt', color: 'var(--ink)' };
   if (kind.startsWith('report_')) return { n: 'mega', color: 'var(--ink)' };
   return { n: 'bell', color: 'var(--ink)' };

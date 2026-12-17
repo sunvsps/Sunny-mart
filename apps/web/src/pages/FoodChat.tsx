@@ -1,5 +1,6 @@
 import type { FoodOrderChatDto } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { ErrorBox, Loading, TopBar } from '../components/ui';
 import { UnreadDot } from '../components/TabBar';
 import { useApi } from '../lib/hooks';
@@ -28,7 +29,9 @@ export function FoodChatPage() {
             </div>
           </Link>
         ))}
-        {chats.data?.length === 0 && <div className="empty">ยังไม่มีบทสนทนาในออเดอร์</div>}
+        {chats.data?.length === 0 && (
+          <EmptyState icon="chat" title="ยังไม่มีแชท" hint="แชทกับร้านจะเปิดให้เมื่อคุณสั่งอาหาร ดูได้จากหน้าออเดอร์ และจะถูกลบหลังจบออเดอร์ 12 ชม." action={<Link className="btn y" to="/food">ดูร้านอาหาร</Link>} />
+        )}
       </div>
     </>
   );

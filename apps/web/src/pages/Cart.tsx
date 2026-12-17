@@ -9,14 +9,6 @@ import { useCart } from '../lib/cart';
 import { useLoginGate } from '../lib/login-gate';
 import { toast, useAction, useApi } from '../lib/hooks';
 
-function EmptyCartFooter() {
-  return (
-    <div className="foot">
-      <Link className="btn y" to="/food">ดูร้าน ตลาดลูกบ้าน</Link>
-    </div>
-  );
-}
-
 /** All baskets, one card per shop (prototype `vCarts`). */
 export function CartsPage() {
   const cart = useCart();
@@ -103,8 +95,7 @@ export function CartPage() {
     return (
       <>
         <TopBar title="ตะกร้า" />
-        <div className="empty">ตะกร้าว่าง</div>
-        <EmptyCartFooter />
+        <EmptyState icon="cart" title="ยังไม่มีของในตะกร้าร้านนี้" hint="กลับไปเลือกเมนู แล้วกดเพิ่มลงตะกร้า" action={<Link className="btn y" to={`/shop/${shopId}`}>ไปที่ร้าน</Link>} />
       </>
     );
   const n = c.lines.reduce((a, l) => a + l.qty, 0);

@@ -265,7 +265,7 @@ export function PaymentSettingsPage() {
 
   return <Ix>
     <Bar title={L('ข้อมูลรับเงิน', 'Payment details')} back="/me" />
-    <div className="section-body payment-settings-page">
+    <div className="section-body payment-settings-page narrow">
       <p className="hint">{L('ใช้ตอนลงขายและส่งข้อมูลให้ผู้ซื้อในออเดอร์ ข้อมูลบัญชีเก็บแบบเข้ารหัส', 'Used for marketplace listings and shared with buyers in an order. Bank details are encrypted.')}</p>
       {paymentSettings.error && <p className="err">{paymentSettings.error}</p>}
       <label className="l" htmlFor="me-promptpay">{L('พร้อมเพย์', 'PromptPay')}</label>
