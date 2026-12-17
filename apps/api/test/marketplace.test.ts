@@ -176,6 +176,30 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     expect(orders.map((o: { totalSatang: number }) => o.totalSatang).sort()).toEqual([12000, 6500]);
   });
 
+  it('refuses an order from your own shop and keeps the rest of the cart unplaced', async () => {
+    const own = await sellerWithMenu('0811111111');
+    const ownShopId = (await own.seller.call('GET', '/my/shop')).json().id;
+    const other = await resident(ctx.app, '0833333333', 'ลุงขนม', 'A-0505');
+    await other.call('POST', '/my/shop', { ...shopBody, name: 'ขนมลุง' });
+    const cake = (await other.call('POST', '/my/shop/menu', { ...kaprao, name: 'บราวนี่', priceSatang: 4000, optionGroups: [] })).json();
+    const otherShopId = (await other.call('GET', '/my/shop')).json().id;
+    const ownLine = { shopId: ownShopId, lines: [{ itemId: own.item.id, qty: 1, optionIds: [opt(own.item, 'ไม่เผ็ด')] }] };
+
+    const alone = await own.seller.call('POST', '/checkout', { zone: 'A', shops: [ownLine] });
+    expect(alone.statusCode).toBe(400);
+    expect(alone.json().error.code).toBe('own_shop');
+
+    // Another shop first in the cart: its order must roll back with the refused one.
+    const mixed = await own.seller.call('POST', '/checkout', { zone: 'A', shops: [{ shopId: otherShopId, lines: [{ itemId: cake.id, qty: 1 }] }, ownLine] });
+    expect(mixed.statusCode).toBe(400);
+    expect(mixed.json().error.code).toBe('own_shop');
+    expect(await ctx.db.order.count()).toBe(0);
+
+    // The same owner can still order from someone else's shop.
+    const ok = await own.seller.call('POST', '/checkout', { zone: 'A', shops: [{ shopId: otherShopId, lines: [{ itemId: cake.id, qty: 1 }] }] });
+    expect(ok.statusCode).toBe(201);
+  });
+
   it('never asks for a ฿0 transfer: a free order completes once handed over', async () => {
     const { seller } = await sellerWithMenu();
     const water = (await seller.call('POST', '/my/shop/menu', { ...kaprao, name: 'น้ำเปล่าฟรี', priceSatang: 0, optionGroups: [] })).json();
