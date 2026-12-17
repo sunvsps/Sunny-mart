@@ -60,11 +60,11 @@ export function ShopPage() {
     return [...m];
   }, [shop]);
 
-  // Deep link from search: /shop/:id?item=…
+  // Deep link from search: /shop/:id?item=…, or the first 8 characters of the id from a short share link.
   useEffect(() => {
-    const want = params.get('item');
+    const want = params.get('item')?.toLowerCase();
     if (!want || !shop) return;
-    const it = shop.menu.find((m) => m.id === want);
+    const it = shop.menu.find((m) => m.id === want) ?? (want.length === 8 ? shop.menu.find((m) => m.id.startsWith(want)) : undefined);
     if (it && shop.orderable && shop.ownerId !== me?.id) setPicked(it);
     setParams({}, { replace: true });
   }, [params, shop, setParams, me?.id]);

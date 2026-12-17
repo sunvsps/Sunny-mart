@@ -706,10 +706,32 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 @keyframes shs-fade{from{opacity:0}}
 @keyframes shs-up{from{transform:translateY(100%)}}
 
-.line-banner{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#06c755;color:#fff;font-size:13px;line-height:1.35}
-.line-banner span{flex:1}
-.line-banner a{padding:6px 12px;border-radius:999px;background:#fff;color:#06c755;font-weight:600;text-decoration:none;white-space:nowrap}
-.line-banner button{border:0;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.line-banner{position:sticky;top:0;z-index:60;display:grid;gap:12px;padding:14px 6px 16px 16px;background:#202c27;color:#fff;font-family:Sarabun,sans-serif}
+.line-banner-row{display:flex;align-items:flex-start;gap:12px}
+.line-banner-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--brand);color:#10251b}
+.line-banner-icon svg{width:24px;height:24px}
+.line-banner-text{flex:1;min-width:0;padding-top:1px;line-height:1.35}
+.line-banner-text b{display:block;font:600 16px Prompt,sans-serif}
+.line-banner-text span{display:block;margin-top:2px;font-size:14px;color:#c9d6cf}
+.line-banner-x{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-top:-4px;padding:0;border:0;background:none;color:#c9d6cf;cursor:pointer}
+.line-open{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin-right:10px;border-radius:12px;background:var(--brand);color:#10251b;font:600 16px Prompt,sans-serif;text-decoration:none}
+.line-open:focus-visible,.line-banner-x:focus-visible,.line-stay:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.line-sheet-back{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;justify-content:center;background:rgba(16,24,20,.55);animation:shs-fade .2s ease-out}
+.line-sheet{width:100%;max-width:var(--app-w);box-sizing:border-box;padding:10px 20px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#fff;color:var(--ink);font-family:Sarabun,sans-serif;animation:shs-up .28s ease-out}
+.line-sheet:focus{outline:none}
+.line-sheet-handle{display:block;width:40px;height:5px;margin:0 auto 14px;border-radius:3px;background:var(--line)}
+.line-sheet h2{margin:0;font:700 22px Prompt,sans-serif}
+.line-sheet>p{margin:4px 0 16px;font-size:15px;color:var(--mut)}
+.line-sheet ul{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.line-sheet li{display:flex;align-items:center;gap:14px}
+.line-sheet li>span{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--mint);color:var(--brand-deep)}
+.line-sheet li b{display:block;font:600 16px Prompt,sans-serif}
+.line-sheet li small{display:block;font-size:14px;color:var(--mut)}
+.line-sheet-actions{display:grid;gap:4px;margin-top:20px}
+.line-open-lg{min-height:50px;margin:0;border-radius:14px;font-size:17px}
+.line-stay{min-height:44px;border:0;background:none;color:var(--mut);font:500 15px Sarabun,sans-serif;cursor:pointer}
+.line-sheet .line-open:focus-visible,.line-sheet .line-stay:focus-visible{outline-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.line-sheet-back,.line-sheet{animation:none}}
 /* Shop hub: calm, one status button, one summary card, three small tools. */
 .fx .hub-top{padding-bottom:14px}.fx .hub-top .stbar{margin-top:12px}.fx .stbar .stsub{display:block;font:400 12px Sarabun;color:var(--mut)}.fx .stbar .stchg{color:var(--brand-deep);font-size:14px}
 .fx .hub-sum{display:grid;grid-template-columns:1fr 1fr 1fr 18px;align-items:center;gap:8px;margin:14px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:var(--ink)}.fx .hub-sum small{display:block;font:400 12.5px Sarabun;color:var(--mut)}.fx .hub-sum b{font:700 18px Prompt}.fx .hub-sum b.due{color:var(--acc)}.fx .hub-sum svg{width:18px;height:18px;color:var(--mut)}
