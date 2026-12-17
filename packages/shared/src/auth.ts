@@ -70,9 +70,9 @@ export const meSchema = z.object({
   role: z.enum(USER_ROLES),
   status: z.enum(USER_STATUSES),
   phoneMasked: z.string(),
-  /** True once the resident has confirmed a mobile number by SMS OTP. Needed to buy, sell or open a shop. */
+  /** True once the resident has confirmed a mobile number by SMS OTP. Needed to sell, open a shop or order food. */
   phoneVerified: z.boolean(),
-  /** True when this resident must verify a phone before buying, selling or opening a shop. */
+  /** True when this resident must verify a phone before selling, opening a shop or ordering food. */
   mustVerifyPhone: z.boolean(),
   /** Verified email, or null when the resident never added one. */
   email: z.string().nullable(),

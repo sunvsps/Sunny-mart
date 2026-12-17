@@ -211,7 +211,6 @@ export const listingRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/listings/:id/order', async (req, reply) => {
-    requirePhoneVerified(app.deps.env, req.user!);
     const { id } = req.params as { id: string };
     const { qty, zone, note } = z.object({ qty: z.number().int().min(1).max(99), zone: z.enum(ZONES), note: z.string().trim().max(200).nullish() }).parse(req.body);
     const l = await db.listing.findFirst({ where: { id, condoId: req.user!.condoId }, include: { seller: true } });

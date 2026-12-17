@@ -26,7 +26,7 @@ async function emailResident(app: typeof ctx.app, email: string) {
 const shopBody = { name: 'ครัวเมล', category: 'อาหาร', paymentMethod: 'promptpay', promptpayId: '0811111111', promptpayName: 'เมล', zones: ['A'], hours: null, photoUrl: '/files/public/s.jpg' };
 const listingBody = { kind: 'used', title: 'พัดลม', description: 'ใช้งานได้', category: 'ของใช้ในบ้าน', condition: 'good', priceSatang: 20000, qty: 1, pickup: ['A'], photoUrls: ['/files/public/f.jpg'], confirmNotBanned: true };
 
-describe('phone OTP before buying, selling or opening a shop', () => {
+describe('phone OTP before selling, opening a shop or ordering food', () => {
   it('blocks an email-only resident until a phone is verified, then lets them through', async () => {
     const u = await emailResident(ctx.app, 'mail@example.com');
     expect(u.me).toMatchObject({ phoneVerified: false, mustVerifyPhone: true });
@@ -43,13 +43,13 @@ describe('phone OTP before buying, selling or opening a shop', () => {
     expect((await u.call('POST', '/my/shop', shopBody)).statusCode).toBe(201);
   });
 
-  it('blocks ordering a neighbour listing without a verified phone', async () => {
+  it('lets a resident without a phone buy a second-hand listing', async () => {
     const seller = await resident(ctx.app, '0811111111', 'ผู้ขาย');
     const created = await seller.call('POST', '/my/listings', listingBody);
     expect(created.statusCode).toBe(201);
     const buyer = await emailResident(ctx.app, 'buyer@example.com');
     const order = await buyer.call('POST', `/listings/${created.json().id}/order`, { qty: 1, zone: 'A' });
-    expect(order.json().error.code).toBe('phone_unverified');
+    expect(order.statusCode).toBe(201);
   });
 
   it('keeps residents who signed up by phone verified', async () => {

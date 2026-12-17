@@ -14,7 +14,7 @@ export function isPhoneVerified(user: PhoneOwner): boolean {
 }
 
 /**
- * Whether buying, selling and opening a shop wait for a verified phone.
+ * Whether selling, opening a shop and ordering food wait for a verified phone.
  * Off when REQUIRE_PHONE_OTP=false, and off while SMS_PROVIDER=disabled:
  * nobody could receive a code then, so the gate would lock every resident out.
  */
@@ -26,7 +26,10 @@ export function mustVerifyPhone(env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVID
   return phoneGateOn(env) && !isPhoneVerified(user);
 }
 
-/** Buying, selling and opening a shop need a verified mobile number. */
+/**
+ * Selling, opening a shop and ordering food (cooked before it is paid for) need a verified mobile number.
+ * Buying a second-hand listing does not: the seller accepts each order first.
+ */
 export function requirePhoneVerified(env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER'>, user: PhoneOwner): void {
-  if (mustVerifyPhone(env, user)) throw forbidden('phone_unverified', 'ยืนยันเบอร์มือถือด้วย OTP ก่อนซื้อขายหรือเปิดร้าน');
+  if (mustVerifyPhone(env, user)) throw forbidden('phone_unverified', 'ยืนยันเบอร์มือถือด้วย OTP ก่อนลงขาย เปิดร้าน หรือสั่งอาหาร');
 }

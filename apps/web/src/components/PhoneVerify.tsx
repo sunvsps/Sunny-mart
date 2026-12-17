@@ -80,7 +80,7 @@ export function PhoneVerifySheet() {
         <>
           <h2>{L('ยืนยันเบอร์มือถือ', 'Verify your mobile number')}</h2>
           <p className="hint">
-            {L('เพื่อความปลอดภัยของลูกบ้าน ต้องยืนยันเบอร์มือถือก่อนซื้อขายหรือเปิดร้าน เราจะส่งรหัส 6 หลักทาง SMS', 'To keep neighbours safe, verify a mobile number before buying, selling or opening a shop. We will text a 6-digit code.')}
+            {L('เพื่อความปลอดภัยของลูกบ้าน ต้องยืนยันเบอร์มือถือก่อนลงขาย เปิดร้าน หรือสั่งอาหาร เราจะส่งรหัส 6 หลักทาง SMS', 'To keep neighbours safe, verify a mobile number before selling, opening a shop or ordering food. We will text a 6-digit code.')}
           </p>
           <label className="l" htmlFor="pv-phone">
             {L('เบอร์มือถือ', 'Mobile number')}

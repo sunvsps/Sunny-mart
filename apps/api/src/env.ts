@@ -28,7 +28,7 @@ const schema = z.object({
   BREVO_SENDER_EMAIL: optionalSetting(z.string().email()),
   BREVO_SENDER_NAME: z.string().default('ตลาดลูกบ้าน'),
   SMS_PROVIDER: z.enum(['console', 'disabled', 'thsms']).default('console'),
-  // Buying, selling and opening a shop need a phone verified by SMS OTP (skipped while SMS_PROVIDER=disabled).
+  // Selling, opening a shop and ordering food need a phone verified by SMS OTP (skipped while SMS_PROVIDER=disabled).
   REQUIRE_PHONE_OTP: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   THSMS_API_TOKEN: optionalSetting(z.string().min(1)),
   THSMS_SENDER: optionalSetting(z.string().min(1).max(11)),
