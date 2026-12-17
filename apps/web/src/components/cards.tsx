@@ -28,8 +28,14 @@ function OpenText({ shop }: { shop: ShopCardDto }) {
   return <span className={open ? 'open' : 'closed'}>{open ? 'เปิดอยู่' : shop.status === 'paused' ? 'พักร้าน' : 'ปิดแล้ว'}</span>;
 }
 
+/** Marks the signed-in owner's own shop in the lists: they can open its page to see what buyers see, but not order. */
+function OwnTag() {
+  return <span className="owntag">🏪 ร้านของคุณ</span>;
+}
+
 /** Shop card with 3 dish previews (prototype `shopCard`). */
 export function ShopCard({ shop }: { shop: ShopCardDto }) {
+  const { me } = useAuth();
   return (
     <Link className="sc" to={`/shop/${shop.id}`}>
       <div className="hd">
@@ -38,6 +44,7 @@ export function ShopCard({ shop }: { shop: ShopCardDto }) {
         </span>
         <div style={{ flex: 1 }}>
           <b style={{ fontFamily: 'Prompt', fontSize: 17 }}>{shop.name}</b>
+          {shop.ownerId === me?.id && <OwnTag />}
           <div className="meta">
             {shop.rating && (
               <>
@@ -85,6 +92,7 @@ export function CountdownPill({ to }: { to: string }) {
 
 /** Pre-order round card (prototype `roundCard`). */
 export function RoundCard({ shop }: { shop: ShopCardDto }) {
+  const { me } = useAuth();
   const r = shop.openRound;
   return (
     <Link className="rcard" to={`/shop/${shop.id}`}>
@@ -93,6 +101,7 @@ export function RoundCard({ shop }: { shop: ShopCardDto }) {
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <b>{shop.name}</b>
+        {shop.ownerId === me?.id && <OwnTag />}
         <div className="meta">
           {shop.ownerNickname}
         </div>
@@ -112,8 +121,9 @@ export function ModeList({ shops: all }: { shops: ShopCardDto[] }) {
   const { me } = useAuth();
   const { L } = useLang();
   const [m, setM] = useState<'now' | 'round'>('now');
-  // Your own shop isn't listed to you as a buyer (prototype `modeList`).
-  const shops = all.filter((s) => s.ownerId !== me?.id);
+  // Your own shop is listed first so you can open it and see your storefront as buyers do;
+  // the shop page itself stops you ordering from it.
+  const shops = [...all.filter((s) => s.ownerId === me?.id), ...all.filter((s) => s.ownerId !== me?.id)];
   const now = shops.filter((s) => s.mode === 'now');
   const rd = shops.filter((s) => s.mode === 'round' && s.openRound);
   return (
