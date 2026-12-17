@@ -602,3 +602,13 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .foot-miss{margin:0 0 8px;font-size:13px;color:var(--acc);text-align:center}
 .fx .sfoot .btn[disabled]{background:#e6ebe8;color:#8a978f;opacity:1}
 .fx .opt input{accent-color:var(--brand)}
+/* Dish sheet fills the screen, photo edge to edge on top. */
+.fx .item-shade{align-items:stretch}
+.fx .item-sheet{max-height:none;height:100%;border-radius:0;display:flex;flex-direction:column;background:var(--card,#fff)}
+.fx .item-sheet>.pad{flex:1;padding-top:4px}
+.fx .item-sheet img.hero,.fx .item-sheet .ph-img.hero{aspect-ratio:2/1;border-radius:0;flex:none}
+.fx .item-sheet .x{top:calc(12px + env(safe-area-inset-top));left:14px;width:44px;height:44px;background:#fff;box-shadow:0 2px 8px #0002}
+.fx .item-sheet .item-share{left:auto;right:14px}
+.fx .item-head{padding:18px 16px 16px;border-bottom:1px solid var(--line)}
+.fx .item-from{margin:2px 0 0;text-align:right;font-size:13px}
+.fx .item-sheet .sfoot{background:var(--card,#fff)}

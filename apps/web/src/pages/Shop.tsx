@@ -323,18 +323,28 @@ function ItemSheet({ item, onAdd, onClose }: { item: MenuItemDto; onAdd: (l: Lin
   const max = item.remaining ?? 50;
 
   return (
-    <div className="shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-label={item.name}>
+    <div className="shade item-shade" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet item-sheet" role="dialog" aria-label={item.name}>
         <Img src={item.photoUrl} alt={item.name} className="hero" />
         <button className="ib x" aria-label="ปิด" onClick={onClose}>
           <IconX />
         </button>
-        <div className="pad">
+        {typeof navigator.share === 'function' && (
+          <button className="ib x item-share" aria-label="แชร์" onClick={() => navigator.share({ title: item.name, url: location.href }).catch(() => {})}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+          </button>
+        )}
+        <div className="item-head">
           <div className="kv">
             <h2 style={{ margin: 0, fontSize: 21 }}>{item.name}</h2>
             <b style={{ fontSize: 21 }}>{item.priceSatang / 100}</b>
           </div>
+          {item.optionGroups.some((g) => g.options.some((o) => o.extraSatang > 0)) && <p className="meta item-from">ราคาเริ่มต้น</p>}
           {item.description && <p className="meta" style={{ margin: '6px 0 0' }}>{item.description}</p>}
+        </div>
+        <div className="pad">
           {item.optionGroups.map((g) => {
             const done = !!sel[g.id]?.length;
             return (
