@@ -135,7 +135,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   const postInclude = (userId?: string) => ({
     author: person,
     likes: { where: { userId: userId ?? '00000000-0000-0000-0000-000000000000' }, select: { userId: true } },
-    _count: { select: { likes: true, comments: { where: { deletedAt: null } } } },
+    _count: { select: { likes: true, comments: { where: { deletedAt: null, hiddenAt: null } } } },
   });
   const counts = (p: { likes: unknown[]; _count: { likes: number; comments: number } }) => ({
     liked: !!p.likes.length,
@@ -168,9 +168,11 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     return rows.map((p) => ({ ...p, ...counts(p) }));
   });
   /** A removed reply keeps its number and its replies, without its words or photos. */
-  const commentDto = <C extends { body: string; photoUrls: string[]; deletedAt: Date | null }>(c: C, n: number) => {
-    const { deletedAt, ...rest } = c;
-    return { ...rest, n, deleted: !!deletedAt, ...(deletedAt ? { body: '', photoUrls: [] } : {}) };
+  /** A reply its author removed, or one an admin hid, keeps its place but shows nothing. */
+  const commentDto = <C extends { body: string; photoUrls: string[]; deletedAt: Date | null; hiddenAt: Date | null }>(c: C, n: number) => {
+    const { deletedAt, hiddenAt, ...rest } = c;
+    const gone = !!(deletedAt || hiddenAt);
+    return { ...rest, n, deleted: gone, ...(gone ? { body: '', photoUrls: [] } : {}) };
   };
   app.get('/posts/:id', async (req) => {
     const p = await db.post.findFirst({
@@ -191,7 +193,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
     const post = await db.post.findFirst({ where: { id: postId, deletedAt: null, ...visible(req.user!.condoId) } });
     if (!post) throw notFound();
     const fields = commentBody.parse(req.body);
-    const parent = fields.parentId ? await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null, deletedAt: null }, select: { authorId: true } }) : null;
+    const parent = fields.parentId ? await db.comment.findFirst({ where: { id: fields.parentId, postId, parentId: null, deletedAt: null, hiddenAt: null }, select: { authorId: true } }) : null;
     if (fields.parentId && !parent) throw badRequest('parent', 'ไม่พบความคิดเห็นหลักในกระทู้นี้');
     const comment = await db.comment.create({ data: { postId, authorId: me, ...fields } });
     const href = `/board/${postId}`;
@@ -203,7 +205,7 @@ export const neighbourhoodRoutes: FastifyPluginAsync = async (app) => {
   /** A reply of mine, still showing, on a post still showing. */
   const myComment = async (req: { params: unknown; user?: { id: string; condoId: string } }) => {
     const { id, commentId } = z.object({ id: z.uuid(), commentId: z.uuid() }).parse(req.params);
-    const c = await db.comment.findFirst({ where: { id: commentId, postId: id, authorId: req.user!.id, deletedAt: null, post: { deletedAt: null, ...visible(req.user!.condoId) } } });
+    const c = await db.comment.findFirst({ where: { id: commentId, postId: id, authorId: req.user!.id, deletedAt: null, hiddenAt: null, post: { deletedAt: null, ...visible(req.user!.condoId) } } });
     if (!c) throw notFound();
     return c;
   };

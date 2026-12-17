@@ -141,7 +141,10 @@ export function MePage() {
         {me.role === 'admin' && (
           <Link className="li" to="/admin">
             <Ic n="lock" />
-            <div className="b">{L('แอดมินคอนโด', 'Condo admin')}</div>
+            <div className="b">
+              {L('แอดมินคอนโด', 'Condo admin')}
+              <small>{L('คุณรับแจ้งเตือนเรื่องร้องเรียน · เข้าหน้าแอดมินด้วยบัญชีแอดมิน', 'You get report alerts · Sign in with an admin login')}</small>
+            </div>
             <Ic n="chev" />
           </Link>
         )}

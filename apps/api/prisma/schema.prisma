@@ -175,6 +175,8 @@ model Comment {
  createdAt DateTime @default(now())
  editedAt DateTime? @map("edited_at")
  deletedAt DateTime? @map("deleted_at")
+ /// Hidden by an admin (audit-logged); shown like a removed reply.
+ hiddenAt DateTime? @map("hidden_at")
  @@index([postId,createdAt])
 }
 model PostLike {
@@ -305,6 +307,9 @@ model Shop {
   payFirst    Boolean    @default(false) @map("pay_first")
   /// GP percent in basis points (0 during the trial, decision #6)
   gpBps       Int        @default(0) @map("gp_bps")
+  /// Set by an admin: the shop is off the market until an admin lifts it (the owner cannot reopen it).
+  suspendedAt DateTime?  @map("suspended_at")
+  suspendReason String?  @map("suspend_reason")
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
@@ -641,6 +646,8 @@ model Review {
   /// The shop may reply once (UC-17)
   reply      String?
   repliedAt  DateTime? @map("replied_at")
+  /// Hidden by an admin (audit-logged): left out of the shop page and its rating.
+  hiddenAt   DateTime? @map("hidden_at")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)

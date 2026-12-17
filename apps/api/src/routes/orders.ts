@@ -94,7 +94,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       const ids: string[] = [];
       for (const group of body.shops) {
         const shop = await tx.shop.findFirst({ where: { id: group.shopId, condoId: buyer.condoId }, include: { owner: true } });
-        if (!shop || shop.owner.status !== 'active') throw badRequest('shop_unavailable', 'ร้านนี้ปิดให้บริการแล้ว');
+        if (!shop || shop.owner.status !== 'active' || shop.suspendedAt) throw badRequest('shop_unavailable', 'ร้านนี้ปิดให้บริการแล้ว');
         if (shop.ownerId === buyer.id) throw badRequest('own_shop', 'สั่งจากร้านของตัวเองไม่ได้');
 
         let round: { id: string; zones: string[] } | null = null;

@@ -14,6 +14,8 @@ import { DisabledPush, Pusher, WebPushSender, type PushSender } from './lib/push
 import { setPusher } from './lib/notifications.js';
 import { pushRoutes } from './routes/push.js';
 import { adminRoutes } from './routes/admin.js';
+import { adminContentRoutes } from './routes/admin-content.js';
+import { adminAccounts } from './lib/admin-accounts.js';
 import { metrics, recordRequest } from './lib/metrics.js';
 import { fileRoutes } from './routes/files.js';
 import { neighbourhoodRoutes } from './routes/neighbourhood.js';
@@ -132,10 +134,11 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   });
   app.decorate('authenticateAdmin', async (req) => {
     const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ') || !deps.env.ADMIN_USERNAME || !deps.env.ADMIN_PASSWORD) throw unauthorized();
+    if (!header?.startsWith('Bearer ')) throw unauthorized();
     try {
       const { username } = await deps.tokens.verifyAdminAccess(header.slice(7));
-      if (username !== deps.env.ADMIN_USERNAME) throw new Error('admin credential changed');
+      // Removing a login from the environment ends its sessions at once.
+      if (!adminAccounts(deps.env).some((a) => a.username === username)) throw new Error('admin credential removed');
       req.adminIdentity = { username };
     } catch {
       throw unauthorized();
@@ -182,6 +185,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   await app.register(listingRoutes);
   await app.register(neighbourhoodRoutes);
   await app.register(adminRoutes);
+  await app.register(adminContentRoutes);
 
   return app;
 }

@@ -1,5 +1,6 @@
 /**
- * Promote a registered resident to admin: pnpm --filter @sunnymart/api make-admin 0812345678
+ * Make a resident an admin alert recipient: pnpm --filter @sunnymart/api make-admin 0812345678
+ * They get new-report alerts in the app and a shortcut to /admin, which still needs an admin login.
  * There is no admin sign-up screen on purpose.
  */
 import { normalizeThaiPhone } from '@sunnymart/shared';

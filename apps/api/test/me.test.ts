@@ -84,11 +84,14 @@ describe('หน้า "ฉัน"', () => {
     expect((await again.call('POST', '/me/delete', { confirm: 'ลบ' })).json().error.code).toBe('unpaid_strikes');
 
     // Admin sees the deleted profile with its old name, searchable by that name.
-    const login = await ctx.app.inject({ method: 'POST', url: '/auth/admin/login', payload: { username: ctx.env.ADMIN_USERNAME, password: ctx.env.ADMIN_PASSWORD } });
+    const login = await ctx.app.inject({ method: 'POST', url: '/auth/admin/login', headers: { origin: 'http://localhost:5173' }, payload: { username: ctx.env.ADMIN_USERNAME, password: ctx.env.ADMIN_PASSWORD } });
     const headers = { authorization: `Bearer ${login.json().accessToken}` };
-    const list = (await ctx.app.inject({ method: 'GET', url: `/admin/users?deleted=1&q=${encodeURIComponent('ซันนี่')}`, headers })).json();
-    expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id: u.me.id, status: 'deleted', deletedProfile: { nickname: 'ซันนี่', room: 'A-909' }, trades: [] });
+    const list = (await ctx.app.inject({ method: 'GET', url: `/admin/users?status=deleted&q=${encodeURIComponent('ซันนี่')}`, headers })).json();
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ id: u.me.id, status: 'deleted', formerNickname: 'ซันนี่' });
+    const detail = (await ctx.app.inject({ method: 'GET', url: `/admin/users/${u.me.id}`, headers })).json();
+    expect(detail).toMatchObject({ status: 'deleted', deletedProfile: { nickname: 'ซันนี่', room: 'A-909' }, recentOrders: [], recentSales: [] });
+    expect(detail.deletedAt).toBeTruthy();
   });
 
   it('waits 7 days after the last finished order before a profile can be deleted', async () => {

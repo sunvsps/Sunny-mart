@@ -178,3 +178,13 @@ export function useDebounced(v: string, ms = 300) {
   }, [v, ms]);
   return d.trim();
 }
+
+/** An in-app, on-theme replacement for window.confirm. Resolves true only when the action button is tapped. */
+export type ConfirmOptions = { title: string; message?: string; confirmText: string; cancelText?: string; danger?: boolean };
+type ConfirmFn = (o: ConfirmOptions) => Promise<boolean>;
+let confirmImpl: ConfirmFn | null = null;
+export const confirmDialog: ConfirmFn = (o) =>
+  confirmImpl ? confirmImpl(o) : Promise.resolve(window.confirm(o.message ? `${o.title}\n${o.message}` : o.title));
+export const setConfirmImpl = (fn: ConfirmFn | null) => {
+  confirmImpl = fn;
+};

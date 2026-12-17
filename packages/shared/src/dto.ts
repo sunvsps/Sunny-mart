@@ -194,6 +194,8 @@ export type MyShopDto = ShopDetailDto & {
   bankAccountName: string | null;
   bankAccountNo: string | null;
   gpBps: number;
+  /** Set when an admin suspended the shop: it cannot reopen until lifted. */
+  suspended?: { at: string; reason: string | null } | null;
   rounds: RoundDto[];
   /** Pending orders in an unfinished round lock the switch back to normal mode */
   modeLock: { locked: boolean; pendingOrders: number };
