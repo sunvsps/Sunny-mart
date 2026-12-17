@@ -27,7 +27,12 @@ const schema = z.object({
   BREVO_API_KEY: optionalSetting(z.string().min(1)),
   BREVO_SENDER_EMAIL: optionalSetting(z.string().email()),
   BREVO_SENDER_NAME: z.string().default('ตลาดลูกบ้าน'),
-  SMS_PROVIDER: z.enum(['console', 'disabled']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'disabled', 'thsms']).default('console'),
+  // Selling, opening a shop and ordering food need a phone verified by SMS OTP (skipped while SMS_PROVIDER=disabled).
+  REQUIRE_PHONE_OTP: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  THSMS_API_TOKEN: optionalSetting(z.string().min(1)),
+  THSMS_SENDER: optionalSetting(z.string().min(1).max(11)),
+  THSMS_API_URL: optionalSetting(z.string().url()),
   ENABLE_LEGACY_PHONE_LOGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // Explicit opt-in for QA only. Keeps production cookie/CORS behavior while
   // allowing the console sender to return a test OTP before a real SMS gateway exists.
@@ -56,6 +61,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.SMS_PROVIDER === 'console' && !parsed.data.QA_ALLOW_CONSOLE_SMS) {
     throw new Error('SMS_PROVIDER=console is not allowed in production unless QA_ALLOW_CONSOLE_SMS=true');
+  }
+  if (parsed.data.SMS_PROVIDER === 'thsms' && (!parsed.data.THSMS_API_TOKEN || !parsed.data.THSMS_SENDER)) {
+    throw new Error('SMS_PROVIDER=thsms requires THSMS_API_TOKEN and THSMS_SENDER');
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.WEB_ORIGIN.split(',').some((origin) => !origin.trim().startsWith('https://'))) {
     throw new Error('WEB_ORIGIN must contain only https:// origins in production');

@@ -171,9 +171,14 @@ export type ShopCardDto = {
   openRound: Pick<RoundDto, 'id' | 'name' | 'cutAt' | 'deliverAt'> | null;
 };
 
+/** What a "verified" badge may honestly claim about a resident. */
+export type Verified = 'phone' | 'email' | null;
+
 export type ShopDetailDto = ShopCardDto & {
   /** The shop's own short intro, null when not written */
   bio: string | null;
+  /** How the owner's identity was checked: a phone OTP, an email OTP, or not at all. */
+  ownerVerified: Verified;
   hours: { open: string; close: string } | null;
   busyUntil: string | null;
   payFirst: boolean;
@@ -223,7 +228,9 @@ export type OrderDto = {
   seller: { id: string; nickname: string };
   items: OrderLineDto[];
   deliveryPhotoUrl: string | null;
-  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string | null; method: string; instructions: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
+  payment: { status: 'awaiting_slip' | 'slip_uploaded' | 'confirmed' | 'not_received'; amountSatang: number; qrPayload: string | null; promptpayId: string | null; promptpayName: string | null; method: string; instructions: string | null; hasSlip: boolean; confirmedAt: string | null } | null;
+  /** Market handover in person: where and when the two sides meet (no slot, no photo). */
+  meet: { place: string; at: string | null } | null;
   review: { rating: number; text: string | null; reply: string | null; photoUrls: string[] } | null;
   chatOpen: boolean;
   /** Who is looking: lets the client pick buyer vs seller actions */
@@ -260,8 +267,10 @@ export type ListingDto = {
   status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden';
   interestCount: number;
   isFavorited: boolean;
-  seller: { id: string; nickname: string };
+  seller: { id: string; nickname: string; verified: Verified };
   createdAt: string;
+  /** The price the seller agreed with me in chat, when it differs from the listed price. */
+  myPriceSatang?: number | null;
 };
 
 export type SalesSummaryDto = {
@@ -373,7 +382,9 @@ export type ThreadInfoDto = {
   role: 'buyer' | 'seller';
   other: { id: string; nickname: string };
   subject: { id: string; title: string; photoUrl: string | null; priceSatang: number | null; status: 'active' | 'pending' | 'sold' | 'closed' | 'hidden'; qty: number };
+  /** Market only: the price agreed in this chat, if any. */
+  agreedPriceSatang?: number | null;
 };
 /** Unread chat messages per section, for the footer badges. */
 export type UnreadChatsDto = { food: number; market: number; service: number };
-export type ThreadMessageDto = { id: string; mine: boolean; body: string; photoUrl: string | null; at: string; readAt: string | null };
+export type ThreadMessageDto = { id: string; mine: boolean; body: string; photoUrl: string | null; at: string; readAt: string | null; offerSatang?: number | null; offerFromBuyer?: boolean | null };

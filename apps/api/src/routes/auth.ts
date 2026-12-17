@@ -130,7 +130,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/line/register', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req, reply) => {
@@ -146,7 +146,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
     reply.status(201);
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/password/login', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req, reply) => {
@@ -158,7 +158,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/password/reset/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
@@ -196,7 +196,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in' as const, me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in' as const, me: toMe(user, env), ...publicSession(pair) };
   };
 
   app.post('/email/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
@@ -243,7 +243,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     reply.status(201);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   // Step 1: send a 6-digit code by SMS.
@@ -274,7 +274,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     await audit(db, { condoId: user.condoId, actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: req.ip });
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { status: 'logged_in', me: toMe(user), ...publicSession(pair) };
+    return { status: 'logged_in', me: toMe(user, env), ...publicSession(pair) };
   });
 
   // Step 3 (new phones only): nickname, room, building, PDPA consent. Usable immediately, no approval.
@@ -324,7 +324,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const pair = await issueSession(app.deps, user, req.headers['user-agent']);
     reply.status(201);
     setRefreshCookie(reply, pair.refreshToken, env.NODE_ENV === 'production');
-    return { me: toMe(user), ...publicSession(pair) };
+    return { me: toMe(user, env), ...publicSession(pair) };
   });
 
   app.post('/refresh', async (req, reply) => {

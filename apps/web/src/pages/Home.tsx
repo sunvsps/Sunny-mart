@@ -1,4 +1,4 @@
-import { type OrderDto } from '@sunnymart/shared';
+import { formatBaht, type OrderDto } from '@sunnymart/shared';
 import { Link } from 'react-router-dom';
 import { IconBag } from '../components/icons';
 import { orderHeadline } from '../components/ui';
@@ -27,11 +27,16 @@ export function ActiveBanner({ orders }: { orders: OrderDto[] }) {
         <b>{msg}</b>
         <small>
           {o.shop?.name ?? o.listing?.title}
-          {o.status === 'dropped' && o.zone !== 'door' ? ` · ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}` : ''}
+          {o.status === 'dropped' && o.meet ? ` · นัดรับ ${o.meet.place}` : o.status === 'dropped' && o.zone !== 'door' ? ` · ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}` : ''}
           {sorted.length > 1 ? ` · และอีก ${sorted.length - 1} ออเดอร์` : ''}
         </small>
       </span>
-      <span className="go">›</span>
+      {/* When money is due, the next step is right on the banner. */}
+      {rank(o) === 0 && o.payment && o.payment.status !== 'slip_uploaded' ? (
+        <span className="abpay">จ่าย {formatBaht(o.payment.amountSatang)}</span>
+      ) : (
+        <span className="go">›</span>
+      )}
     </Link>
   );
 }

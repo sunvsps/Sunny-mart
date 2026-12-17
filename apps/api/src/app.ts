@@ -1,13 +1,13 @@
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
 import type { Db, User } from './db.js';
 import type { Env } from './env.js';
 import { FieldCipher } from './lib/crypto.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
-import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, type EmailSender, type SmsSender } from './lib/sms.js';
+import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, ThsmsSms, type EmailSender, type SmsSender } from './lib/sms.js';
 import { LocalStorage, MAX_UPLOAD_BYTES, R2Storage, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
 import { adminRoutes } from './routes/admin.js';
@@ -45,6 +45,12 @@ export type AppDeps = {
   tokens: TokenService;
 };
 
+function smsSender(env: Env, log: FastifyBaseLogger): SmsSender {
+  if (env.SMS_PROVIDER === 'thsms' && env.THSMS_API_TOKEN && env.THSMS_SENDER) return new ThsmsSms(env.THSMS_API_TOKEN, env.THSMS_SENDER, env.THSMS_API_URL);
+  if (env.SMS_PROVIDER === 'disabled') return new DisabledSms();
+  return new ConsoleSms(log);
+}
+
 export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?: EmailSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
@@ -64,7 +70,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   const deps: AppDeps = {
     env: opts.env,
     db: opts.db,
-    sms: opts.sms ?? (opts.env.SMS_PROVIDER === 'disabled' ? new DisabledSms() : new ConsoleSms(app.log)),
+    sms: opts.sms ?? smsSender(opts.env, app.log),
     mail: opts.mail ?? (opts.env.BREVO_API_KEY && opts.env.BREVO_SENDER_EMAIL
       ? new BrevoEmail(opts.env.BREVO_API_KEY, opts.env.BREVO_SENDER_EMAIL, opts.env.BREVO_SENDER_NAME)
       : opts.env.NODE_ENV === 'production' ? new DisabledEmail() : new ConsoleEmail(app.log)),

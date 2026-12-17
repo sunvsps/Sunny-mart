@@ -43,3 +43,7 @@
   .account-content,.ix .listing-flow,.ix .topic-detail,.fx .shop-form-pad,.narrow{max-width:640px;margin-left:auto;margin-right:auto}
   .ix .listing-flow{padding-left:0;padding-right:0}
 }
+
+/* Keep overlays and input bars inside the visible area when the iOS keyboard is open (lib/viewport.ts). */
+.ix .ov,.fx .shade,.shs-ov{top:var(--vv-top,0px);bottom:auto;height:var(--vv-h,100%)}
+.cv-foot,.ix .compose,.ix .topic-reply-composer,.fx .chfoot{bottom:var(--kb,0px)}

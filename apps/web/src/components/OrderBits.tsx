@@ -19,6 +19,7 @@ export function Stepper({ o }: { o: OrderDto }) {
     : o.listing
       ? ['สั่งแล้ว', 'ผู้ขายรับ', 'ส่งมอบ', 'จ่ายเงิน', 'สำเร็จ']
       : ['สั่งแล้ว', 'ร้านรับ', 'วางของ', 'จ่ายเงิน', 'สำเร็จ'];
+  if (o.totalSatang <= 0) lab[3] = 'ฟรี'; // nothing to pay
   const ic = ['bag', 'chef', round ? 'scoot' : 'box', 'qr', 'ok'] as const;
   return (
     <div className="stp" role="list" aria-label="สถานะออเดอร์">
@@ -37,4 +38,5 @@ export function Stepper({ o }: { o: OrderDto }) {
   );
 }
 
-export const dropText = (o: OrderDto) => (o.zone === 'door' ? 'นัดรับที่ล็อบบี้' : `ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}`);
+export const dropText = (o: OrderDto) =>
+  o.meet ? `นัดรับที่ ${o.meet.place}${o.meet.at ? ` · ${o.meet.at}` : ''}` : o.zone === 'door' ? 'นัดรับที่ล็อบบี้' : `ตึก ${o.zone}${o.slot ? ` ช่อง ${o.slot}` : ''}`;
