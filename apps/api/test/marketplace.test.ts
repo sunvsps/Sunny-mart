@@ -183,7 +183,9 @@ describe('order flow: order → accept → drop with photo → slip → confirm'
     const shopId = (await seller.call('GET', '/my/shop')).json().id;
     const order = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: water.id, qty: 2 }] }] })).json().orders[0];
     expect(order.totalSatang).toBe(0);
-    await seller.call('POST', `/orders/${order.id}/accept`, { prepMinutes: 10 });
+    // One-tap accept: no prep time asked, so the buyer sees no promised ready time.
+    const accepted = (await seller.call('POST', `/orders/${order.id}/accept`, {})).json();
+    expect(accepted).toMatchObject({ status: 'accepted', prepMinutes: null, readyBy: null });
     const dropped = (await seller.upload(`/orders/${order.id}/drop`, { slot: '5' })).json();
     expect(dropped.status).toBe('completed');
     expect(dropped.payRequestedAt).toBeNull();
