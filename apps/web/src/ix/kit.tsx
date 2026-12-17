@@ -108,6 +108,29 @@ export function MainFooter() {
 }
 
 /** Bottom sheet or centred dialog (prototype `.ov` + `.sheet`). */
+/**
+ * iOS Safari does not shrink the layout viewport when the on-screen keyboard opens, so a
+ * bottom sheet pinned with `position: fixed; bottom: 0` ends up hidden behind the keyboard.
+ * Track the visual viewport (the part actually visible) so the overlay can follow it.
+ */
+function useVisualViewport(active: boolean) {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!active || !v) return;
+    const update = () => setBox({ top: v.offsetTop, height: v.height });
+    update();
+    v.addEventListener('resize', update);
+    v.addEventListener('scroll', update);
+    return () => {
+      v.removeEventListener('resize', update);
+      v.removeEventListener('scroll', update);
+      setBox(null);
+    };
+  }, [active]);
+  return box;
+}
+
 export function Sheet({ open, onClose, center, children, className }: { open: boolean; onClose: () => void; center?: boolean; children: ReactNode; className?: string }) {
   useEffect(() => {
     if (!open) return;
@@ -115,10 +138,15 @@ export function Sheet({ open, onClose, center, children, className }: { open: bo
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
+  const vv = useVisualViewport(open);
   if (!open) return null;
   return (
     <div className="ix">
-      <div className={`ov ${center ? 'c' : ''}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        className={`ov ${center ? 'c' : ''}`}
+        style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}
+        onClick={(e) => e.target === e.currentTarget && onClose()}
+      >
         <div className={`sheet ${className ?? ''}`} role="dialog" aria-modal="true">
           {!center && <div className="grab" />}
           {children}
