@@ -87,7 +87,12 @@ export function NewPost() {
             setPhotos((x) => [...x, ...next]); e.target.value = '';
           }} />
         </label>
-        {!!photos.length && <div className="post-photos">{photos.map((p) => <img key={p.url} src={p.url} alt="รูปที่เลือก" />)}</div>}
+        {!!photos.length && <div className="post-photos">{photos.map((p) => (
+          <div className="post-photo-edit" key={p.url}>
+            <img src={p.url} alt={L('รูปที่เลือก', 'Selected photo')} />
+            <button type="button" className="btn g sm" disabled={busy} onClick={() => { URL.revokeObjectURL(p.url); setPhotos((x) => x.filter((item) => item.url !== p.url)); }}>{L('เอารูปออก', 'Remove photo')}</button>
+          </div>
+        ))}</div>}
         <button disabled={busy} className="btn y">
           {L('โพสต์', 'Post')}
         </button>
