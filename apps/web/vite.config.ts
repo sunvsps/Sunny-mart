@@ -30,7 +30,8 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       injectManifest: {
-        globPatterns: ['**/*.{html,css,ico,png,svg,woff2}', 'assets/index-*.js'],
+        // Every page chunk too, so any page opens offline and after a deploy.
+        globPatterns: ['**/*.{html,css,js,ico,png,svg,woff2}'],
       },
     }),
   ],

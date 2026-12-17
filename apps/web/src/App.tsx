@@ -1,10 +1,10 @@
 import { LineBrowserBanner } from './components/LineBrowserBanner';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, type ComponentType } from 'react';
 import { api } from './lib/api';
 import { buyerStepNotices, chatNotices, finishedNotice, notificationNotices, sellerNewNotices, sellerSlipNotices } from './lib/liveNotices';
 import { markNotificationRead, reloadNotifications, setNotifications, type NotificationRow } from './lib/inbox';
-import { BottomNav, NoticeToaster, Toaster } from './components/ui';
+import { BottomNav, Loading, NoticeToaster, Toaster } from './components/ui';
 import { PhoneVerifySheet } from './components/PhoneVerify';
 import { loudest, type OrderDto, type Paged, type UnreadChatsDto } from '@sunnymart/shared';
 import { announceOrdersChanged, notice, useApi, type Notice } from './lib/hooks';
@@ -12,33 +12,74 @@ import { onWorkerMessage, syncPush } from './lib/push';
 import { playLevel, soundEnabled, speak } from './lib/sound';
 import { useAuth } from './lib/auth';
 import { CartProvider } from './lib/cart';
-import { AdminPage } from './pages/Admin';
-import { CartPage, CartsPage } from './pages/Cart';
-import { BrowsePage, SearchPage } from './pages/Browse';
-import { ChatPage } from './pages/Chat';
-import { FoodHomePage } from './pages/FoodHome';
-import { FoodChatPage } from './pages/FoodChat';
-import { Board, EditPost, NewPost, Topic } from './ix/Board';
-import { Inbox, Conversation } from './ix/Sections';
-import { Market, MarketItem, MarketCart } from './ix/Market';
-import { Services, Provider, ServiceCart, BookingDetail, MyService } from './ix/Services';
 import { HomePage } from './ix/Home';
-import { AccountSettingsPage, MePage, PaymentSettingsPage } from './ix/Me';
-import { NotificationsPage } from './ix/Notifications';
-import { MainOrdersPage, MarketOrdersPage } from './ix/Orders';
-import { ListingPage, SellEditPage, SellNewPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
 import { takeAfterLogin } from './lib/login-gate';
-import { OrderPage } from './pages/Order';
-import { OrdersPage } from './pages/Orders';
-import { ShopPage } from './pages/Shop';
-import { ShopReviewsPage as CustomerShopReviewsPage } from './pages/ShopReviews';
-import { MenuEditPage, MenuManagePage } from './pages/seller/Menu';
-import { MyShopPage } from './pages/seller/MyShop';
-import { RoundNewPage, RoundPage } from './pages/seller/Rounds';
-import { SalesPage } from './pages/seller/Sales';
-import { ShopReviewsPage } from './pages/seller/Reviews';
-import { ShopSettingsPage } from './pages/seller/Settings';
+
+/**
+ * Every page except home and login loads on first visit, so opening the app only parses
+ * the code it shows. Each source file becomes its own chunk (all precached by the service worker).
+ */
+function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(async () => ({ default: (await load())[name] as M[K] & ComponentType<any> }));
+}
+const admin = () => import('./pages/Admin');
+const cart = () => import('./pages/Cart');
+const browse = () => import('./pages/Browse');
+const board = () => import('./ix/Board');
+const sections = () => import('./ix/Sections');
+const market = () => import('./ix/Market');
+const services = () => import('./ix/Services');
+const me = () => import('./ix/Me');
+const orders = () => import('./ix/Orders');
+const listings = () => import('./pages/Listings');
+const menu = () => import('./pages/seller/Menu');
+const rounds = () => import('./pages/seller/Rounds');
+
+const AdminPage = page(admin, 'AdminPage');
+const CartPage = page(cart, 'CartPage');
+const CartsPage = page(cart, 'CartsPage');
+const BrowsePage = page(browse, 'BrowsePage');
+const SearchPage = page(browse, 'SearchPage');
+const ChatPage = page(() => import('./pages/Chat'), 'ChatPage');
+const FoodHomePage = page(() => import('./pages/FoodHome'), 'FoodHomePage');
+const FoodChatPage = page(() => import('./pages/FoodChat'), 'FoodChatPage');
+const Board = page(board, 'Board');
+const EditPost = page(board, 'EditPost');
+const NewPost = page(board, 'NewPost');
+const Topic = page(board, 'Topic');
+const Inbox = page(sections, 'Inbox');
+const Conversation = page(sections, 'Conversation');
+const Market = page(market, 'Market');
+const MarketItem = page(market, 'MarketItem');
+const MarketCart = page(market, 'MarketCart');
+const Services = page(services, 'Services');
+const Provider = page(services, 'Provider');
+const ServiceCart = page(services, 'ServiceCart');
+const BookingDetail = page(services, 'BookingDetail');
+const MyService = page(services, 'MyService');
+const AccountSettingsPage = page(me, 'AccountSettingsPage');
+const MePage = page(me, 'MePage');
+const PaymentSettingsPage = page(me, 'PaymentSettingsPage');
+const NotificationsPage = page(() => import('./ix/Notifications'), 'NotificationsPage');
+const MainOrdersPage = page(orders, 'MainOrdersPage');
+const MarketOrdersPage = page(orders, 'MarketOrdersPage');
+const ListingPage = page(listings, 'ListingPage');
+const SellEditPage = page(listings, 'SellEditPage');
+const SellNewPage = page(listings, 'SellNewPage');
+const OrderPage = page(() => import('./pages/Order'), 'OrderPage');
+const OrdersPage = page(() => import('./pages/Orders'), 'OrdersPage');
+const ShopPage = page(() => import('./pages/Shop'), 'ShopPage');
+const CustomerShopReviewsPage = page(() => import('./pages/ShopReviews'), 'ShopReviewsPage');
+const MenuEditPage = page(menu, 'MenuEditPage');
+const MenuManagePage = page(menu, 'MenuManagePage');
+const MyShopPage = page(() => import('./pages/seller/MyShop'), 'MyShopPage');
+const RoundNewPage = page(rounds, 'RoundNewPage');
+const RoundPage = page(rounds, 'RoundPage');
+const SalesPage = page(() => import('./pages/seller/Sales'), 'SalesPage');
+const ShopReviewsPage = page(() => import('./pages/seller/Reviews'), 'ShopReviewsPage');
+const ShopSettingsPage = page(() => import('./pages/seller/Settings'), 'ShopSettingsPage');
 
 /** Food section pages that show the food footer (prototype food.html `nav()`). */
 const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
@@ -185,6 +226,7 @@ function Shell() {
   return (
     <div id="app" style={{ paddingBottom: 0 }}>
       <div className={ix ? undefined : 'fx'}>
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -242,6 +284,7 @@ function Shell() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         {(loc.pathname === '/login' || loc.pathname === '/me') && (
           <footer className={`site-credit${showNav || ix ? ' site-credit-with-nav' : ''}`}>
             <span>© {new Date().getFullYear()} IN ZENITHS</span>
