@@ -343,6 +343,9 @@
 .ix .qt button:disabled{background:#eee;color:#595959;filter:grayscale(1);cursor:not-allowed}
 .ix .qt button:disabled small{display:block;margin-top:2px;font:500 11px/1.2 Sarabun,sans-serif}
 .ix .qt .t1 span{color:#202c27}
+/* Red count on a category tile: orders waiting for my shop in that section. */
+.ix .qt button{position:relative}
+.ix .qt .qt-bdg{position:absolute;top:-6px;right:-4px;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:var(--acc,#d93a22);color:#fff;border:2.5px solid var(--card,#fff);box-sizing:border-box;font:700 13px/19px Prompt,Sarabun,sans-serif;font-style:normal;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.18)}
 @media(max-width:600px){
   .ix .home-page>.top{padding:9px 14px 16px;border-radius:0 0 24px 24px}
   .ix .home-page>.top .logo{font-size:22px}
