@@ -375,6 +375,18 @@ describe('admin and privacy', () => {
     expect(dropped.payment.amountSatang).toBe(30000);
   });
 
+  it('finds a listing by the first 8 characters of its id for short share links', async () => {
+    const seller = await resident(ctx.app, '0811111111', 'ป้าแดง', 'B-1201');
+    const listing = (await seller.call('POST', '/my/listings', { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', condition: 'good', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] })).json();
+    const guest = (url: string) => ctx.app.inject({ method: 'GET', url });
+    const res = await guest(`/listings/by-code/${listing.id.slice(0, 8)}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ id: listing.id });
+    const other = listing.id.startsWith('0') ? '1' : '0';
+    expect((await guest(`/listings/by-code/${other}${listing.id.slice(1, 8)}`)).statusCode).toBe(404);
+    expect((await guest('/listings/by-code/xyz')).statusCode).toBe(400);
+  });
+
   it('publishes multiple market listings as separate records in one batch', async () => {
     const seller = await resident(ctx.app, '0811111111', 'เจ');
     await seller.call('PUT', '/me/promptpay', { promptpayId: '0811111111' });

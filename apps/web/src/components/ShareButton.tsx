@@ -6,17 +6,20 @@ import { EXTERNAL_BROWSER_PARAM } from '../lib/lineBrowser';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const SHOP_PATH = new RegExp(`^/shop/(${UUID})(?:\\?item=(${UUID}))?$`, 'i');
+const LISTING_PATH = new RegExp(`^/market/item/(${UUID})$`, 'i');
 
 /**
- * Link to an in-app route that works when opened outside the app. A shop or menu item gets a
- * short link (/s/<shop>[/<item>], the first 8 characters of each id); the web server redirects it
- * and sends LINE users to their own browser.
+ * Link to an in-app route that works when opened outside the app. A shop, menu item or market
+ * listing gets a short link (/s/<shop>[/<item>] or /m/<listing>, the first 8 characters of each id);
+ * the web server redirects it and sends LINE users to their own browser.
  */
 export function shareUrl(path: string, base: string = location.href) {
   const app = new URL('.', base);
   const shop = SHOP_PATH.exec(path);
   const code = (id: string) => id.slice(0, 8).toLowerCase();
   if (shop) return new URL(`s/${code(shop[1]!)}${shop[2] ? `/${code(shop[2])}` : ''}`, app).href;
+  const listing = LISTING_PATH.exec(path);
+  if (listing) return new URL(`m/${code(listing[1]!)}`, app).href;
   return `${app.origin}${app.pathname}?${EXTERNAL_BROWSER_PARAM}=1#${path}`;
 }
 

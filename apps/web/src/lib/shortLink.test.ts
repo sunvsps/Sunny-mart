@@ -16,14 +16,20 @@ describe('short share links', () => {
     expect(shareUrl(`/shop/${SHOP}?item=${ITEM}`, base)).toBe('https://talatlukbaan.com/s/d7e5b16b/0a1b2c3d');
   });
 
+  it('shares a market listing as a short link', () => {
+    expect(shareUrl(`/market/item/${ITEM}`, 'https://talatlukbaan.com/#/market')).toBe('https://talatlukbaan.com/m/0a1b2c3d');
+  });
+
   it('keeps the full link for other pages', () => {
-    expect(shareUrl('/market/item/abc', 'https://talatlukbaan.com/#/market')).toBe('https://talatlukbaan.com/?openExternalBrowser=1#/market/item/abc');
+    expect(shareUrl('/board/abc', 'https://talatlukbaan.com/#/board')).toBe('https://talatlukbaan.com/?openExternalBrowser=1#/board/abc');
   });
 
   it('redirects to the app, asking LINE to open the phone browser', () => {
     expect(shortLinkTarget('/s/d7e5b16b', SAFARI_UA)).toBe('/#/s/d7e5b16b');
     expect(shortLinkTarget('/s/D7E5B16B/0a1b2c3d/', SAFARI_UA)).toBe('/#/s/d7e5b16b/0a1b2c3d');
     expect(shortLinkTarget('/s/d7e5b16b', LINE_UA)).toBe('/?openExternalBrowser=1#/s/d7e5b16b');
+    expect(shortLinkTarget('/m/0A1B2C3D', LINE_UA)).toBe('/?openExternalBrowser=1#/m/0a1b2c3d');
+    expect(shortLinkTarget('/m/0a1b2c3d/d7e5b16b', SAFARI_UA)).toBeNull();
     expect(shortLinkTarget('/s/assets/index.js', SAFARI_UA)).toBeNull();
     expect(shortLinkTarget('/s/xyz', SAFARI_UA)).toBeNull();
   });

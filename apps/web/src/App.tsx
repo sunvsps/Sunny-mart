@@ -71,7 +71,7 @@ const SellNewPage = page(listings, 'SellNewPage');
 const OrderPage = page(() => import('./pages/Order'), 'OrderPage');
 const OrdersPage = page(() => import('./pages/Orders'), 'OrdersPage');
 const ShopPage = page(() => import('./pages/Shop'), 'ShopPage');
-const ShortLinkPage = page(() => import('./pages/Shop'), 'ShortLinkPage');
+const ShortLinkPage = page(() => import('./pages/ShortLink'), 'ShortLinkPage');
 const CustomerShopReviewsPage = page(() => import('./pages/ShopReviews'), 'ShopReviewsPage');
 const MenuEditPage = page(menu, 'MenuEditPage');
 const MenuManagePage = page(menu, 'MenuManagePage');
@@ -262,7 +262,8 @@ function Shell() {
           <Route path="/food" element={<FoodHomePage />} />
           <Route path="/food/orders" element={<OrdersPage />} />
           <Route path="/food/chat" element={<FoodChatPage />} />
-          <Route path="/s/:code/:item?" element={<ShortLinkPage />} />
+          <Route path="/s/:code/:item?" element={<ShortLinkPage kind="shop" />} />
+          <Route path="/m/:code" element={<ShortLinkPage kind="listing" />} />
           <Route path="/shop/:id" element={<ShopPage />} />
           <Route path="/shop/:id/reviews" element={<CustomerShopReviewsPage />} />
           <Route path="/cart" element={<CartsPage />} />
