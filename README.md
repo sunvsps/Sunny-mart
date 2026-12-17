@@ -93,6 +93,6 @@ Background jobs (every minute in the API process): auto-cancel orders not accept
 
 ## Not in MVP1 yet
 
-- Real SMS OTP provider (dev prints the code), LINE OA notifications (buyers/sellers see updates by polling for now)
+- Real SMS OTP provider (dev prints the code), LINE OA notifications (Web Push with sound is in: see [docs/push-notifications.md](docs/push-notifications.md))
 - Object storage bucket for photos (local disk now; swap `LocalStorage` for S3/R2), Sentry and uptime checks
 - AI features are MVP2 (see the Obsidian backlog)

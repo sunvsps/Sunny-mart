@@ -17,13 +17,13 @@ describe('buyerStepNotices', () => {
 
   it('announces each step with a link to the order', () => {
     const accepted = buyerStepNotices([order()], [order({ status: 'accepted', prepMinutes: 20 })]).notices;
-    expect(accepted).toEqual([{ title: 'ร้านรับออเดอร์แล้ว', body: 'ครัวบ้านอิ่ม · ประมาณ 20 นาที', href: '/order/o1' }]);
+    expect(accepted).toEqual([{ title: 'ร้านรับออเดอร์แล้ว', body: 'ครัวบ้านอิ่ม · ประมาณ 20 นาที', href: '/order/o1', level: 'normal' }]);
 
     const dropped = buyerStepNotices([order({ status: 'accepted' })], [order({ status: 'dropped', slot: '3', payRequestedAt: 'x' })]).notices;
-    expect(dropped[0]).toMatchObject({ title: 'ร้านวางของแล้ว จ่ายเงินได้เลย', body: 'ครัวบ้านอิ่ม · ตึก A ช่อง 3' });
+    expect(dropped[0]).toMatchObject({ title: 'ร้านวางของแล้ว จ่ายเงินได้เลย', body: 'ครัวบ้านอิ่ม · ตึก A ช่อง 3', level: 'urgent' });
 
     const payLater = buyerStepNotices([order({ status: 'dropped' })], [order({ status: 'dropped', payRequestedAt: 'x' })]).notices;
-    expect(payLater[0]?.title).toBe('ร้านขอให้ชำระเงิน');
+    expect(payLater[0]).toMatchObject({ title: 'ร้านขอให้ชำระเงิน', level: 'urgent' });
   });
 
   it('tells the buyer when the seller has not received the money', () => {
@@ -62,8 +62,12 @@ describe('notificationNotices', () => {
   const row = (id: string, kind = 'post_comment', readAt: string | null = null) => ({ id, kind, title: 't' + id, body: 'b', href: null, readAt });
   it('shows only new unread rows not already covered by order polling', () => {
     expect(notificationNotices(null, [row('1')])).toEqual([]);
-    const n = notificationNotices(new Set(['1']), [row('1'), row('2'), row('3', 'order_accepted'), row('4', 'post_comment', 'read')]);
-    expect(n).toEqual([{ id: '2', title: 't2', body: 'b', href: '/notifications' }]);
+    const n = notificationNotices(new Set(['1']), [row('1'), row('2'), row('3', 'order_accepted'), row('4', 'post_comment', 'read'), row('5', 'order_dropped'), row('6', 'chat_message')]);
+    expect(n).toEqual([{ id: '2', title: 't2', body: 'b', href: '/notifications', level: 'silent' }]);
+  });
+  it('rings for a new booking and stays quiet for a comment', () => {
+    const n = notificationNotices(new Set(), [row('1', 'booking_new'), row('2', 'report_new'), row('3')]);
+    expect(n.map((x) => x.level)).toEqual(['urgent', 'normal', 'silent']);
   });
 });
 
@@ -82,8 +86,8 @@ describe('sellerNewNotices', () => {
     const food = order({ ...buyer, id: 'o2', number: 9 });
     const market = order({ ...buyer, id: 'o3', shop: null, listing: { id: 'l1', title: 'โต๊ะไม้' } } as unknown as Partial<OrderDto>);
     expect(sellerNewNotices(new Set(['o1']), [order(buyer), food, market])).toEqual([
-      { title: 'ออเดอร์มาแล้ว', body: '#9 · Sunny · ฿180', href: '/order/o2' },
-      { title: 'มีคนสั่งซื้อของคุณ', body: 'โต๊ะไม้ · Sunny · ฿180', href: '/order/o3' },
+      { title: 'ออเดอร์มาแล้ว', body: '#9 · Sunny · ฿180', href: '/order/o2', level: 'urgent' },
+      { title: 'มีคนสั่งซื้อของคุณ', body: 'โต๊ะไม้ · Sunny · ฿180', href: '/order/o3', level: 'urgent' },
     ]);
   });
 });
@@ -93,8 +97,8 @@ describe('chatNotices', () => {
   it('announces a section whose unread count went up, unless its chats are open', () => {
     expect(chatNotices(null, c(1), '/')).toEqual([]);
     expect(chatNotices(c(0), c(2, 1), '/')).toEqual([
-      { title: 'มีข้อความใหม่', body: 'แชทอาหาร · ยังไม่อ่าน 2 ข้อความ', href: '/food/chat' },
-      { title: 'มีข้อความใหม่', body: 'แชทซื้อขาย · ยังไม่อ่าน 1 ข้อความ', href: '/market/chat' },
+      { title: 'มีข้อความใหม่', body: 'แชทอาหาร · ยังไม่อ่าน 2 ข้อความ', href: '/food/chat', level: 'normal' },
+      { title: 'มีข้อความใหม่', body: 'แชทซื้อขาย · ยังไม่อ่าน 1 ข้อความ', href: '/market/chat', level: 'normal' },
     ]);
     expect(chatNotices(c(0), c(1), '/order/o1/chat')).toEqual([]);
     expect(chatNotices(c(0, 0), c(0, 1), '/market/chat/t1')).toEqual([]);

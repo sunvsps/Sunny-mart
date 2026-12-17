@@ -1,3 +1,4 @@
+import type { NotificationLevel } from '@sunnymart/shared';
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
 import { ApiFailure, api } from './api';
 import { fetchShared, readCache, subscribeCache, writeCache } from './apiCache';
@@ -128,7 +129,7 @@ export const setToastImpl = (fn: ToastFn) => {
 };
 
 /** A tappable heads-up for something that changed while the app was open (order steps, payments, notifications). */
-export type Notice = { title: string; body?: string; href?: string; onOpen?: () => void };
+export type Notice = { title: string; body?: string; href?: string; onOpen?: () => void; level?: NotificationLevel };
 type NoticeFn = (n: Notice) => void;
 let noticeImpl: NoticeFn = () => {};
 export const notice: NoticeFn = (n) => noticeImpl(n);
