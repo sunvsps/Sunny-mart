@@ -1,3 +1,4 @@
+import { ShareButton } from '../components/ShareButton';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { type ListingDto, type OrderDto, type Paged, type Zone, formatBaht, ZONE_LABELS } from '@sunnymart/shared';
@@ -202,9 +203,12 @@ export function MarketItem() {
         title={L('รายละเอียดสินค้า', 'Item details')}
         back={back}
         right={
-          <Link className="ib t" to="/market/cart">
-            {L('รถเข็น', 'Cart')} ({items.length})
-          </Link>
+          <>
+            {l && <ShareButton title={l.title} path={`/market/item/${l.id}`} />}
+            <Link className="ib t" to="/market/cart">
+              {L('รถเข็น', 'Cart')} ({items.length})
+            </Link>
+          </>
         }
       />
       {error ? (
