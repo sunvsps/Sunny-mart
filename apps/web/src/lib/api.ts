@@ -1,4 +1,5 @@
 import type { ApiError, TokenPair } from '@sunnymart/shared';
+import { clearApiCache } from './apiCache';
 import { askForPhone } from './phone-required';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
@@ -31,6 +32,8 @@ export const tokenStore = {
     return currentTokens;
   },
   set(pair: TokenPair | null) {
+    // Signed out or the session ended: drop cached screens so the next user never sees them.
+    if (!pair) clearApiCache();
     currentTokens = pair;
     if (pair?.refreshToken) storeRefreshToken(pair.refreshToken);
     else if (!pair) storeRefreshToken(null);
