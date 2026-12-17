@@ -23,6 +23,30 @@ import { otpService } from '../lib/otp.js';
 import { isPhoneVerified, mustVerifyPhone } from '../lib/verified.js';
 import type { Env } from '../env.js';
 
+/** Days after a user's last finished order before they may delete their profile. */
+export const DELETE_COOLDOWN_DAYS = 7;
+
+/**
+ * What a deleted profile looked like, kept in the audit log for fraud follow-up (admin only).
+ * The full phone and bank account are not copied here: they stay encrypted on the user row.
+ */
+export const deletedSnapshot = (u: User) => ({
+  nickname: u.nickname,
+  room: u.room,
+  building: u.building,
+  phoneLast4: u.phoneLast4,
+  email: u.email,
+  lineId: u.lineId,
+  promptpayId: u.promptpayId,
+  bankName: u.bankName,
+  bankAccountName: u.bankAccountName,
+  avatarUrl: u.avatarUrl,
+  hadGoogleLogin: Boolean(u.googleSubject),
+  hadLineLogin: Boolean(u.lineSubject),
+  unpaidStrikes: u.unpaidStrikes,
+  memberSince: u.createdAt.toISOString(),
+});
+
 export const toMe = (u: User & { condo: Condo }, env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER'>): Me => ({
   id: u.id,
   condoId: u.condoId,
@@ -172,10 +196,16 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   // ───── delete profile ─────
 
   /**
-   * Removes the name, photo, email and PromptPay, frees the phone number for a new signup,
-   * closes the user's shop and listings, and signs out every device. Orders stay for the
-   * other party's records but show the anonymous name. The encrypted phone is kept for the
-   * retention period in decision #15.
+   * Hides the name, photo, email and PromptPay from other residents, closes the user's shop
+   * and listings, and signs out every device. Orders stay for the other party's records but
+   * show the anonymous name.
+   *
+   * Anti-fraud: nothing that identifies the person is thrown away. Before the profile is
+   * blanked, a snapshot (name, room, contact, payout details, strikes) goes into the audit
+   * log, the encrypted phone and bank account stay on the row, and the phone hash is kept
+   * inside the "deleted:" placeholder so the same number signing up again inherits its
+   * unpaid strikes. Deletion is also refused for DELETE_COOLDOWN_DAYS after the last order,
+   * so a buyer or seller cannot finish a deal and vanish before the other side can report.
    */
   app.post('/me/delete', { preHandler: app.authenticate }, async (req, reply) => {
     deleteMeBody.parse(req.body);
@@ -188,6 +218,18 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
       where: { status: { in: ['pending', 'confirmed'] }, OR: [{ buyerId: me.id }, { provider: { ownerId: me.id } }] },
     });
     if (bookings) throw conflict('open_bookings', `ยังมีการจองบริการค้าง ${bookings} รายการ ต้องจบก่อนถึงลบโปรไฟล์ได้`);
+    const full = await db.user.findUniqueOrThrow({ where: { id: me.id } });
+    if (full.unpaidStrikes > 0) throw conflict('unpaid_strikes', 'บัญชีนี้มีประวัติไม่จ่ายเงิน ติดต่อแอดมินคอนโดก่อนลบโปรไฟล์');
+    const since = new Date(Date.now() - DELETE_COOLDOWN_DAYS * 86_400_000);
+    const recent = await db.order.findFirst({
+      where: { endedAt: { gte: since }, OR: [{ buyerId: me.id }, { shop: { ownerId: me.id } }, { listing: { sellerId: me.id } }] },
+      orderBy: { endedAt: 'desc' },
+      select: { endedAt: true },
+    });
+    if (recent?.endedAt) {
+      const until = new Date(recent.endedAt.getTime() + DELETE_COOLDOWN_DAYS * 86_400_000);
+      throw conflict('recent_orders', `เพิ่งมีออเดอร์จบไป ลบโปรไฟล์ได้หลังวันที่ ${until.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok' })} (รอ ${DELETE_COOLDOWN_DAYS} วันหลังออเดอร์ล่าสุด)`);
+    }
     await db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: me.id },
@@ -203,13 +245,14 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
           avatarUrl: null,
           lineId: null,
           promptpayId: null,
-          phoneHash: `deleted:${randomUUID()}`,
+          // Keeps the real hash (not the phone) so a re-signup with this number is linked back.
+          phoneHash: `deleted:${full.phoneHash && !full.phoneHash.startsWith('deleted:') ? `${full.phoneHash}:` : ''}${randomUUID()}`,
         },
       });
       await tx.shop.updateMany({ where: { ownerId: me.id }, data: { status: 'paused' } });
       await tx.listing.updateMany({ where: { sellerId: me.id, status: 'active' }, data: { status: 'closed' } });
       await tx.session.updateMany({ where: { userId: me.id, revokedAt: null }, data: { revokedAt: new Date() } });
-      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.delete_profile', targetType: 'user', targetId: me.id, ip: req.ip });
+      await audit(tx, { condoId: me.condoId, actorId: me.id, action: 'user.delete_profile', targetType: 'user', targetId: me.id, before: deletedSnapshot(full), ip: req.ip });
     });
     reply.status(204);
   });

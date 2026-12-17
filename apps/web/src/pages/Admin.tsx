@@ -17,7 +17,7 @@ type Section = keyof typeof sections;
 
 type Health = { ordersToday: number; openShops: number; slipsWaiting: number; openReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number; dbMs: number; uptimeSeconds: number; requests: number; errors: number };
 type ReportRow = { result: string | null; postId: string | null; bookingId: string | null; id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null; post: { id: string; title: string; deletedAt: string | null } | null };
-type UserRow = { id: string; nickname: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[] };
+type UserRow = { id: string; nickname: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[]; room: string; deletedAt: string | null; deletedProfile: { nickname?: string; room?: string; building?: string; email?: string | null; lineId?: string | null; promptpayId?: string | null; bankName?: string | null; bankAccountName?: string | null; unpaidStrikes?: number } | null; trades: { id: string; number: number; role: 'buyer' | 'seller'; what: string; status: string; payment: string | null; totalSatang: number; placedAt: string; reports: number }[] };
 type AuditRow = { id: string; action: string; targetType: string; targetId: string | null; reason: string | null; at: string; actor: string; after: unknown };
 
 const askReason = (what: string) => {
@@ -157,19 +157,52 @@ async function openSlip(orderId: string, reason: string) {
 
 function UsersTab() {
   const [q, setQ] = useState('');
-  const { data, reload } = useApi<UserRow[]>(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const [onlyDeleted, setOnlyDeleted] = useState(false);
+  const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(onlyDeleted ? { deleted: '1' } : {}) }).toString();
+  const { data, reload } = useApi<UserRow[]>(`/admin/users${qs ? `?${qs}` : ''}`);
   const { busy, run } = useAction();
   const [phones, setPhones] = useState<Record<string, string>>({});
   return (
     <section className="sec">
-      <input type="search" placeholder="ค้นหาชื่อเล่นหรือเบอร์ 4 ตัวท้าย" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาสมาชิก" />
+      <input type="search" placeholder="ค้นหาชื่อเล่น ห้อง หรือเบอร์ 4 ตัวท้าย" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาสมาชิก" />
+      <div className="chips small">
+        <button className={`chip ${!onlyDeleted ? 'on' : ''}`} aria-pressed={!onlyDeleted} onClick={() => setOnlyDeleted(false)}>ทั้งหมด</button>
+        <button className={`chip ${onlyDeleted ? 'on' : ''}`} aria-pressed={onlyDeleted} onClick={() => setOnlyDeleted(true)}>ลบโปรไฟล์แล้ว</button>
+      </div>
       {!data && <Loading />}
       {data?.map((u) => (
         <article key={u.id} className="hc">
           <div className="kv">
             <b>{u.nickname}</b>
-            <span className={`pill ${u.status === 'active' ? 'pill-ok' : 'pill-bad'}`}>{u.status === 'active' ? 'ใช้งาน' : 'พักบัญชี'}</span>
+            <span className={`pill ${u.status === 'active' ? 'pill-ok' : 'pill-bad'}`}>{u.status === 'active' ? 'ใช้งาน' : u.status === 'deleted' ? 'ลบโปรไฟล์แล้ว' : 'พักบัญชี'}</span>
           </div>
+          {u.status === 'deleted' && (
+            <div className="note">
+              {u.deletedAt && `ลบเมื่อ ${new Date(u.deletedAt).toLocaleString('th-TH')} · `}
+              {u.deletedProfile
+                ? [
+                    `ชื่อเดิม ${u.deletedProfile.nickname ?? '—'}`,
+                    `ตึก ${u.deletedProfile.building ?? '—'} ห้อง ${u.deletedProfile.room ?? u.room}`,
+                    u.deletedProfile.email && `อีเมล ${u.deletedProfile.email}`,
+                    u.deletedProfile.lineId && `LINE ${u.deletedProfile.lineId}`,
+                    u.deletedProfile.promptpayId && `พร้อมเพย์ ${u.deletedProfile.promptpayId}`,
+                    u.deletedProfile.bankName && `ธนาคาร ${u.deletedProfile.bankName} (${u.deletedProfile.bankAccountName ?? ''})`,
+                  ].filter(Boolean).join(' · ')
+                : `ห้อง ${u.room}`}
+              {u.trades.length > 0 && (
+                <details>
+                  <summary>ประวัติซื้อขายก่อนลบ {u.trades.length} รายการ{u.trades.some((t) => t.reports > 0) && ` · มีเรื่องร้องเรียน ${u.trades.reduce((n, t) => n + t.reports, 0)}`}</summary>
+                  <ul>
+                    {u.trades.map((t) => (
+                      <li key={`${t.id}-${t.role}`}>
+                        #{t.number} {t.role === 'buyer' ? 'ซื้อจาก' : 'ขาย'} {t.what} · {(t.totalSatang / 100).toLocaleString('th-TH')} บาท · {t.status}{t.payment && ` / ${t.payment}`} · {new Date(t.placedAt).toLocaleDateString('th-TH')}{t.reports > 0 && ` · ⚠ ร้องเรียน ${t.reports}`}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           <div className="note">
             {phones[u.id] ?? u.phoneMasked} {u.role === 'admin' && '· แอดมิน'} {u.shops.length > 0 && `· ร้าน ${u.shops.map((s) => s.name).join(', ')}`} {u.unpaidStrikes > 0 && `· ไม่จ่าย ${u.unpaidStrikes} ครั้ง`}
           </div>
@@ -179,7 +212,7 @@ function UsersTab() {
                 ดูเบอร์เต็ม
               </button>
             )}
-            {u.role !== 'admin' && (
+            {u.role !== 'admin' && u.status !== 'deleted' && (
               <button className={`chip ${u.status === 'active' ? 'bad' : ''}`} disabled={busy} onClick={() => { const status = u.status === 'active' ? 'suspended' : 'active'; const reason = askReason(status === 'suspended' ? 'พักบัญชี' : 'คืนสิทธิ์'); if (reason) void run(() => api(`/admin/users/${u.id}/status`, { body: { status, reason } }), 'อัปเดตแล้ว').then(reload).catch(() => undefined); }}>
                 {u.status === 'active' ? 'พักบัญชี' : 'คืนสิทธิ์'}
               </button>

@@ -294,6 +294,12 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const user = await db.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({ where: { phoneHash: signup.phoneHash } });
       if (existing && existing.status !== 'deleted') throw badRequest('already_registered', 'เบอร์นี้สมัครแล้ว กรุณาเข้าสู่ระบบ');
+      // A number that belonged to a deleted profile keeps that profile's unpaid strikes.
+      const previous = await tx.user.findMany({
+        where: { status: 'deleted', phoneHash: { startsWith: `deleted:${signup.phoneHash}:` } },
+        select: { id: true, unpaidStrikes: true },
+      });
+      const unpaidStrikes = previous.reduce((n, p) => Math.max(n, p.unpaidStrikes), 0);
       const data = {
         condoId: condo.id,
         phoneHash: signup.phoneHash,
@@ -303,6 +309,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         room: body.room,
         building: body.building,
         status: 'active' as const,
+        unpaidStrikes,
         pdpaConsentAt: new Date(),
         deletedAt: null,
       };
@@ -315,7 +322,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         action: 'user.register',
         targetType: 'user',
         targetId: u.id,
-        after: { nickname: u.nickname, building: u.building },
+        after: { nickname: u.nickname, building: u.building, ...(previous.length ? { previousDeletedUserIds: previous.map((p) => p.id), unpaidStrikes } : {}) },
         ip: req.ip,
       });
       return u;

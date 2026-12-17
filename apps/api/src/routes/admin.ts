@@ -150,13 +150,55 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get('/admin/users', async (req) => {
-    const { q } = z.object({ q: z.string().trim().max(30).optional() }).parse(req.query);
+    const { q, deleted } = z.object({ q: z.string().trim().max(30).optional(), deleted: z.enum(['1']).optional() }).parse(req.query);
+    // Deleted profiles show "ผู้ใช้ที่ลบแล้ว", so also search the name they had (kept in the audit snapshot).
+    const formerIds = q
+      ? (await db.auditLog.findMany({
+          where: { condoId: condo(), action: 'user.delete_profile', before: { path: ['nickname'], string_contains: q } },
+          select: { targetId: true },
+          take: 100,
+        })).flatMap((a) => (a.targetId ? [a.targetId] : []))
+      : [];
     const rows = await db.user.findMany({
-      where: { condoId: condo(), ...(q ? { OR: [{ nickname: { contains: q, mode: 'insensitive' } }, { phoneLast4: q }] } : {}) },
+      where: {
+        condoId: condo(),
+        ...(deleted ? { status: 'deleted' as const } : {}),
+        ...(q ? { OR: [{ nickname: { contains: q, mode: 'insensitive' } }, { phoneLast4: q }, { room: q }, { id: { in: formerIds } }] } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
       include: { shops: { select: { id: true, name: true } } },
     });
+    // Deleted profiles: show who they were (snapshot saved at deletion) so fraud can be followed up.
+    const deletedIds = rows.filter((u) => u.status === 'deleted').map((u) => u.id);
+    const snaps = deletedIds.length
+      ? await db.auditLog.findMany({ where: { action: 'user.delete_profile', targetType: 'user', targetId: { in: deletedIds } }, orderBy: { at: 'desc' } })
+      : [];
+    const before = new Map<string, unknown>();
+    for (const a of snaps) if (a.targetId && !before.has(a.targetId)) before.set(a.targetId, a.before);
+    // Their trades, newest first: what they bought or sold before leaving, and any complaints on them.
+    const trades = deletedIds.length
+      ? await db.order.findMany({
+          where: { condoId: condo(), OR: [{ buyerId: { in: deletedIds } }, { shop: { ownerId: { in: deletedIds } } }, { listing: { sellerId: { in: deletedIds } } }] },
+          orderBy: { placedAt: 'desc' },
+          take: 300,
+          select: {
+            id: true, number: true, status: true, placedAt: true, endedAt: true, totalSatang: true, buyerId: true,
+            shop: { select: { name: true, ownerId: true } }, listing: { select: { title: true, sellerId: true } },
+            payment: { select: { status: true } }, _count: { select: { reports: true } },
+          },
+        })
+      : [];
+    const history = new Map<string, { id: string; number: number; role: 'buyer' | 'seller'; what: string; status: string; payment: string | null; totalSatang: number; placedAt: string; reports: number }[]>();
+    for (const o of trades) {
+      const sellerId = o.shop?.ownerId ?? o.listing?.sellerId;
+      for (const [uid, role] of [[o.buyerId, 'buyer'], [sellerId, 'seller']] as const) {
+        if (!uid || !deletedIds.includes(uid)) continue;
+        const list = history.get(uid) ?? [];
+        if (list.length < 20) list.push({ id: o.id, number: o.number, role, what: o.shop?.name ?? o.listing?.title ?? '—', status: o.status, payment: o.payment?.status ?? null, totalSatang: o.totalSatang, placedAt: o.placedAt.toISOString(), reports: o._count.reports });
+        history.set(uid, list);
+      }
+    }
     return rows.map((u) => ({
       id: u.id,
       nickname: u.nickname,
@@ -167,6 +209,10 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       unpaidStrikes: u.unpaidStrikes,
       shops: u.shops,
       createdAt: u.createdAt.toISOString(),
+      room: u.room,
+      deletedAt: u.deletedAt?.toISOString() ?? null,
+      deletedProfile: (before.get(u.id) ?? null) as Record<string, unknown> | null,
+      trades: history.get(u.id) ?? [],
     }));
   });
 
