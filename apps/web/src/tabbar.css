@@ -32,3 +32,9 @@ body:has(.nav.tabbar):has(.fx :is(.foot,.cartbar)) .fx{padding-bottom:calc(150px
 :is(.fx,.ix) .empty-state b{font:600 17px Prompt,Sarabun,sans-serif;color:var(--ink)}
 :is(.fx,.ix) .empty-state .meta{max-width:260px;line-height:1.5}
 :is(.fx,.ix) .empty-state .btn{width:auto;margin-top:10px;padding:11px 22px}
+/* Order lists with nothing in them yet: one calm picture in the middle of the page. */
+:is(.fx,.ix) .empty-orders{min-height:calc(100vh - 240px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:24px 28px}
+:is(.fx,.ix) .empty-orders-art{width:min(220px,60%);height:auto;margin-bottom:18px}
+:is(.fx,.ix) .empty-orders b{font:700 21px/1.35 Prompt,Sarabun,sans-serif;color:var(--ink)}
+:is(.fx,.ix) .empty-orders p{margin:0;max-width:300px;text-wrap:balance;color:var(--mut);font-size:15px}
+:is(.fx,.ix) .empty-orders .empty-orders-go{width:auto;margin-top:18px;padding:10px 22px;display:inline-flex}
