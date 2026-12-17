@@ -2,7 +2,7 @@ import type { NotificationLevel } from '@sunnymart/shared';
 
 /**
  * In-app alert sounds, made with Web Audio so there is no file to download.
- * Browsers keep audio muted until the first tap, so the shared context is unlocked on the first tap.
+ * Browsers keep audio muted until the first tap, so the shared context is unlocked by a tap (see below).
  */
 
 const SOUND_KEY = 'sunnymart.inAppSound';
@@ -27,27 +27,71 @@ function audio(): AudioContext | null {
   if (ctx) return ctx;
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return null;
-  ctx = new Ctx();
-  return ctx;
+  const c = new Ctx();
+  // Suspended again later (iOS: backgrounded, a phone call): wait for the next tap to resume.
+  c.onstatechange = () => { if (c.state !== 'running') arm(); };
+  ctx = c;
+  return c;
 }
 
-/** Call once at start-up: the first tap or key press lets later sounds play. */
-export function unlockAudioOnFirstTap() {
-  const unlock = () => {
-    const c = audio();
-    if (c?.state === 'suspended') void c.resume();
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
-  };
-  window.addEventListener('pointerdown', unlock);
-  window.addEventListener('keydown', unlock);
+/**
+ * Only some events count as the user's permission to play sound: a touch-down does not, a touch-up,
+ * click or key press does. Listening for `pointerdown` alone left phones muted until the in-app
+ * sound switch was flipped (its click did unlock audio).
+ */
+const UNLOCK_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+let armed = false;
+
+/** Inside a gesture: resume the context and play one silent sample (iOS Safari needs real playback). */
+function unlockNow() {
+  const c = audio();
+  if (!c) return;
+  try {
+    const silent = c.createBuffer(1, 1, 22050);
+    const src = c.createBufferSource();
+    src.buffer = silent;
+    src.connect(c.destination);
+    src.start(0);
+  } catch { /* resume() below is what matters on most browsers */ }
+  if (c.state !== 'running') void c.resume().then(() => { if (c.state === 'running') disarm(); }, () => undefined);
+  else disarm();
 }
+
+function arm() {
+  if (armed) return;
+  armed = true;
+  for (const e of UNLOCK_EVENTS) window.addEventListener(e, unlockNow, { capture: true, passive: true });
+}
+
+function disarm() {
+  if (!armed) return;
+  armed = false;
+  for (const e of UNLOCK_EVENTS) window.removeEventListener(e, unlockNow, { capture: true });
+}
+
+/**
+ * Call once at start-up. Listens for gestures until audio really runs, and again whenever the
+ * browser suspends it later (iOS does when the app goes to the background or a call comes in).
+ */
+export function unlockAudioOnFirstTap() {
+  arm();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !ctx || ctx.state === 'running') return;
+    // Coming back may resume by itself; if not, the next tap will.
+    void ctx.resume().catch(() => undefined);
+    arm();
+  });
+}
+
+/** Whether a sound played now would be heard (false until the first tap). For tests and diagnostics. */
+export const audioReady = () => ctx?.state === 'running';
 
 function tones(notes: { freq: number; at: number; len: number; gain: number }[]) {
   try {
     const c = audio();
     if (!c) return;
-    if (c.state === 'suspended') void c.resume();
+    // 'suspended' before the first tap, 'interrupted' on iOS after a call or backgrounding.
+    if (c.state !== 'running') void c.resume().catch(() => undefined);
     for (const n of notes) {
       const osc = c.createOscillator();
       const gain = c.createGain();
