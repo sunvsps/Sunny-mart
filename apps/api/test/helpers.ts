@@ -2,8 +2,9 @@ import { buildApp } from '../src/app.js';
 import { createPrisma } from '../src/db.js';
 import { loadEnv } from '../src/env.js';
 import { MemoryStorage } from '../src/lib/storage.js';
+import type { PushSender } from '../src/lib/push.js';
 
-export async function setupApp() {
+export async function setupApp(opts: { push?: PushSender } = {}) {
   const env = loadEnv({
     ...process.env,
     ...(process.env.TEST_DATABASE_URL ? { DATABASE_URL: process.env.TEST_DATABASE_URL } : {}),
@@ -14,7 +15,7 @@ export async function setupApp() {
   );
   await db.condo.create({ data: { id: env.DEFAULT_CONDO_ID, name: 'Test Condo' } });
   const storage = new MemoryStorage();
-  const app = await buildApp({ env, db, storage, logger: false });
+  const app = await buildApp({ env, db, storage, push: opts.push, logger: false });
   return { app, db, env, storage };
 }
 

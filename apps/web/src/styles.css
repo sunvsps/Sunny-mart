@@ -703,3 +703,8 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .shs-t:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:50%}
 @keyframes shs-fade{from{opacity:0}}
 @keyframes shs-up{from{transform:translateY(100%)}}
+
+.line-banner{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#06c755;color:#fff;font-size:13px;line-height:1.35}
+.line-banner span{flex:1}
+.line-banner a{padding:6px 12px;border-radius:999px;background:#fff;color:#06c755;font-weight:600;text-decoration:none;white-space:nowrap}
+.line-banner button{border:0;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
