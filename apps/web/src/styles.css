@@ -236,7 +236,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .mr .tx{flex:1}
 .fx .rec{font-size:11px;background:var(--ok);color:#fff;border-radius:6px;padding:1px 6px;font-family:Prompt}
 .fx .shade{position:fixed;inset:0;background:#0007;z-index:30;display:flex;align-items:flex-end;justify-content:center}
-.fx .sheet{background:var(--bg);width:100%;max-width:min(var(--app-w),560px);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;position:relative}
+.fx .sheet{background:var(--bg);width:100%;max-width:min(var(--app-w),560px);max-height:90%;overflow:auto;border-radius:22px 22px 0 0;position:relative}
 .fx .sheet .hero{aspect-ratio:2/1;border-radius:22px 22px 0 0}
 .fx .sheet .x{position:absolute;top:10px;left:10px;background:#fffd;color:#202c27;border-radius:50%}
 .fx .opt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:400;margin:0;cursor:pointer}
