@@ -153,6 +153,7 @@ model Post {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
+ editedAt DateTime? @map("edited_at")
  deletedAt DateTime? @map("deleted_at")
  comments Comment[]
  likes PostLike[]
@@ -172,6 +173,8 @@ model Comment {
  body String
  photoUrls String[] @default([]) @map("photo_urls")
  createdAt DateTime @default(now())
+ editedAt DateTime? @map("edited_at")
+ deletedAt DateTime? @map("deleted_at")
  @@index([postId,createdAt])
 }
 model PostLike {

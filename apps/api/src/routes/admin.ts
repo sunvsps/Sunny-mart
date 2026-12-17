@@ -127,6 +127,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         reporter: { select: { id: true, nickname: true } },
         order: { select: { id: true, number: true, buyerId: true, shop: { select: { name: true, ownerId: true } }, listing: { select: { sellerId: true } } } },
         listing: { select: { id: true, title: true, status: true, sellerId: true } },
+        post: { select: { id: true, title: true, deletedAt: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -212,6 +213,19 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     if (!l) throw notFound();
     await db.listing.update({ where: { id }, data: { status: 'hidden' } });
     await audit(db, { condoId: condo(), actorId: null, action: 'admin.listing_hide', targetType: 'listing', targetId: id, before: { status: l.status }, after: { status: 'hidden', adminUsername: adminName(req) }, reason, ip: req.ip });
+    return { ok: true };
+  });
+
+  /** Takes a reported post off the board. The author's words stay in the audit log for the record. */
+  app.post('/admin/posts/:id/hide', async (req) => {
+    const { id } = req.params as { id: string };
+    const { reason } = reasonSchema.parse(req.body);
+    const p = await db.post.findFirst({ where: { id, deletedAt: null, author: { condoId: condo() } } });
+    if (!p) throw notFound();
+    await db.$transaction(async (tx) => {
+      await tx.post.update({ where: { id }, data: { deletedAt: new Date() } });
+      await audit(tx, { condoId: condo(), actorId: null, action: 'admin.post_hide', targetType: 'post', targetId: id, before: { title: p.title, tag: p.tag, body: p.body, photoUrls: p.photoUrls }, after: { deleted: true, adminUsername: adminName(req) }, reason, ip: req.ip });
+    });
     return { ok: true };
   });
 

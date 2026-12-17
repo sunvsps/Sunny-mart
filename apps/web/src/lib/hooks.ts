@@ -168,3 +168,13 @@ export function useImagesReady(urls: string[] | null, timeoutMs = 2500) {
   }, [key, ready, timeoutMs]);
   return ready;
 }
+
+/** `v` once it has stopped changing for `ms`, trimmed: for search boxes that ask the server. */
+export function useDebounced(v: string, ms = 300) {
+  const [d, setD] = useState(v);
+  useEffect(() => {
+    const t = setTimeout(() => setD(v), ms);
+    return () => clearTimeout(t);
+  }, [v, ms]);
+  return d.trim();
+}

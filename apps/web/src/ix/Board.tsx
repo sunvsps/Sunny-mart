@@ -1,22 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { PostCardDto, PostDetailDto, PostTag } from '@sunnymart/shared';
+import type { CommentDto, PostCardDto, PostDetailDto, PostTag } from '@sunnymart/shared';
 import { api, apiUrl, upload } from '../lib/api';
 import { compressImage } from '../lib/image';
-import { useAction, useApi } from '../lib/hooks';
+import { useAction, useApi, useDebounced } from '../lib/hooks';
+import { dropCache } from '../lib/apiCache';
 import { useLang } from '../lib/lang';
 import { useLoginGate } from '../lib/login-gate';
 import { useAuth } from '../lib/auth';
 import { Avatar, Bar, Ix, PhotoViewer, useAgo } from './kit';
 import { PostRow, TAGS, TagChip } from './cards';
 
+/** Posts asked for at a time; "ดูกระทู้เพิ่ม" asks for the next lot. */
+const PAGE = 30;
+/** After a post changes, every screen showing it or a list of posts loads it fresh. */
+const forgetPosts = () => dropCache((path) => path.startsWith('/posts'));
+
 export function Board() {
   const { L } = useLang();
   const [tag, choose] = useState(''),
     [q, set] = useState(''),
-    [hot, sort] = useState(false);
-  const { data, error } = useApi<PostCardDto[]>('/posts?sort=' + (hot ? 'hot' : 'new'));
-  const rows = data?.filter((p) => (!tag || tag === p.tag) && (p.title + ' ' + p.body).toLowerCase().includes(q.trim().toLowerCase()));
+    [hot, sort] = useState(false),
+    [pages, setPages] = useState(1);
+  const dq = useDebounced(q);
+  // Search and topic filters run on the server, so they reach every post, not only the ones loaded.
+  const base = '/posts?' + new URLSearchParams({ sort: hot ? 'hot' : 'new', limit: String(PAGE), ...(tag ? { tag } : {}), ...(dq ? { q: dq } : {}) });
+  useEffect(() => setPages(1), [base]);
   return (
     <Ix>
       <Bar
@@ -45,9 +54,23 @@ export function Board() {
           </button>
         ))}
       </div>
-      {error || rows?.map((p) => <PostRow key={p.id} p={p} />)}
-      {rows?.length === 0 && <p className="empty">{L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
+      {Array.from({ length: pages }, (_, i) => (
+        <BoardPage key={base + i} path={base + '&offset=' + i * PAGE} first={i === 0} last={i === pages - 1} searching={!!(dq || tag)} more={() => setPages((n) => n + 1)} />
+      ))}
     </Ix>
+  );
+}
+function BoardPage({ path, first, last, searching, more }: { path: string; first: boolean; last: boolean; searching: boolean; more: () => void }) {
+  const { L } = useLang();
+  const { data, error } = useApi<PostCardDto[]>(path);
+  if (error) return <div className="pad">{error}</div>;
+  if (!data) return null;
+  return (
+    <>
+      {data.map((p) => <PostRow key={p.id} p={p} />)}
+      {first && data.length === 0 && <p className="empty">{searching ? L('ไม่พบกระทู้ที่ค้นหา', 'No matching posts') : L('ยังไม่มีกระทู้', 'No posts yet')}</p>}
+      {last && data.length === PAGE && <div className="pad"><button type="button" className="btn g board-more" onClick={more}>{L('ดูกระทู้เพิ่ม', 'More posts')}</button></div>}
+    </>
   );
 }
 export function NewPost() {
@@ -67,6 +90,7 @@ export function NewPost() {
             const photoUrls = [];
             for (const photo of photos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
             const p = await api<PostCardDto>('/posts', { body: { tag: form.get('tag'), title: form.get('title'), body: form.get('body'), photoUrls } });
+            forgetPosts();
             nav('/board/' + p.id, { replace: true });
           }).catch(() => {});
         }}
@@ -80,7 +104,7 @@ export function NewPost() {
         </select>
         <input name="title" maxLength={120} required placeholder={L('หัวข้อกระทู้', 'Title')} />
         <textarea rows={8} name="body" maxLength={5000} placeholder={L('รายละเอียด', 'Details')} />
-        <label className="forum-upload">📷 เพิ่มรูปประกอบกระทู้ (ไม่เกิน 4 รูป)
+        <label className="forum-upload">📷 {L('เพิ่มรูปประกอบกระทู้ (ไม่เกิน 4 รูป)', 'Add photos (up to 4)')}
           <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
             const picked = [...(e.target.files ?? [])].slice(0, 4 - photos.length);
             const next = await Promise.all(picked.map(async (f) => { const blob = await compressImage(f); return { blob, url: URL.createObjectURL(blob) }; }));
@@ -129,6 +153,7 @@ export function EditPost() {
       const photoUrls = [...savedPhotos];
       for (const photo of newPhotos) photoUrls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
       await api(path, { method: 'PUT', body: { tag, title, body, photoUrls } });
+      forgetPosts();
       nav('/board/' + id, { replace: true });
     }, L('บันทึกการแก้ไขแล้ว', 'Changes saved')).catch(() => {});
   };
@@ -227,13 +252,13 @@ export function Topic() {
               <Link className="btn g sm" to={`/board/${id}/edit`}>{L('แก้ไขกระทู้', 'Edit post')}</Link>
               <button type="button" className="btn g sm post-delete" disabled={busy} onClick={() => {
                 if (!window.confirm(L('ลบกระทู้นี้ใช่ไหม? กระทู้จะหายจากหน้าสาธารณะ', 'Delete this post? It will be removed from public view.'))) return;
-                void run(async () => { await api(path, { method: 'DELETE' }); nav('/board', { replace: true }); }, L('ลบกระทู้แล้ว', 'Post deleted')).catch(() => {});
+                void run(async () => { await api(path, { method: 'DELETE' }); forgetPosts(); nav('/board', { replace: true }); }, L('ลบกระทู้แล้ว', 'Post deleted')).catch(() => {});
               }}>{L('ลบกระทู้', 'Delete post')}</button>
             </div>}
             <h1>{p.title}</h1>
-            <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{ago(p.createdAt)}</small></div></div>
+            <div className="topic-author"><Avatar size={40} name={p.author.nickname} src={null} /><div><b>{p.author.nickname}</b><small>{ago(p.createdAt)}{p.editedAt && ' · ' + L('แก้ไขแล้ว', 'edited')}</small></div></div>
             {p.body && <p className="topic-post-body">{p.body}</p>}
-            {!!p.photoUrls?.length && <PostPhotos urls={p.photoUrls} alt="รูปประกอบกระทู้" />}
+            {!!p.photoUrls?.length && <PostPhotos urls={p.photoUrls} alt={L('รูปประกอบกระทู้', 'Post photo')} />}
             <div className="topic-actions">
               <button
                 disabled={busy}
@@ -254,22 +279,20 @@ export function Topic() {
             {!p.commentList.length && <p className="topic-empty">{L('ยังไม่มีความคิดเห็น มาเริ่มคุยกันได้เลย', 'No replies yet. Start the conversation.')}</p>}
             {p.commentList.map((c) => (
               <article className="topic-comment" key={c.id}>
-                <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{ago(c.createdAt)}</small></div></header>
-                <p>{c.body}</p>
-                {!!c.photoUrls?.length && <PostPhotos urls={c.photoUrls} alt="รูปประกอบคำตอบ" />}
+                <header><Avatar size={38} name={c.author.nickname} src={null} /><div className="topic-comment-meta"><b>#{c.n} · {c.author.nickname}</b><small>{ago(c.createdAt)}{c.editedAt && !c.deleted && ' · ' + L('แก้ไขแล้ว', 'edited')}</small></div></header>
+                <ReplyContent c={c} url={path + '/comments/' + c.id} reload={reload} />
                 <div className="thread-actions">
-                  <button type="button" disabled={busy} onClick={() => { setParent({ id: c.id, n: c.n }); input.current?.focus(); }}>
+                  {!c.deleted && <button type="button" disabled={busy} onClick={() => { if (!requireLogin()) return; setParent({ id: c.id, n: c.n }); input.current?.focus(); }}>
                     {L('ตอบกลับ', 'Reply')}
-                  </button>
+                  </button>}
                   {c.replies.length > 0 && <button type="button" aria-expanded={!!expanded[c.id]} onClick={() => setExpanded(old => ({ ...old, [c.id]: !old[c.id] }))}>
                     {expanded[c.id] ? L('ซ่อนความเห็นย่อย', 'Hide replies') : L('ดูความเห็นย่อย', 'Show replies')} ({c.replies.length})
                   </button>}
                 </div>
                 {expanded[c.id] && c.replies.map(reply => (
                   <article className="thread-child" key={reply.id}>
-                    <header><b>#{c.n}-{reply.n} · {reply.author.nickname}</b><small>{ago(reply.createdAt)}</small></header>
-                    <p>{reply.body}</p>
-                    {!!reply.photoUrls.length && <PostPhotos urls={reply.photoUrls} alt={L('รูปคำตอบ', 'Reply photo')} />}
+                    <header><b>#{c.n}-{reply.n} · {reply.author.nickname}</b><small>{ago(reply.createdAt)}{reply.editedAt && !reply.deleted && ' · ' + L('แก้ไขแล้ว', 'edited')}</small></header>
+                    <ReplyContent c={reply} url={path + '/comments/' + reply.id} reload={reload} />
                   </article>
                 ))}
               </article>
@@ -284,8 +307,8 @@ export function Topic() {
         </div>}
         {!!photos.length && <div className="reply-previews">{photos.map((photo, i) => (
           <span key={photo.url}>
-            <img src={photo.url} alt="รูปคำตอบ" />
-            <button type="button" disabled={busy} aria-label={L('เอารูปออก', 'Remove photo')} onClick={() => setPhotos((x) => x.filter((_, j) => j !== i))}>×</button>
+            <img src={photo.url} alt={L('รูปคำตอบ', 'Reply photo')} />
+            <button type="button" disabled={busy} aria-label={L('เอารูปออก', 'Remove photo')} onClick={() => { URL.revokeObjectURL(photo.url); setPhotos((x) => x.filter((_, j) => j !== i)); }}>×</button>
           </span>
         ))}</div>}
         <div className="reply-row">
@@ -313,11 +336,49 @@ export function Topic() {
             }}
             rows={1}
           />
-          <button type="submit" className="reply-send" disabled={busy || !body.trim()} aria-label={busy ? L('กำลังส่ง…', 'Sending…') : L('ส่ง', 'Send')}>
+          <button type="submit" className="reply-send" disabled={busy || (!body.trim() && !photos.length)} aria-label={busy ? L('กำลังส่ง…', 'Sending…') : L('ส่ง', 'Send')}>
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
           </button>
         </div>
       </form>}
     </Ix>
+  );
+}
+
+/** A reply's words and photos, with edit and remove for its author; a removed reply says so. */
+function ReplyContent({ c, url, reload }: { c: CommentDto; url: string; reload: () => Promise<void> }) {
+  const { me } = useAuth();
+  const { L } = useLang();
+  const { busy, run } = useAction();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (c.deleted) return <p className="topic-removed">{L('ความคิดเห็นนี้ถูกลบแล้ว', 'This reply was removed')}</p>;
+  if (draft !== null) {
+    return (
+      <form className="comment-edit" onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => { await api(url, { method: 'PUT', body: { body: draft } }); setDraft(null); await reload(); }, L('บันทึกการแก้ไขแล้ว', 'Changes saved')).catch(() => {});
+      }}>
+        <textarea rows={3} maxLength={2000} value={draft} aria-label={L('แก้ไขความคิดเห็น', 'Edit reply')} onChange={(e) => setDraft(e.target.value)} />
+        <div className="thread-actions">
+          <button type="submit" disabled={busy || (!draft.trim() && !c.photoUrls.length)}>{busy ? L('กำลังบันทึก…', 'Saving…') : L('บันทึก', 'Save')}</button>
+          <button type="button" disabled={busy} onClick={() => setDraft(null)}>{L('ยกเลิก', 'Cancel')}</button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <>
+      {c.body && <p>{c.body}</p>}
+      {!!c.photoUrls.length && <PostPhotos urls={c.photoUrls} alt={L('รูปประกอบคำตอบ', 'Reply photo')} />}
+      {c.author.id === me?.id && (
+        <div className="thread-actions comment-owner">
+          <button type="button" disabled={busy} onClick={() => setDraft(c.body)}>{L('แก้ไข', 'Edit')}</button>
+          <button type="button" className="post-delete" disabled={busy} onClick={() => {
+            if (!window.confirm(L('ลบความคิดเห็นนี้ใช่ไหม?', 'Remove this reply?'))) return;
+            run(async () => { await api(url, { method: 'DELETE' }); forgetPosts(); await reload(); }, L('ลบความคิดเห็นแล้ว', 'Reply removed')).catch(() => {});
+          }}>{L('ลบ', 'Remove')}</button>
+        </div>
+      )}
+    </>
   );
 }

@@ -16,7 +16,7 @@ const sections = {
 type Section = keyof typeof sections;
 
 type Health = { ordersToday: number; openShops: number; slipsWaiting: number; openReports: number; otpToday: number; otpFailRate: number; otpAlert: boolean; newUsers: number; dbMs: number; uptimeSeconds: number; requests: number; errors: number };
-type ReportRow = { result: string | null; postId: string | null; bookingId: string | null; id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null };
+type ReportRow = { result: string | null; postId: string | null; bookingId: string | null; id: string; reason: keyof typeof REPORT_REASONS; detail: string | null; status: string; createdAt: string; reporter: { nickname: string }; order: { id: string; number: number; shop: { name: string } | null } | null; listing: { id: string; title: string; status: string } | null; post: { id: string; title: string; deletedAt: string | null } | null };
 type UserRow = { id: string; nickname: string; status: string; role: string; phoneMasked: string; unpaidStrikes: number; shops: { name: string }[] };
 type AuditRow = { id: string; action: string; targetType: string; targetId: string | null; reason: string | null; at: string; actor: string; after: unknown };
 
@@ -123,7 +123,7 @@ function ReportsTab() {
           {r.order && <button className="chip" onClick={() => {setOrderId(r.order!.id); window.scrollTo(0,0);}}>เปิดออเดอร์ #{r.order.number} {r.order.shop?.name}</button>}
           {r.listing && <Link to={`/listing/${r.listing.id}`}>ประกาศ: {r.listing.title}</Link>}
           {r.detail && <p>{r.detail}</p>}
-          {r.postId && <Link to={`/board/${r.postId}`}>เปิดกระทู้ที่ถูกรายงาน</Link>}
+          {r.post && (r.post.deletedAt ? <p className="note">กระทู้: {r.post.title} (ถูกลบหรือซ่อนแล้ว)</p> : <Link to={`/board/${r.post.id}`}>กระทู้: {r.post.title}</Link>)}
           {r.bookingId && <p>รายการจองบริการ · {r.bookingId}</p>}
           {r.result && <p>ผลการจัดการ · {r.result}</p>}
           <div className="chips small" hidden={r.status === 'resolved' || r.status === 'dismissed'}>
@@ -132,6 +132,9 @@ function ReportsTab() {
             <button className="chip" disabled={busy} onClick={() => update(r.id, 'dismissed')}>ไม่ผิดกติกา</button>
             {r.listing && r.listing.status !== 'hidden' && (
               <button className="chip bad" disabled={busy} onClick={() => { const reason = askReason('ซ่อนประกาศ'); if (reason) void run(() => api(`/admin/listings/${r.listing!.id}/hide`, { body: { reason } }), 'ซ่อนประกาศแล้ว').then(reload).catch(() => undefined); }}>ซ่อนประกาศ</button>
+            )}
+            {r.post && !r.post.deletedAt && (
+              <button className="chip bad" disabled={busy} onClick={() => { const reason = askReason('ซ่อนกระทู้'); if (reason) void run(() => api(`/admin/posts/${r.post!.id}/hide`, { body: { reason } }), 'ซ่อนกระทู้แล้ว').then(reload).catch(() => undefined); }}>ซ่อนกระทู้</button>
             )}
             {r.order && (
               <button className="chip" onClick={() => { const reason = askReason('เปิดดูสลิป'); if (reason) void openSlip(r.order!.id, reason); }}>ดูสลิป</button>

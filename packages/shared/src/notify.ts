@@ -26,6 +26,7 @@ export const NOTIFICATION_LEVELS: Record<string, NotificationLevel> = {
   chat_message: 'normal',
   report_new: 'normal',
   post_comment: 'silent',
+  comment_reply: 'silent',
   report_update: 'silent',
 };
 

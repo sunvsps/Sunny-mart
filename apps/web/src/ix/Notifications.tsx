@@ -18,7 +18,7 @@ function kindIcon(kind: string): { n: IcName; color: string } {
   if (kind.startsWith('payment_')) return { n: 'bank', color: 'var(--brand-deep)' };
   if (kind.startsWith('order_')) return { n: 'bag', color: 'var(--brand-deep)' };
   if (kind.startsWith('booking_')) return { n: 'cal', color: 'var(--brand-deep)' };
-  if (kind === 'post_comment') return { n: 'cmt', color: 'var(--ink)' };
+  if (kind === 'post_comment' || kind === 'comment_reply') return { n: 'cmt', color: 'var(--ink)' };
   if (kind.startsWith('report_')) return { n: 'mega', color: 'var(--ink)' };
   return { n: 'bell', color: 'var(--ink)' };
 }
