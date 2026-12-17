@@ -231,7 +231,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .rec{font-size:11px;background:var(--ok);color:#fff;border-radius:6px;padding:1px 6px;font-family:Prompt}
 .fx .shade{position:fixed;inset:0;background:#0007;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 .fx .sheet{background:var(--bg);width:100%;max-width:min(var(--app-w),560px);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;position:relative}
-.fx .sheet .hero{aspect-ratio:16/10;border-radius:22px 22px 0 0}
+.fx .sheet .hero{aspect-ratio:2/1;border-radius:22px 22px 0 0}
 .fx .sheet .x{position:absolute;top:10px;left:10px;background:#fffd;color:#202c27;border-radius:50%}
 .fx .opt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:400;margin:0;cursor:pointer}
 .fx .opt input{width:22px;height:22px;flex:none}
@@ -435,7 +435,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .card img.art,.fx .card .ph-img.art{aspect-ratio:1;width:100%;display:block}
 .fx img.hero,.fx .ph-img.hero{display:block;width:100%;aspect-ratio:4/3}
 .fx .shead img.hero,.fx .shead .ph-img.hero{height:180px;aspect-ratio:auto;object-fit:cover}
-.fx .sheet img.hero,.fx .sheet .ph-img.hero{aspect-ratio:16/10;border-radius:22px 22px 0 0}
+.fx .sheet img.hero,.fx .sheet .ph-img.hero{aspect-ratio:2/1;border-radius:22px 22px 0 0}
 .fx .top .logo img{width:30px;height:30px}
 .fx a{color:inherit;text-decoration:none}
 .fx a.btn,.fx a.oc,.fx a.sc,.fx a.card,.fx a.rcard,.fx a.kpi,.fx a.hc,.fx a.mi,.fx a.mr,.fx a.srh,.fx a.srm,.fx a.rc,.fx a.ab,.fx a.tile{color:inherit}
