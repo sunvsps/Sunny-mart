@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 // @ts-expect-error The production static server is a Node ESM file.
 import { shortLinkTarget } from '../../server.mjs';
 import { shareUrl } from '../components/ShareButton';
@@ -50,5 +51,27 @@ describe('short share links', () => {
     expect(lineSheetDue(String(now - 1000), now)).toBe(false);
     expect(lineSheetDue(String(now - LINE_SHEET_PAUSE_MS), now)).toBe(true);
     expect(lineSheetDue('junk', now)).toBe(true);
+  });
+});
+
+describe('short link script in the app shell', () => {
+  const source = readFileSync(new URL('../../public/short-link.js', import.meta.url), 'utf8');
+  const run = (pathname: string, userAgent: string) => {
+    let target: string | null = null;
+    const location = { pathname, replace: (to: string) => { target = to; } };
+    new Function('location', 'navigator', source)(location, { userAgent });
+    return target;
+  };
+
+  it('goes to the same hash route as the server redirect', () => {
+    for (const [path, ua] of [['/m/9B89F0CF', SAFARI_UA], ['/m/9b89f0cf/', LINE_UA], ['/s/d7e5b16b/0a1b2c3d', SAFARI_UA], ['/s/d7e5b16b', LINE_UA]] as const) {
+      expect(run(path, ua)).toBe(shortLinkTarget(path, ua));
+    }
+  });
+
+  it('leaves other pages alone', () => {
+    expect(run('/', SAFARI_UA)).toBeNull();
+    expect(run('/m/assets/index.js', SAFARI_UA)).toBeNull();
+    expect(run('/s/xyz', SAFARI_UA)).toBeNull();
   });
 });
