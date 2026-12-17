@@ -15,6 +15,7 @@ import { Ix } from '../ix/kit';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
+import { externalBrowserUrl, inLineBrowser } from '../lib/lineBrowser';
 
 function ProfileStep(props: {
   busy: boolean;
@@ -245,7 +246,10 @@ export function LoginPage() {
           {googleClientId && <>
             <div className="login-divider"><span>{en ? 'Or log in with' : 'หรือเข้าสู่ระบบด้วย'}</span></div>
             <div className="login-providers">
-              <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />
+              {inLineBrowser()
+                // Google refuses to sign in inside LINE's in-app browser, so offer the phone's own browser instead.
+                ? <a className="btn login-open-browser" href={externalBrowserUrl()}>{en ? 'Open in Safari/Chrome to log in with Google' : 'เปิดใน Safari/Chrome เพื่อเข้าสู่ระบบด้วย Google'}</a>
+                : <GoogleButton onCredential={(credential) => void run(async () => complete(await api<OtpVerifyResponse>('/auth/google', { body: { credential } }, false)))} />}
             </div>
           </>}
           <p className="login-signup">{en ? 'New here?' : 'ยังไม่มีบัญชี?'} <button type="button" onClick={() => switchStep('signup')}>{en ? 'Sign up' : 'สมัครสมาชิก'}</button></p>

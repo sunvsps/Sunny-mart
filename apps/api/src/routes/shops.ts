@@ -14,6 +14,7 @@ import {
   toShopCard,
 } from '../lib/shop.js';
 
+const shortCodeParams = z.object({ code: z.string().regex(/^[0-9a-f]{8}$/i) });
 const listQuery = z.object({ mode: z.enum(['now', 'round']).optional(), q: z.string().trim().max(50).optional() });
 
 /** Public shop browsing uses the configured condo for guests. */
@@ -40,6 +41,17 @@ export const shopRoutes: FastifyPluginAsync = async (app) => {
     const cards = shops.map((s) => toShopCard(s, ratings.get(s.id) ?? null));
     // Orderable shops first, then by name.
     return cards.sort((a, b) => Number(b.orderable) - Number(a.orderable) || a.name.localeCompare(b.name, 'th'));
+  });
+
+  /** Short share link: the first 8 hex characters of a shop's id → the full id. */
+  app.get('/shops/by-code/:code', async (req) => {
+    const { code } = shortCodeParams.parse(req.params);
+    const condoId = req.user?.condoId ?? app.deps.env.DEFAULT_CONDO_ID;
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT id::text AS id FROM shops WHERE condo_id = ${condoId}::uuid AND id::text LIKE ${`${code.toLowerCase()}%`} LIMIT 2`;
+    // Two shops sharing a prefix is very unlikely, but never send the buyer to the wrong one.
+    if (rows.length !== 1) throw notFound('ไม่พบร้านนี้');
+    return { id: rows[0]!.id };
   });
 
   app.get('/shops/:id', async (req): Promise<ShopDetailDto> => {

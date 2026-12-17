@@ -532,6 +532,7 @@
 .ix .login-divider{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px;margin:18px 0 12px}
 .ix .login-divider::before,.ix .login-divider::after{content:"";height:1px;background:var(--line);flex:1}
 .ix .login-providers{display:grid;gap:10px}
+.ix .login-open-browser{text-decoration:none;text-align:center}
 .ix .login-social{min-height:46px;font-size:15px}
 .ix .login-social b{color:#16883e}
 .ix .login-primary:disabled,.ix .login-social:disabled{opacity:.5;cursor:not-allowed}
