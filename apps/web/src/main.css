@@ -6,14 +6,14 @@
 .ix .section-body{padding:16px 16px 100px}
 .ix .section-body .chips{padding:0 0 4px}
 .ix .section-body .box{padding:14px}
-.ix .listing-flow{gap:12px}
+.ix .listing-flow{gap:8px}
 .ix .listing-progress{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}
 .ix .listing-progress b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff}
 .ix .listing-shared{margin:0}
 /* The flow already spaces items by its gap: keep each label close to its own field, not the one above. */
 .ix .listing-flow .listing-shared{margin:0}
-.ix .listing-flow>label.l{margin:8px 0 -6px}
-.ix .listing-flow .listing-fields-two label.l{margin:8px 0 6px}
+.ix .listing-flow>label.l{margin:6px 0 -2px}
+.ix .listing-flow .listing-fields-two label.l{margin:6px 0 6px}
 .ix .listing-shared p{margin:4px 0 0}
 .ix .listing-draft{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
 .ix .listing-draft-list{display:flex;flex-direction:column;gap:10px}
