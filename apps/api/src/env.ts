@@ -48,6 +48,10 @@ const schema = z.object({
   R2_ENDPOINT: optionalSetting(z.string().url()),
   R2_ACCESS_KEY_ID: optionalSetting(z.string()),
   R2_SECRET_ACCESS_KEY: optionalSetting(z.string()),
+  // Web Push (VAPID). Generate once with `npx web-push generate-vapid-keys`. Unset = push turned off.
+  VAPID_PUBLIC_KEY: optionalSetting(z.string().min(20)),
+  VAPID_PRIVATE_KEY: optionalSetting(z.string().min(20)),
+  VAPID_SUBJECT: optionalSetting(z.string().regex(/^(mailto:|https:\/\/)/, 'must start with mailto: or https://')),
   RUN_JOBS: z.enum(['true', 'false']).default('true'),
 });
 
@@ -73,6 +77,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const line = [parsed.data.LINE_CHANNEL_ID, parsed.data.LINE_CHANNEL_SECRET, parsed.data.LINE_REDIRECT_URI];
   if (line.some(Boolean) && line.some((value) => !value)) throw new Error('LINE Login requires channel ID, secret and redirect URI');
   if (!!parsed.data.BREVO_API_KEY !== !!parsed.data.BREVO_SENDER_EMAIL) throw new Error('Brevo requires both BREVO_API_KEY and BREVO_SENDER_EMAIL');
+  const vapid = [parsed.data.VAPID_PUBLIC_KEY, parsed.data.VAPID_PRIVATE_KEY, parsed.data.VAPID_SUBJECT];
+  if (vapid.some(Boolean) && vapid.some((value) => !value)) throw new Error('Web Push requires VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT');
   if (parsed.data.STORAGE_PROVIDER !== 'local' && r2.some(Boolean) && r2.some((value) => !value)) throw new Error('R2 configuration must include all R2_* variables');
   if (parsed.data.STORAGE_PROVIDER === 'r2' && r2.some((value) => !value)) throw new Error('STORAGE_PROVIDER=r2 requires all R2 storage variables');
   return parsed.data;

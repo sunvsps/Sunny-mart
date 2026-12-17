@@ -10,6 +10,9 @@ import { HttpError, forbidden, unauthorized } from './lib/errors.js';
 import { BrevoEmail, ConsoleEmail, ConsoleSms, DisabledEmail, DisabledSms, ThsmsSms, type EmailSender, type SmsSender } from './lib/sms.js';
 import { LocalStorage, MAX_UPLOAD_BYTES, R2Storage, type Storage } from './lib/storage.js';
 import { TokenService } from './lib/tokens.js';
+import { DisabledPush, Pusher, WebPushSender, type PushSender } from './lib/push.js';
+import { setPusher } from './lib/notifications.js';
+import { pushRoutes } from './routes/push.js';
 import { adminRoutes } from './routes/admin.js';
 import { metrics, recordRequest } from './lib/metrics.js';
 import { fileRoutes } from './routes/files.js';
@@ -43,6 +46,7 @@ export type AppDeps = {
   storage: Storage;
   cipher: FieldCipher;
   tokens: TokenService;
+  push: PushSender;
 };
 
 function smsSender(env: Env, log: FastifyBaseLogger): SmsSender {
@@ -51,7 +55,7 @@ function smsSender(env: Env, log: FastifyBaseLogger): SmsSender {
   return new ConsoleSms(log);
 }
 
-export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?: EmailSender; storage?: Storage; logger?: boolean }): Promise<FastifyInstance> {
+export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?: EmailSender; storage?: Storage; push?: PushSender; logger?: boolean }): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       opts.logger === false
@@ -79,8 +83,13 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
       : new LocalStorage(opts.env.UPLOAD_DIR)),
     cipher: new FieldCipher(opts.env.DATA_ENCRYPTION_KEY),
     tokens: new TokenService(opts.env.JWT_SECRET),
+    push: opts.push ?? (opts.env.VAPID_PUBLIC_KEY && opts.env.VAPID_PRIVATE_KEY && opts.env.VAPID_SUBJECT
+      ? new WebPushSender({ subject: opts.env.VAPID_SUBJECT, publicKey: opts.env.VAPID_PUBLIC_KEY, privateKey: opts.env.VAPID_PRIVATE_KEY })
+      : new DisabledPush()),
   };
   app.decorate('deps', deps);
+  const pusher = new Pusher(deps.db, deps.push, app.log);
+  setPusher(pusher);
   app.addHook('onResponse', async (req, reply) => {
     const started = (req as typeof req & { metricsStarted?: number }).metricsStarted ?? Date.now();
     recordRequest(req.routeOptions.url ?? 'unmatched', reply.statusCode, Date.now() - started);
@@ -164,6 +173,7 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
 
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(meRoutes);
+  await app.register(pushRoutes(pusher));
   await app.register(fileRoutes);
   await app.register(shopRoutes);
   await app.register(myShopRoutes);

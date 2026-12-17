@@ -4,7 +4,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '../db.js';
 import { audit } from '../lib/audit.js';
-import { notify } from '../lib/notifications.js';
+import { notify, sendPush } from '../lib/notifications.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { requirePhoneVerified } from '../lib/verified.js';
 import { orderInclude, sellerIdOf, toOrderDto, viewerRole, type OrderFull } from '../lib/order-dto.js';
@@ -89,6 +89,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const checkoutId = randomUUID();
     const now = new Date();
 
+    const pushes: Awaited<ReturnType<typeof notify>>[] = [];
     const created = await db.$transaction(async (tx) => {
       const ids: string[] = [];
       for (const group of body.shops) {
@@ -183,11 +184,13 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           after: { shopId: shop.id, roundId: round?.id ?? null, totalSatang: subtotal, lines: lines.length },
           ip: req.ip,
         });
-        await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: `ออเดอร์ใหม่ #${order.number} · ห้อง ${buyer.room}`, body: itemsSummary(lines), href: `/order/${order.id}` });
+        pushes.push(await notify(tx, { userId: shop.ownerId, kind: 'order_new', title: `ออเดอร์ใหม่ #${order.number} · ห้อง ${buyer.room}`, body: itemsSummary(lines), href: `/order/${order.id}` }));
         ids.push(order.id);
       }
       return ids;
     });
+    // Committed: now ring the shops.
+    pushes.forEach((row) => sendPush(row));
 
     const orders = await db.order.findMany({ where: { id: { in: created } }, include: orderInclude, orderBy: { number: 'asc' } });
     reply.status(201);

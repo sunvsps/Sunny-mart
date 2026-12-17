@@ -1,13 +1,15 @@
 import { LineBrowserBanner } from './components/LineBrowserBanner';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { api } from './lib/api';
 import { buyerStepNotices, chatNotices, finishedNotice, notificationNotices, sellerNewNotices, sellerSlipNotices } from './lib/liveNotices';
-import { markNotificationRead, setNotifications, type NotificationRow } from './lib/inbox';
+import { markNotificationRead, reloadNotifications, setNotifications, type NotificationRow } from './lib/inbox';
 import { BottomNav, NoticeToaster, Toaster } from './components/ui';
 import { PhoneVerifySheet } from './components/PhoneVerify';
-import type { OrderDto, Paged, UnreadChatsDto } from '@sunnymart/shared';
-import { announceOrdersChanged, notice, useApi } from './lib/hooks';
+import { loudest, type OrderDto, type Paged, type UnreadChatsDto } from '@sunnymart/shared';
+import { announceOrdersChanged, notice, useApi, type Notice } from './lib/hooks';
+import { onWorkerMessage, syncPush } from './lib/push';
+import { playLevel, soundEnabled, speak } from './lib/sound';
 import { useAuth } from './lib/auth';
 import { CartProvider } from './lib/cart';
 import { AdminPage } from './pages/Admin';
@@ -43,32 +45,16 @@ const FOOD_TABS = ['/food', '/cart', '/food/orders', '/food/chat', '/seller'];
 /** Main screens (home, รายการ, ฉัน, ซื้อขาย, บริการ, กระทู้) are styled by main.css; the rest is the Grab-style food section. */
 const IX = /^\/($|login$|orders$|me(?:\/.*)?$|notifications$|market|svc|board)/;
 
-/** A short two-tone chime for a new order (works once the seller has tapped anything in the app). */
-function chime() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    [880, 1320].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + i * 0.18;
-      gain.gain.setValueAtTime(0.25, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.36);
-    });
-    setTimeout(() => void ctx.close(), 1000);
-  } catch {
-    // Sound is a bonus; the heads-up still shows.
-  }
+/** Shows heads-ups and rings once, as loud as the most urgent of them. */
+function announce(notices: Notice[]) {
+  notices.forEach(notice);
+  playLevel(loudest(notices.map((n) => n.level)));
 }
 
 /**
- * Live heads-ups while the app is open, built only from data the app already polls
- * (no push yet): order steps, a slip arriving for a seller, and new unread notifications.
+ * Live heads-ups while the app is open, built from data the app already polls: order steps,
+ * a slip arriving for a seller, and new unread notifications. A push arriving while the app is
+ * on screen only makes these polls run at once, so nothing is announced twice.
  */
 function useLiveNotices(signedIn: boolean) {
   // Buyer: every in-progress order, all kinds.
@@ -79,18 +65,19 @@ function useLiveNotices(signedIn: boolean) {
     if (!buyerOrders) return;
     const { notices, gone } = buyerStepNotices(prevBuyer.current, buyerOrders);
     prevBuyer.current = buyerOrders;
-    notices.forEach(notice);
+    announce(notices);
     if (notices.length || gone.length) announceOrdersChanged();
     for (const id of gone) {
       void api<OrderDto>(`/orders/${id}`).then((o) => {
         const n = finishedNotice(o);
-        if (n) notice(n);
+        if (n) announce([n]);
       }).catch(() => undefined);
     }
   }, [buyerOrders]);
 
   // Sellers must notice a new order quickly: check every 10 seconds (the request is a cheap count).
-  const counts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(signedIn ? '/orders/seller-counts' : null, { pollMs: 10_000 }).data;
+  const sellerCounts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(signedIn ? '/orders/seller-counts' : null, { pollMs: 10_000 });
+  const counts = sellerCounts.data;
   // Seller: when the waiting count changes, look at the waiting orders and announce the new ones.
   const knownNew = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -104,12 +91,12 @@ function useLiveNotices(signedIn: boolean) {
       const notices = sellerNewNotices(knownNew.current, items);
       knownNew.current = new Set(items.map((o) => o.id));
       // Several orders at once become one heads-up, so none hides behind another.
-      if (notices.length > 1) notice({ title: `ออเดอร์ใหม่ ${notices.length} รายการ`, body: notices.map((n) => n.body).join(' · '), href: '/seller' });
-      else notices.forEach(notice);
+      if (notices.length > 1) announce([{ title: `ออเดอร์ใหม่ ${notices.length} รายการ`, body: notices.map((n) => n.body).join(' · '), href: '/seller', level: 'urgent' }]);
+      else announce(notices);
       if (notices.length) {
         announceOrdersChanged();
-        chime();
-        if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(notices.length > 1 ? `ออเดอร์ใหม่ ${notices.length} รายการ` : 'ออเดอร์มาแล้ว'));
+        // Sellers also hear it said: their phone is often face down next to the stove. Buyers only hear the bell.
+        if (soundEnabled()) speak(notices.length > 1 ? `ออเดอร์ใหม่ ${notices.length} รายการ` : 'ออเดอร์มาแล้ว');
       }
     }).catch(() => undefined);
   }, [counts?.new]);
@@ -122,16 +109,17 @@ function useLiveNotices(signedIn: boolean) {
   }, [counts?.awaiting_pay]);
   useEffect(() => {
     if (!sellerPay.data || !counts?.awaiting_pay) return;
-    sellerSlipNotices(prevSeller.current, sellerPay.data.items).forEach(notice);
+    announce(sellerSlipNotices(prevSeller.current, sellerPay.data.items));
     prevSeller.current = sellerPay.data.items;
   }, [sellerPay.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // New chat messages, unless that section's chats are already on screen.
-  const unreadChats = useApi<UnreadChatsDto>(signedIn ? '/chats/unread' : null, { pollMs: 15_000 }).data;
+  const chats = useApi<UnreadChatsDto>(signedIn ? '/chats/unread' : null, { pollMs: 15_000 });
+  const unreadChats = chats.data;
   const prevChats = useRef<UnreadChatsDto | null>(null);
   useEffect(() => {
     if (!unreadChats) return;
-    chatNotices(prevChats.current, unreadChats, window.location.hash.slice(1)).forEach(notice);
+    announce(chatNotices(prevChats.current, unreadChats, window.location.hash.slice(1)));
     prevChats.current = unreadChats;
   }, [unreadChats]);
 
@@ -141,9 +129,43 @@ function useLiveNotices(signedIn: boolean) {
     if (!notifications.data) return;
     // Bells and the notifications page read the same rows, so their counts move with the toast.
     setNotifications(notifications.data);
-    notificationNotices(seenNotifications.current, notifications.data).forEach(({ id, ...n }) => notice({ ...n, onOpen: () => markNotificationRead(id) }));
+    const fresh = notificationNotices(seenNotifications.current, notifications.data);
+    announce(fresh.map(({ id, ...n }) => ({ ...n, onOpen: () => markNotificationRead(id) })));
+    // A new booking request is the provider's "new order": say it too.
+    if (soundEnabled() && notifications.data.some((n) => n.kind === 'booking_new' && fresh.some((f) => f.id === n.id))) speak('มีคำขอจองบริการใหม่');
     seenNotifications.current = new Set(notifications.data.map((n) => n.id));
   }, [notifications.data]);
+
+  // Push: on this device, keep the subscription current; while open, react at once.
+  const nav = useNavigate();
+  const loc = useLocation();
+  useEffect(() => {
+    if (signedIn) void syncPush().catch(() => undefined);
+  }, [signedIn]);
+  const reloads = useRef({ buyer: buyer.reload, sellerCounts: sellerCounts.reload, sellerPay: sellerPay.reload, chats: chats.reload, notifications: notifications.reload });
+  reloads.current = { buyer: buyer.reload, sellerCounts: sellerCounts.reload, sellerPay: sellerPay.reload, chats: chats.reload, notifications: notifications.reload };
+  useEffect(() => {
+    if (!signedIn) return;
+    return onWorkerMessage((m) => {
+      if (m.type === 'open') {
+        if (m.id) markNotificationRead(m.id);
+        nav(m.href);
+        return;
+      }
+      // Fetch now instead of at the next poll; the polls above then announce and ring.
+      const r = reloads.current;
+      void Promise.all([r.buyer(), r.sellerCounts(), r.sellerPay(), r.chats(), r.notifications()]).catch(() => undefined);
+    });
+  }, [signedIn, nav]);
+  // Opened by tapping a notification while the app was closed: ?pushRead=<id> marks it read.
+  useEffect(() => {
+    const id = new URLSearchParams(loc.search).get('pushRead');
+    if (!signedIn || !id) return;
+    void api('/notifications/read', { body: { id } }).then(() => reloadNotifications()).catch(() => undefined);
+    const rest = new URLSearchParams(loc.search);
+    rest.delete('pushRead');
+    nav({ pathname: loc.pathname, search: rest.size ? `?${rest}` : '' }, { replace: true });
+  }, [signedIn, loc.pathname, loc.search, nav]);
 }
 
 function Shell() {
@@ -169,6 +191,8 @@ function Shell() {
           <Route path="/orders" element={<MainOrdersPage />} />
           <Route path="/me" element={<MePage />} />
           <Route path="/me/account-settings" element={<AccountSettingsPage />} />
+          {/* Notification settings now live on the Me page. */}
+          <Route path="/me/notification-settings" element={<Navigate to="/me" replace />} />
           <Route path="/me/payment-settings" element={<PaymentSettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
 
