@@ -515,7 +515,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     return dto(req, o.id);
   });
 
-  /** UC-08: upload the transfer slip. Stored encrypted, kept 1 year. */
+  /** UC-08: upload the transfer slip. Stored encrypted, kept 3 months. */
   app.post('/orders/:id/slip', async (req) => {
     const o = await asBuyer(req);
     if (!o.payRequestedAt || !o.payment) throw conflict('bad_state', 'ร้านยังไม่ได้แจ้งให้จ่ายเงิน');

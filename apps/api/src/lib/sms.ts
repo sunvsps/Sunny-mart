@@ -29,25 +29,28 @@ export const otpSmsText = (code: string) => `รหัส OTP ยืนยัน
 export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.slice(3)}` : e164);
 
 /**
- * THSMS (thsms.com) delivery. Our own otpService still creates, limits and checks the code;
- * THSMS only carries the text. The API token stays on the server.
- * Request shape follows THSMS API v2: POST JSON { sender, msisdn: [..], message } with a Bearer token.
+ * THSMS (thsms.org) delivery. Our own otpService still creates, limits and checks the code;
+ * THSMS only carries the text. The API key stays on the server.
+ * Request shape follows the thsms.org example: POST https://api.thsms.org/v1/sms/send with an
+ * X-API-Key header and JSON { sender, recipients: [..], message, type }.
  */
 export class ThsmsSms implements SmsSender {
   readonly exposesCode = false;
   constructor(
-    private readonly apiToken: string,
+    private readonly apiKey: string,
     private readonly sender: string,
-    private readonly apiUrl = 'https://thsms.com/api/send-sms',
+    private readonly apiUrl = 'https://api.thsms.org/v1/sms/send',
+    private readonly messageType = 'superfast',
   ) {}
   async sendOtp(phoneE164: string, code: string) {
     const response = await fetch(this.apiUrl, {
       method: 'POST',
-      headers: { authorization: `Bearer ${this.apiToken}`, 'content-type': 'application/json', accept: 'application/json' },
+      headers: { 'x-api-key': this.apiKey, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         sender: this.sender,
-        msisdn: [toThaiLocal(phoneE164)],
+        recipients: [toThaiLocal(phoneE164)],
         message: otpSmsText(code),
+        type: this.messageType,
       }),
       signal: AbortSignal.timeout(10000),
     });
