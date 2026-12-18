@@ -118,7 +118,7 @@ type Summary = {
 /** Steps 2–7 for one round: announce, kitchen sheet, drop per order, notify pay, collect, finish. */
 export function RoundPage() {
   const { id } = useParams();
-  const s = useApi<Summary>(`/my/shop/rounds/${id}/summary`, { pollMs: 15_000 });
+  const s = useApi<Summary>(`/my/shop/rounds/${id}/summary`, { pollMs: 15_000, quiet: true });
   const shop = useApi<MyShopDto>('/my/shop');
   const { busy, run } = useAction();
   const nav = useNavigate();
@@ -148,7 +148,7 @@ export function RoundPage() {
         </p>
         {round.status === 'open' && (
           <div className="two">
-            <button className="btn g" onClick={async () => toast((await copyText(announce)) ? 'คัดลอกแล้ว ไปวางใน OpenChat' : 'คัดลอกไม่สำเร็จ')}>
+            <button className="btn g" onClick={async () => (await copyText(announce)) ? toast('คัดลอกแล้ว ไปวางใน OpenChat') : toast('คัดลอกไม่สำเร็จ', 'error')}>
               📣 ประกาศใน OpenChat
             </button>
             <button className="btn g" disabled={busy} onClick={() => run(() => api(`/my/shop/rounds/${round.id}/close`, { body: {} }), 'ปิดรับแล้ว').then(refresh).catch(() => undefined)}>
@@ -161,7 +161,7 @@ export function RoundPage() {
       <section className="box">
         <div className="kv">
           <b>🍳 ใบสรุปรอบ (ต้องทำ)</b>
-          <button className="lnk" onClick={async () => toast((await copyText(sheet)) ? 'คัดลอกใบสรุปแล้ว' : 'คัดลอกไม่สำเร็จ')}>
+          <button className="lnk" onClick={async () => (await copyText(sheet)) ? toast('คัดลอกใบสรุปแล้ว') : toast('คัดลอกไม่สำเร็จ', 'error')}>
             คัดลอก
           </button>
         </div>

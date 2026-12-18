@@ -21,7 +21,7 @@ export function Market({ mine = false }: { mine?: boolean }) {
   const { L } = useLang();
   const [q, set] = useState(''),
     [filter, choose] = useState('');
-  const { data, error } = useApi<ListingDto[]>(mine ? null : filter === 'favorite' ? '/my/favorites' : '/listings');
+  const { data, error } = useApi<ListingDto[]>(mine ? null : filter === 'favorite' ? '/my/favorites' : '/listings', { quiet: true });
   const items = data?.filter((i) => (!filter || filter === 'favorite' || filter === i.kind) && i.title.toLowerCase().includes(q.trim().toLowerCase()));
   // Hold the skeleton until the photos of the first screenful are decoded, then show cards whole.
   const firstPhotos = data ? data.slice(0, 8).flatMap((l) => (l.photoUrls[0] ? [apiUrl(l.photoUrls[0])] : [])) : error ? [] : null;
@@ -78,9 +78,9 @@ const SHOP_TABS: readonly (readonly [ShopTab, string])[] = [['todo', 'ต้อ�
  * orders that were called off, and every listing. */
 function MyShop() {
   const { run, busy } = useAction();
-  const listings = useApi<ListingDto[]>('/my/listings');
-  const active = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=active&pageSize=100', { pollMs: 15000 });
-  const past = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=past&pageSize=100');
+  const listings = useApi<ListingDto[]>('/my/listings', { quiet: true });
+  const active = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=active&pageSize=100', { pollMs: 15000, quiet: true });
+  const past = useApi<Paged<OrderDto>>('/orders?scope=seller&kind=market&tab=past&pageSize=100', { quiet: true });
   const [picked, setTab] = useState<ShopTab | null>(null);
   const todo = active.data?.items ?? [];
   // Until the seller picks a tab, open on what needs doing, or on what is for sale when nothing does.
@@ -187,7 +187,7 @@ export function MarketItem() {
   const [qty, setQty] = useState(saved?.qty ?? 1),
     [selection, setZone] = useState<Zone | undefined>(saved?.zone),
     [confirming, setConfirming] = useState(false);
-  const { data: l, error } = useApi<ListingDto>('/listings/' + id);
+  const { data: l, error } = useApi<ListingDto>('/listings/' + id, { quiet: true });
   const [favorite, setFavorite] = useState(false),
     [interestCount, setInterestCount] = useState(0);
   useEffect(() => {

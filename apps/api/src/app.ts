@@ -152,9 +152,13 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
   });
 
   app.setErrorHandler((err, req, reply) => {
+    // Users only ever see plain Thai sentences. Our schemas carry Thai messages; anything else
+    // (a library default such as "Required") stays in the log and the user gets a plain sentence.
     if (err instanceof ZodError) {
       const first = err.issues[0];
-      return reply.status(400).send({ error: { code: 'invalid_input', message: first?.message ?? 'ข้อมูลไม่ถูกต้อง' } });
+      const thai = first?.message && /[\u0E00-\u0E7F]/.test(first.message) ? first.message : null;
+      if (!thai) req.log.info({ path: first?.path?.join('.'), issue: first?.message }, 'invalid input');
+      return reply.status(400).send({ error: { code: 'invalid_input', message: thai ?? 'ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่' } });
     }
     if (err instanceof HttpError) {
       return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, ...err.extra } });
@@ -163,9 +167,20 @@ export async function buildApp(opts: { env: Env; db: Db; sms?: SmsSender; mail?:
     if (status === 429) {
       return reply.status(429).send({ error: { code: 'too_many_requests', message: 'ทำรายการถี่เกินไป ลองใหม่อีกครั้งในอีกสักครู่' } });
     }
+    // Framework errors (file too large, broken request body): the detail goes to the log only.
+    if (status === 413) {
+      req.log.info({ err: (err as Error).message }, 'request too large');
+      return reply.status(413).send({ error: { code: 'too_large', message: 'ไฟล์ใหญ่เกินไป ลองใช้รูปที่เล็กลง' } });
+    }
+    if (status && status >= 400 && status < 500) {
+      req.log.info({ err: (err as Error).message, status }, 'bad request');
+      return reply.status(status).send({ error: { code: 'bad_request', message: 'ข้อมูลไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' } });
+    }
     req.log.error({ err }, 'unhandled error');
     return reply.status(500).send({ error: { code: 'internal', message: 'ระบบขัดข้อง ลองใหม่อีกครั้ง' } });
   });
+
+  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: { code: 'not_found', message: 'ไม่พบหน้าที่ต้องการ' } }));
 
   app.get('/health', async () => {
     const started = Date.now();
