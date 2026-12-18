@@ -1,8 +1,8 @@
 import type { Me, OtpRequestResponse } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, ApiFailure } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { toast, useAction } from '../lib/hooks';
+import { useAction } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { askForPhone, PHONE_REQUIRED_EVENT, takePendingPhoneRequest } from '../lib/phone-required';
 import { Sheet } from '../ix/kit';
@@ -39,6 +39,7 @@ export function PhoneVerifySheet() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [dev, setDev] = useState<string | undefined>();
+  const [err, setErr] = useState('');
 
   useEffect(() => {
     const show = () => {
@@ -46,6 +47,7 @@ export function PhoneVerifySheet() {
       setStep(1);
       setCode('');
       setDev(undefined);
+      setErr('');
       setOpen(true);
     };
     window.addEventListener(PHONE_REQUIRED_EVENT, show);
@@ -54,25 +56,27 @@ export function PhoneVerifySheet() {
   }, []);
 
   if (!me || !open) return null;
+  const smsOff = me.otpChannels?.sms === false;
   const close = () => setOpen(false);
 
   const send = () => {
     if (phone.replace(/\D/g, '').length < 9) {
-      toast(L('เบอร์มือถือไม่ถูกต้อง', 'Invalid mobile number'), 'error');
+      setErr(L('เบอร์มือถือไม่ถูกต้อง', 'Invalid mobile number'));
       return;
     }
     run(async () => {
       const r = await api<OtpRequestResponse>('/me/phone/request', { body: { phone } });
       setCode('');
       setDev(r.devCode);
+      setErr('');
       setStep(2);
-    }).catch(() => undefined);
+    }).catch((e) => setErr(e instanceof ApiFailure ? e.message : L('ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'Something went wrong. Try again.')));
   };
   const verify = () =>
     run(async () => {
       setMe(await api<Me>('/me/phone/verify', { body: { phone, code } }));
       close();
-    }, L('ยืนยันเบอร์แล้ว ทำรายการต่อได้เลย', 'Phone verified. You can continue.')).catch(() => undefined);
+    }, L('ยืนยันเบอร์แล้ว ทำรายการต่อได้เลย', 'Phone verified. You can continue.')).catch((e) => setErr(e instanceof ApiFailure ? e.message : L('ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'Something went wrong. Try again.')));
 
   return (
     <Sheet open onClose={close}>
@@ -85,10 +89,14 @@ export function PhoneVerifySheet() {
           <label className="l" htmlFor="pv-phone">
             {L('เบอร์มือถือ', 'Mobile number')}
           </label>
-          <input id="pv-phone" autoFocus inputMode="tel" autoComplete="tel" placeholder="08x-xxx-xxxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input id="pv-phone" autoFocus inputMode="tel" autoComplete="tel" placeholder="08x-xxx-xxxx" value={phone} onChange={(e) => { setErr(''); setPhone(e.target.value); }} />
+          {smsOff ? (
+            <p className="otp-err" role="alert">{L('ระบบยังไม่เปิดส่ง SMS ตอนนี้ ลองใหม่ภายหลัง', 'SMS codes are not available yet. Try again later.')}</p>
+          ) : (
+            err && <p className="otp-err" role="alert">{err}</p>
+          )}
           <br />
-          <br />
-          <button className="btn y" disabled={busy} onClick={send}>
+          <button className="btn y" disabled={busy || smsOff} onClick={send}>
             {L('ส่งรหัส OTP', 'Send OTP')}
           </button>
         </>
@@ -98,9 +106,10 @@ export function PhoneVerifySheet() {
           <p className="hint" style={{ marginBottom: 12 }}>
             {L('ส่งรหัสไปที่', 'Code sent to')} <b>{phone}</b> (SMS)
           </p>
-          <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="OTP" />
+          <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setErr(''); setCode(e.target.value.replace(/\D/g, '')); }} aria-label="OTP" />
+          {err && <p className="otp-err" role="alert">{err}</p>}
           <p className="hint">
-            <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy} onClick={() => setStep(1)}>
+            <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy} onClick={() => { setErr(''); setStep(1); }}>
               {L('แก้เบอร์ / ขอรหัสใหม่', 'Change number / resend')}
             </button>
           </p>

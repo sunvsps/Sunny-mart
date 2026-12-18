@@ -1,10 +1,39 @@
 import { OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS } from '@sunnymart/shared';
 import type { Db } from '../db.js';
 import { hmac, randomOtp, safeEqual } from './crypto.js';
-import { badRequest, tooMany } from './errors.js';
+import { badRequest, HttpError, tooMany } from './errors.js';
 
 const MAX_ATTEMPTS = 5;
 const MAX_OTP_PER_HOUR = 5;
+
+export type OtpChannel = 'sms' | 'email';
+
+const unavailable: Record<OtpChannel, string> = {
+  sms: 'ระบบยังไม่เปิดส่ง SMS ตอนนี้ ลองใหม่ภายหลัง',
+  email: 'ระบบยังไม่เปิดส่งอีเมลตอนนี้ ลองใหม่ภายหลัง',
+};
+const failed: Record<OtpChannel, string> = {
+  sms: 'ส่ง SMS ไม่สำเร็จ ตรวจเบอร์แล้วลองใหม่อีกครั้ง',
+  email: 'ส่งอีเมลไม่สำเร็จ ตรวจอีเมลแล้วลองใหม่อีกครั้ง',
+};
+
+/** What a code is for, so the log says which flow sent it. */
+export type OtpPurpose = 'login' | 'change_phone' | 'change_email' | 'email_login' | 'password_reset';
+
+type OtpLog = { info: (obj: object, msg: string) => void; warn: (obj: object, msg: string) => void };
+
+/** "+66812345678" -> "xxx-xxx-5678", "sunny@example.com" -> "s***@example.com": enough to match a complaint, not enough to leak. */
+export const maskTarget = (target: string) => {
+  const at = target.indexOf('@');
+  if (at > 0) return `${target[0]}***${target.slice(at)}`;
+  return `xxx-xxx-${target.slice(-4)}`;
+};
+
+/** Thrown before a code is made when the channel has no sender configured. */
+export const channelUnavailable = (channel: OtpChannel, purpose: OtpPurpose, target: string, log?: OtpLog) => {
+  log?.warn({ otp: { channel, purpose, to: maskTarget(target), result: 'unavailable' } }, `OTP ${channel} not sent: no provider configured`);
+  return new HttpError(503, `${channel}_unavailable`, unavailable[channel]);
+};
 
 /**
  * One-time codes for logging in, changing the phone and adding an email.
@@ -30,6 +59,37 @@ export function otpService(db: Db, hashKey: string) {
       if (recent.length >= MAX_OTP_PER_HOUR) throw tooMany('ขอรหัสบ่อยเกินไป ลองใหม่อีกครั้งในอีก 1 ชั่วโมง');
       const code = randomOtp(OTP_LENGTH);
       await db.otpChallenge.create({ data: { phoneHash: key, codeHash: codeHash(key, code), expiresAt: new Date(now + OTP_TTL_SECONDS * 1000) } });
+      return code;
+    },
+
+    /**
+     * Issues a code and delivers it. If delivery fails the code is deleted again, so a failed send
+     * does not start the resend wait or count toward the hourly limit, and the caller gets a clear Thai message.
+     */
+    async send(
+      key: string,
+      opts: { channel: OtpChannel; purpose: OtpPurpose; target: string; deliver: (code: string) => Promise<void>; log?: OtpLog },
+    ): Promise<string> {
+      const { channel, purpose, target, deliver, log } = opts;
+      const base = { channel, purpose, to: maskTarget(target) };
+      let code: string;
+      try {
+        code = await this.issue(key);
+      } catch (err) {
+        // Resend wait or hourly limit: nothing was sent.
+        log?.info({ otp: { ...base, result: 'limited' } }, `OTP ${channel} not sent: rate limited`);
+        throw err;
+      }
+      const started = Date.now();
+      try {
+        await deliver(code);
+      } catch (err) {
+        await db.otpChallenge.deleteMany({ where: { phoneHash: key, codeHash: codeHash(key, code), consumedAt: null } });
+        // The provider error has a status code but never the response body, which could echo the number.
+        log?.warn({ otp: { ...base, result: 'failed', ms: Date.now() - started, error: err instanceof Error ? err.message : String(err) } }, `OTP ${channel} send FAILED`);
+        throw new HttpError(502, `${channel}_send_failed`, failed[channel]);
+      }
+      log?.info({ otp: { ...base, result: 'sent', ms: Date.now() - started } }, `OTP ${channel} sent`);
       return code;
     },
 
