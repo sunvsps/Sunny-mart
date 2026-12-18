@@ -30,7 +30,7 @@ export function MePage() {
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings', { quiet: true });
-  const myShop = useApi<{ name: string }>('/my/shop');
+  const myShop = useApi<{ name: string }>('/my/shop', { quiet: true }); // No shop yet is normal here, not an error
   if (!me) return null;
   const channelOff = Boolean(otp && me.otpChannels && !me.otpChannels[otp.k === 'email' ? 'email' : 'sms']);
 
@@ -278,7 +278,7 @@ export function PaymentSettingsPage() {
   const { L } = useLang();
   const { busy, run } = useAction();
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings', { quiet: true });
-  const myShop = useApi<{ name: string }>('/my/shop');
+  const myShop = useApi<{ name: string }>('/my/shop', { quiet: true }); // No shop yet is normal here, not an error
   const [pay, setPay] = useState<PaymentSettings>({ promptpayId: '', bankName: '', bankAccountName: '', bankAccountNumber: '' });
   useEffect(() => { if (paymentSettings.data) setPay(paymentSettings.data); }, [paymentSettings.data]);
 
