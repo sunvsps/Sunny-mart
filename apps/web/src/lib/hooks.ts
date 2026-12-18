@@ -54,7 +54,7 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; quiet?: 
       if (pathRef.current === p) setError(message);
       if (pathRef.current === p && !quietRef.current && !readCache(p) && Date.now() - (loadErrorToldAt.get(p) ?? 0) > 30_000) {
         loadErrorToldAt.set(p, Date.now());
-        toast(`โหลดข้อมูลไม่สำเร็จ: ${message} · ดึงหน้าจอลงหรือเปิดหน้านี้ใหม่เพื่อลองอีกครั้ง`, 'error');
+        toast(e instanceof ApiFailure && e.status !== 500 ? e.message : 'โหลดข้อมูลไม่สำเร็จ ลองเปิดหน้านี้ใหม่อีกครั้ง', 'error');
       }
     } finally {
       if (pathRef.current === p) setLoading(false);

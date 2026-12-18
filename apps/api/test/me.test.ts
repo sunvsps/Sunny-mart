@@ -124,6 +124,15 @@ describe('หน้า "ฉัน"', () => {
     expect(await ctx.db.otpChallenge.count()).toBe(0);
   });
 
+  it('never shows a library message or a route path to the user, only plain Thai', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    const missing = await u.call('POST', '/me/delete', {});
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().error.message).toBe('ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่');
+    const lost = await u.call('GET', '/no-such-page');
+    expect(lost.json()).toEqual({ error: { code: 'not_found', message: 'ไม่พบหน้าที่ต้องการ' } });
+  });
+
   it('adds an email after the email code', async () => {
     const u = await resident(ctx.app, '0811111111', 'ซันนี่');
     const req = await u.call('POST', '/me/email/request', { email: 'Sunny@Example.com' });

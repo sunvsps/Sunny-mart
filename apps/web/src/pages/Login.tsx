@@ -187,7 +187,7 @@ export function LoginPage() {
     lineCompletion ??= api<OtpVerifyResponse>('/auth/line/complete', { body: {} }, false)
       .finally(() => { lineCompletion = null; });
     lineCompletion.then((res) => { if (active) completionRef.current(res, 'line'); })
-      .catch((e) => { if (active) setError(e instanceof ApiFailure ? e.message : 'LINE Login failed'); })
+      .catch((e) => { if (active) setError(e instanceof ApiFailure ? e.message : en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่'); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [lineStatus]);

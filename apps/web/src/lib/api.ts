@@ -63,24 +63,39 @@ export const adminTokenStore = {
 
 let refreshing: Promise<boolean> | null = null;
 
-export async function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+/**
+ * Several open tabs share one refresh token (localStorage), and each use of it replaces it.
+ * Tabs therefore take turns (Web Locks, where the browser has them), and a tab whose token was
+ * already replaced by another tab retries with the new one instead of signing everyone out.
+ * Laptops with several tabs open hit this when the access token expires in all of them at once.
+ */
+async function rotateOnce(): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const sent = storedRefreshToken();
     const res = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify(storedRefreshToken() ? { refreshToken: storedRefreshToken() } : {}),
-    });
-    if (!res.ok) {
-      tokenStore.set(null);
-      return false;
+      body: JSON.stringify(sent ? { refreshToken: sent } : {}),
+    }).catch(() => null);
+    // Offline or the API unreachable: keep the session; the request itself reports the problem.
+    if (!res) return false;
+    if (res.ok) {
+      tokenStore.set((await res.json()) as TokenPair);
+      return true;
     }
-    const pair = (await res.json()) as TokenPair;
-    // The API rotates the refresh token in its HttpOnly cookie. Keep the body
-    // fallback in sync for iOS Home Screen installs where cookie persistence varies.
-    tokenStore.set(pair);
-    return true;
-  })().finally(() => {
+    // Another tab rotated the token while this request was in flight: try again with the new one.
+    const now = storedRefreshToken();
+    if (now && now !== sent) continue;
+    tokenStore.set(null);
+    return false;
+  }
+  return false;
+}
+
+export async function refreshSession(): Promise<boolean> {
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  refreshing ??= (locks ? locks.request('sunnymart-refresh', rotateOnce) : rotateOnce()).finally(() => {
     refreshing = null;
   });
   return refreshing;
