@@ -41,6 +41,22 @@ describe('หน้า "ฉัน"', () => {
     expect(login.json()).toMatchObject({ status: 'logged_in', me: { id: u.me.id } });
   });
 
+  it('keeps phone-change codes apart from phone-login codes', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    const req = await u.call('POST', '/me/phone/request', { phone: '0822223333' });
+    expect(req.statusCode).toBe(200);
+    // A login code can be asked for straight away (no shared resend wait) ...
+    const login = await ctx.app.inject({ method: 'POST', url: '/auth/otp/request', payload: { phone: '0822223333' } });
+    expect(login.statusCode).toBe(200);
+    // ... and the phone-change code does not log anyone in.
+    if (login.json().devCode !== req.json().devCode) {
+      const wrongFlow = await ctx.app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone: '0822223333', code: req.json().devCode } });
+      expect(wrongFlow.json().error.code).toBe('otp_wrong');
+    }
+    const ok = await u.call('POST', '/me/phone/verify', { phone: '0822223333', code: req.json().devCode });
+    expect(ok.statusCode).toBe(200);
+  });
+
   it('refuses a phone that another resident already uses', async () => {
     const u = await resident(ctx.app, '0811111111', 'ซันนี่');
     await resident(ctx.app, '0822223333', 'ต้น');

@@ -97,11 +97,14 @@ export function otpService(db: Db, hashKey: string) {
     async consume(key: string, code: string): Promise<void> {
       const challenge = await db.otpChallenge.findFirst({ where: { phoneHash: key, consumedAt: null }, orderBy: { createdAt: 'desc' } });
       if (!challenge || challenge.expiresAt < new Date()) throw badRequest('otp_expired', 'รหัสหมดอายุแล้ว กดส่งรหัสอีกครั้ง');
-      if (challenge.attempts >= MAX_ATTEMPTS) throw badRequest('otp_locked', 'ใส่รหัสผิดหลายครั้ง กดส่งรหัสอีกครั้ง');
-      if (!safeEqual(challenge.codeHash, codeHash(key, code))) {
-        await db.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
-        throw badRequest('otp_wrong', 'รหัสไม่ถูกต้อง');
-      }
+      // Count the attempt before comparing, and only while under the limit, so parallel guesses
+      // cannot all read the same attempts value and slip past MAX_ATTEMPTS.
+      const counted = await db.otpChallenge.updateMany({
+        where: { id: challenge.id, consumedAt: null, attempts: { lt: MAX_ATTEMPTS } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (counted.count !== 1) throw badRequest('otp_locked', 'ใส่รหัสผิดหลายครั้ง กดส่งรหัสอีกครั้ง');
+      if (!safeEqual(challenge.codeHash, codeHash(key, code))) throw badRequest('otp_wrong', 'รหัสไม่ถูกต้อง');
       // Consume atomically so a code can only be used once.
       const consumed = await db.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: new Date() } });
       if (consumed.count !== 1) throw badRequest('otp_expired', 'รหัสหมดอายุแล้ว กดส่งรหัสอีกครั้ง');

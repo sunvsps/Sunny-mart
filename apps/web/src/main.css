@@ -549,6 +549,7 @@
 .ix .login-panel .radio input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
 .ix .login-panel .chips2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .ix .login-panel .ban{border:1.5px solid #f0b3b3;background:#fff3f3;border-radius:14px;padding:12px 14px;margin:12px 0}
+.ix .login-panel .ban.ok{border-color:#a9dcb8;background:#f0fbf3}
 
 /* Fresh Neighbourhood colour palette */
 .ix .top,.ix .shead{color:#10251b}

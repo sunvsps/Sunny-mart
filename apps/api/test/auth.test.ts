@@ -86,6 +86,17 @@ describe('phone OTP signup and login', () => {
     expect(locked.json().error.code).toBe('otp_locked');
   });
 
+  it('does not let parallel wrong guesses get past the 5-attempt limit', async () => {
+    const req = await ctx.app.inject({ method: 'POST', url: '/auth/otp/request', payload: { phone: '0812345678' } });
+    const wrong = req.json().devCode === '000000' ? '111111' : '000000';
+    const results = await Promise.all(Array.from({ length: 12 }, () =>
+      ctx.app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone: '0812345678', code: wrong } })));
+    expect(results.filter((r) => r.json().error.code === 'otp_wrong')).toHaveLength(5);
+    // Locked now: even the right code is refused until a new one is sent.
+    const right = await ctx.app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone: '0812345678', code: req.json().devCode } });
+    expect(right.json().error.code).toBe('otp_locked');
+  });
+
   it('makes a code single-use', async () => {
     const req = await ctx.app.inject({ method: 'POST', url: '/auth/otp/request', payload: { phone: '0812345678' } });
     const code = req.json().devCode;
