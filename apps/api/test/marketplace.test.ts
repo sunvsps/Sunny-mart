@@ -361,6 +361,62 @@ describe('admin and privacy', () => {
     expect(u).toMatchObject({ status: 'suspended', unpaidStrikes: 2 });
   });
 
+  it('gives one strike, not two, when the seller double-taps cancel-unpaid', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const o = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+    await seller.upload(`/orders/${o.id}/drop`, { slot: '1' });
+    await ctx.db.order.update({ where: { id: o.id }, data: { payRequestedAt: new Date(Date.now() - 3 * 3600_000) } });
+    const taps = await Promise.all([1, 2].map(() => seller.call('POST', `/orders/${o.id}/cancel-unpaid`)));
+    expect(taps.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const u = await ctx.db.user.findUniqueOrThrow({ where: { id: buyer.me.id } });
+    expect(u).toMatchObject({ status: 'active', unpaidStrikes: 1 });
+  });
+
+  it('keeps no bag photo from a drop that was refused', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const order = () => buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] }).then((r) => r.json().orders[0]);
+    // Double tap: both requests pass the early check, the loser's photo must not stay behind.
+    const o = await order();
+    await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+    const before = ctx.storage.files.size;
+    const taps = await Promise.all([1, 2].map(() => seller.upload(`/orders/${o.id}/drop`, { slot: '1' })));
+    expect(taps.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(ctx.storage.files.size).toBe(before + 1);
+    // Refused by the payment check: nothing is stored at all.
+    const o2 = await order();
+    await seller.call('POST', `/orders/${o2.id}/accept`, { prepMinutes: 10 });
+    await ctx.db.shop.update({ where: { id: shopId }, data: { paymentMethod: 'external' } });
+    expect((await seller.upload(`/orders/${o2.id}/drop`, { slot: '2' })).statusCode).toBe(400);
+    expect(ctx.storage.files.size).toBe(before + 1);
+  });
+
+  it('stores a report about a food shop menu item for the admin', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const res = await buyer.call('POST', '/reports', { shopItemId: item.id, reason: 'other', detail: 'รูปไม่ตรงปก' });
+    expect(res.statusCode).toBe(201);
+    expect(await ctx.db.report.findUniqueOrThrow({ where: { id: res.json().id } })).toMatchObject({ menuItemId: item.id });
+    expect((await buyer.call('POST', '/reports', { shopItemId: '00000000-0000-4000-8000-00000000abcd', reason: 'other' })).statusCode).toBe(404);
+    const admin = await ctx.app.inject({ method: 'POST', url: '/auth/admin/login', headers: { origin: ctx.env.WEB_ORIGIN.split(',')[0] }, payload: { username: ctx.env.ADMIN_USERNAME, password: ctx.env.ADMIN_PASSWORD } });
+    const list = await ctx.app.inject({ method: 'GET', url: '/admin/reports', headers: { authorization: `Bearer ${admin.json().accessToken}` } });
+    expect(list.json()[0]).toMatchObject({ menuItem: { id: item.id, name: item.name, shopName: 'ครัวป้าแดง' }, target: { id: seller.me.id } });
+  });
+
+  it('cannot drop an order twice', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const o = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+    const taps = await Promise.all([1, 2].map(() => seller.upload(`/orders/${o.id}/drop`, { slot: '1' })));
+    expect(taps.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+
   it('second-hand listing: can publish without payment setup; ordering decrements stock and marks sold', async () => {
     const seller = await resident(ctx.app, '0811111111', 'เจ');
     const body = { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] };

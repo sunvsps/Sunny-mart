@@ -345,6 +345,7 @@ model MenuItem {
   optionGroups OptionGroup[]
   roundItems   RoundItem[]
   orderItems   OrderItem[]
+  reports      Report[]
 
   @@index([shopId])
   @@map("menu_items")
@@ -674,6 +675,8 @@ model Report {
   listingId  String?      @db.Uuid @map("listing_id")
   postId     String?      @db.Uuid @map("post_id")
   bookingId  String?      @db.Uuid @map("booking_id")
+  /// A food shop's menu item (sent by clients as shopItemId)
+  menuItemId String?      @db.Uuid @map("menu_item_id")
   /// e.g. "banned_item", "not_paid", "not_received", "other"
   reason     String
   detail     String?
@@ -689,6 +692,7 @@ model Report {
   listing  Listing? @relation(fields: [listingId], references: [id])
   post     Post? @relation(fields: [postId], references: [id])
   booking  Booking? @relation(fields: [bookingId], references: [id])
+  menuItem MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([reporterId, createdAt])
