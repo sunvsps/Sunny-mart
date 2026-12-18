@@ -252,7 +252,7 @@ export function MePage() {
             <p className="hint">
               {L('ส่งรหัสไปที่', 'Code sent to')} <b>{otp.v}</b> {otp.k === 'email' ? L('(เช็กกล่องอีเมล)', '(check your inbox)') : '(SMS)'}
             </p>
-            <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setOtpErr(''); setCode(e.target.value.replace(/\D/g, '')); }} aria-label="OTP" />
+            <input className="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setOtpErr(''); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} aria-label="OTP" />
             {otpErr && <p className="otp-err" role="alert">{otpErr}</p>}
             <p className="hint">{L('ส่งใหม่ได้ใน 60 วินาที', 'Resend in 60s')}</p>
             {otp.dev && (

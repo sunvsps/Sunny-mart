@@ -307,7 +307,7 @@ export function LoginPage() {
           });
         }}>
           <label htmlFor="email-otp">OTP</label>
-          <input id="email-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
+          <input id="email-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
           {step === 'resetCode' && <><label htmlFor="reset-password">{en ? 'New password' : 'รหัสผ่านใหม่'}</label><PasswordInput id="reset-password" value={password} onChange={setPassword} autoComplete="new-password" />
             <PasswordRules value={password} /></>}
           {devCode && <p className="login-hint">Dev OTP: {devCode}</p>}

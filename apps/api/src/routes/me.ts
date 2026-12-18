@@ -89,6 +89,9 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   const otp = otpService(db, env.PHONE_HASH_KEY);
   const phoneHash = (e164: string) => hmac(env.PHONE_HASH_KEY, e164);
   const emailKey = (email: string) => hmac(env.PHONE_HASH_KEY, `email:${email}`);
+  // Its own key, so a phone-change code is never accepted by /auth/otp/verify (and vice versa)
+  // and the two flows do not share one resend wait and hourly limit.
+  const changePhoneKey = (e164: string) => hmac(env.PHONE_HASH_KEY, `change-phone:${e164}`);
   const sent = (code: string, exposes: boolean): OtpRequestResponse => ({
     expiresInSeconds: OTP_TTL_SECONDS,
     resendInSeconds: OTP_RESEND_SECONDS,
@@ -157,14 +160,14 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
     const taken = await db.user.findUnique({ where: { phoneHash: ph } });
     if (taken && taken.status !== 'deleted') throw refuse('phone_taken', 'เบอร์นี้มีบัญชีในแอปแล้ว');
     if (!sms.enabled) throw channelUnavailable('sms', 'change_phone', phone, req.log);
-    const code = await otp.send(ph, { channel: 'sms', purpose: 'change_phone', target: phone, deliver: (c) => sms.sendOtp(phone, c), log: req.log });
+    const code = await otp.send(changePhoneKey(phone), { channel: 'sms', purpose: 'change_phone', target: phone, deliver: (c) => sms.sendOtp(phone, c), log: req.log });
     return sent(code, sms.exposesCode);
   });
 
   app.post('/me/phone/verify', { preHandler: app.authenticate, config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => {
     const { phone, code } = otpVerifyBody.parse(req.body);
     const ph = phoneHash(phone);
-    await otp.consume(ph, code);
+    await otp.consume(changePhoneKey(phone), code);
     const me = req.user!;
     await db.$transaction(async (tx) => {
       const taken = await tx.user.findUnique({ where: { phoneHash: ph } });

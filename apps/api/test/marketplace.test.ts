@@ -361,6 +361,30 @@ describe('admin and privacy', () => {
     expect(u).toMatchObject({ status: 'suspended', unpaidStrikes: 2 });
   });
 
+  it('gives one strike, not two, when the seller double-taps cancel-unpaid', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const o = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+    await seller.upload(`/orders/${o.id}/drop`, { slot: '1' });
+    await ctx.db.order.update({ where: { id: o.id }, data: { payRequestedAt: new Date(Date.now() - 3 * 3600_000) } });
+    const taps = await Promise.all([1, 2].map(() => seller.call('POST', `/orders/${o.id}/cancel-unpaid`)));
+    expect(taps.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const u = await ctx.db.user.findUniqueOrThrow({ where: { id: buyer.me.id } });
+    expect(u).toMatchObject({ status: 'active', unpaidStrikes: 1 });
+  });
+
+  it('cannot drop an order twice', async () => {
+    const { seller, item } = await sellerWithMenu();
+    const buyer = await resident(ctx.app, '0822222222', 'ซันนี่');
+    const shopId = (await seller.call('GET', '/my/shop')).json().id;
+    const o = (await buyer.call('POST', '/checkout', { zone: 'A', shops: [{ shopId, lines: [{ itemId: item.id, qty: 1, optionIds: [opt(item, 'ไม่เผ็ด')] }] }] })).json().orders[0];
+    await seller.call('POST', `/orders/${o.id}/accept`, { prepMinutes: 10 });
+    const taps = await Promise.all([1, 2].map(() => seller.upload(`/orders/${o.id}/drop`, { slot: '1' })));
+    expect(taps.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+
   it('second-hand listing: can publish without payment setup; ordering decrements stock and marks sold', async () => {
     const seller = await resident(ctx.app, '0811111111', 'เจ');
     const body = { kind: 'used', title: 'โต๊ะพับ', category: 'ของใช้', priceSatang: 30000, qty: 1, photoUrls: ['/files/public/a.jpg'], pickup: ['A'] };

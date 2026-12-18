@@ -400,9 +400,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const requestPay = !o.roundId && !free; // rounds notify everyone in one tap later; free orders never ask
     const paymentInfo = o.listingId || free ? null : await paymentInfoOf(o);
     await db.$transaction(async (tx) => {
-      if (key) await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot: slot ?? '' } });
-      await tx.order.update({
-        where: { id: o.id },
+      // Only from 'accepted': a double tap, or a buyer cancelling a round order meanwhile, must not be overwritten.
+      const dropped = await tx.order.updateMany({
+        where: { id: o.id, status: 'accepted' },
         data: {
           status: 'dropped',
           slot,
@@ -411,6 +411,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           ...(requestPay && !o.payRequestedAt ? { payRequestedAt: now } : {}),
         },
       });
+      if (!dropped.count) throw conflict('bad_state', 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+      if (key) await tx.deliveryPhoto.create({ data: { orderId: o.id, photoUrl: key, slot: slot ?? '' } });
       if (o.listingId && marketPay) {
         const sellerId = sellerIdOf(o);
         const saved = await tx.user.findUniqueOrThrow({ where: { id: sellerId } });
@@ -486,7 +488,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     if (o.status !== 'dropped' || !o.payRequestedAt || o.payment?.status === 'confirmed') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้ค้างจ่าย');
     if (Date.now() - o.payRequestedAt.getTime() < UNPAID_CANCEL_AFTER_MS) throw conflict('too_early', 'รอให้ครบ 2 ชั่วโมงหลังแจ้งจ่ายก่อน');
     await db.$transaction(async (tx) => {
-      await endOrder(tx, o.id, { status: 'cancelled', cancelReason: 'ลูกค้าไม่จ่ายเงิน', cancelledAt: new Date() });
+      // Only from 'dropped', and only once: a double tap must not give the buyer two strikes (2 = suspended).
+      const ended = await endOrder(tx, o.id, { status: 'cancelled', cancelReason: 'ลูกค้าไม่จ่ายเงิน', cancelledAt: new Date() }, 'dropped');
+      if (!ended) throw conflict('bad_state', 'สถานะออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง');
+      const paid = await tx.payment.findUnique({ where: { orderId: o.id }, select: { status: true } });
+      if (paid?.status === 'confirmed') throw conflict('bad_state', 'ออเดอร์นี้ไม่ได้ค้างจ่าย');
       const buyer = await tx.user.update({ where: { id: o.buyerId }, data: { unpaidStrikes: { increment: 1 } } });
       if (buyer.unpaidStrikes >= STRIKES_TO_SUSPEND && buyer.status === 'active') {
         await tx.user.update({ where: { id: buyer.id }, data: { status: 'suspended' } });

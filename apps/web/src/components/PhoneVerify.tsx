@@ -106,7 +106,7 @@ export function PhoneVerifySheet() {
           <p className="hint" style={{ marginBottom: 12 }}>
             {L('ส่งรหัสไปที่', 'Code sent to')} <b>{phone}</b> (SMS)
           </p>
-          <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setErr(''); setCode(e.target.value.replace(/\D/g, '')); }} aria-label="OTP" />
+          <input className="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setErr(''); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} aria-label="OTP" />
           {err && <p className="otp-err" role="alert">{err}</p>}
           <p className="hint">
             <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy} onClick={() => { setErr(''); setStep(1); }}>
