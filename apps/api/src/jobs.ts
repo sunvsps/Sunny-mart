@@ -67,3 +67,57 @@ export async function purgeExpiredDeliveryPhotos(deps: { db: Db; storage: Storag
   if (expired.length) log.info({ deliveryPhotosDeleted: expired.length }, 'expired delivery evidence purged');
   return expired.length;
 }
+
+/** An uploaded photo nobody points at yet may still be on its way into a form: leave it alone this long. */
+export const ORPHAN_PHOTO_GRACE_MS = 24 * 3600_000;
+const PUBLIC_KEY_RE = 'public/[A-Za-z0-9_-]+\\.(jpg|png|webp|heic)';
+
+/**
+ * Every `public/...` photo key that some row still points at. Scans every text, text[] and json column
+ * of the app's tables, so a photo column added later is protected without touching this job.
+ */
+export async function referencedPublicPhotos(db: Db) {
+  const columns = await db.$queryRaw<{ table: string; column: string }[]>`
+    SELECT c.table_name AS "table", c.column_name AS "column"
+    FROM information_schema.columns c
+    JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+    WHERE c.table_schema = current_schema()
+      AND (c.data_type IN ('text', 'character varying', 'json', 'jsonb') OR (c.data_type = 'ARRAY' AND c.udt_name IN ('_text', '_varchar')))
+      AND c.table_name <> '_prisma_migrations'`;
+  const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
+  const used = new Set<string>();
+  for (const { table, column } of columns) {
+    const rows = await db.$queryRawUnsafe<{ key: string }[]>(
+      `SELECT DISTINCT (regexp_matches(${quote(column)}::text, $1, 'g'))[1] AS key FROM ${quote(table)} WHERE ${quote(column)}::text LIKE '%public/%'`,
+      `(${PUBLIC_KEY_RE})`,
+    );
+    for (const row of rows) used.add(row.key);
+  }
+  return used;
+}
+
+/**
+ * Deletes public photos (listing, menu, shop, profile, board) that no row uses any more: a listing or post that was deleted,
+ * a photo removed or replaced in an edit, or an upload whose form was never sent. Runs a few times a day.
+ */
+export async function purgeOrphanPublicPhotos(deps: { db: Db; storage: Storage; log: FastifyBaseLogger }, now = new Date(), limit = 500) {
+  const { db, storage, log } = deps;
+  const cutoff = now.getTime() - ORPHAN_PHOTO_GRACE_MS;
+  const used = await referencedPublicPhotos(db);
+  const candidates: string[] = [];
+  for await (const file of storage.listPublic()) {
+    if (file.modifiedAt.getTime() <= cutoff && !used.has(file.key)) candidates.push(file.key);
+    if (candidates.length >= limit) break;
+  }
+  if (!candidates.length) return 0;
+  // Look again just before deleting, in case a form saved one of them while the files were being listed.
+  const stillUsed = await referencedPublicPhotos(db);
+  let removed = 0;
+  for (const key of candidates) {
+    if (stillUsed.has(key)) continue;
+    await storage.remove(key);
+    removed++;
+  }
+  if (removed) log.info({ orphanPhotosDeleted: removed }, 'unused public photos purged');
+  return removed;
+}

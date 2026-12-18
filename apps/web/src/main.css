@@ -687,3 +687,24 @@
 .ix .pdpa-link{background:none;border:0;padding:0;font:inherit;color:var(--brand-deep);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ix .pdpa-list{padding-left:20px;margin:8px 0 0;font-size:14px;line-height:1.6}
 .ix .pdpa-list li{margin-bottom:6px}
+/* Listing photo picker: pick many at once, first photo is the cover */
+.ix .lp-empty{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:22px 12px;border:1px dashed var(--line);border-radius:14px;background:var(--card);color:inherit;cursor:pointer}
+.ix .lp-empty-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#f3f3f1}
+.ix .lp-empty-ic svg{width:24px;height:24px}
+.ix .lp-empty small{color:var(--mut);font-size:13px}
+.ix .lp-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.ix .lp-item{position:relative;flex:none;width:84px;height:84px;border-radius:12px;scroll-snap-align:start}
+.ix .lp-img{display:block;width:100%;height:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#f3f3f1;cursor:pointer}
+.ix .lp-item.cover .lp-img{outline:2px solid var(--ink);outline-offset:-2px}
+.ix .lp-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .lp-badge{position:absolute;left:0;right:0;bottom:0;padding:2px 0;background:#202c27cc;color:#fff;font-size:11px;text-align:center}
+.ix .lp-x,.ix .lp-crop{position:absolute;top:4px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#202c27cc;color:#fff;font-size:13px;cursor:pointer}
+.ix .lp-x{left:4px}
+.ix .lp-x svg{width:14px;height:14px}
+.ix .lp-crop{right:4px}
+.ix .lp-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px dashed var(--line);background:var(--card);color:var(--mut);font-size:12px;cursor:pointer}
+.ix .lp-add svg{width:22px;height:22px}
+.ix .lp-prep{background:linear-gradient(90deg,#f3f3f1,#e7e7e3,#f3f3f1);background-size:200% 100%;animation:lp-shimmer 1s linear infinite}
+@keyframes lp-shimmer{to{background-position:-200% 0}}
+.ix .lp-meta{margin:6px 0 0;color:var(--mut);font-size:13px}
+.ix .lp-notice{margin:6px 0 0;color:#a35200;font-size:13px}

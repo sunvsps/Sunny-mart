@@ -1,12 +1,13 @@
-import { BANNED_LABELS, BANNED_RULE_TEXT, LISTING_CONDITIONS, ZONE_LABELS, findBannedWords, formatThaiDateTime, type ListingBody, type ListingCondition, type ListingDto, type OrderDto, type Zone } from '@sunnymart/shared';
+import { BANNED_LABELS, BANNED_RULE_TEXT, LISTING_CONDITIONS, LISTING_MAX_PHOTOS, ZONE_LABELS, findBannedWords, formatThaiDateTime, type ListingBody, type ListingCondition, type ListingDto, type OrderDto, type Zone } from '@sunnymart/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, Img, Loading, Money, TopBar } from '../components/ui';
-import { ApiFailure, api, apiUrl, upload } from '../lib/api';
+import { ApiFailure, api, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { confirmDialog, useAction, useApi } from '../lib/hooks';
 import { useAskPhoneOnOpen } from '../components/PhoneVerify';
-import { Bar, Ix, PhotoCrop } from '../ix/kit';
+import { Bar, Ix } from '../ix/kit';
+import { ListingPhotos, type ListingPhoto } from '../components/ListingPhotos';
 
 const CONDITION_LABELS: Record<ListingCondition, string> = { new: 'ใหม่', like_new: 'เหมือนใหม่', good: 'สภาพดี', fair: 'มีตำหนิ/ผ่านการใช้งาน' };
 const LISTING_CATEGORIES = ['เฟอร์นิเจอร์', 'ของใช้ในบ้าน', 'เครื่องใช้ไฟฟ้า', 'มือถือ/ไอที', 'เสื้อผ้า/แฟชั่น', 'ความงาม/สุขภาพ', 'แม่และเด็ก', 'หนังสือ/ของเล่น', 'กีฬา/งานอดิเรก', 'อื่น ๆ'];
@@ -25,11 +26,10 @@ const toLocalDateTimeInput = (value: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-type DraftPhoto = { blob: Blob; url: string };
 type ListingDraft = {
   key: string;
   kind: 'used' | 'preorder';
-  photos: DraftPhoto[];
+  photos: ListingPhoto[];
   title: string;
   description: string;
   category: string;
@@ -109,7 +109,6 @@ export function SellNewPage() {
   const [drafts, setDrafts] = useState<ListingDraft[]>([newDraft()]);
   const [activeKey, setActiveKey] = useState(drafts[0]!.key);
   const [step, setStep] = useState<'details' | 'preview'>('details');
-  const [cropKey, setCropKey] = useState<string | null>(null);
   const [pickup, setPickup] = useState<Zone[]>(['A', 'B']);
   const [bannedMsg, setBannedMsg] = useState<string | null>(null);
   useAskPhoneOnOpen();
@@ -155,7 +154,7 @@ export function SellNewPage() {
       const listings: ListingBody[] = [];
       for (const d of drafts) {
         const urls = [];
-        for (const photo of d.photos) urls.push((await upload<{ url: string }>('/uploads', photo.blob)).url);
+        for (const photo of d.photos) urls.push(photo.blob ? (await upload<{ url: string }>('/uploads', photo.blob)).url : photo.url);
         listings.push({
           kind: d.kind,
           title: d.title,
@@ -208,11 +207,8 @@ export function SellNewPage() {
                   <button type="button" className={`chip ${d.kind === 'used' ? 'on' : ''}`} onClick={() => patchDraft(d.key, { kind: 'used' })}>มีของพร้อมส่ง</button>
                   <button type="button" className={`chip ${d.kind === 'preorder' ? 'on' : ''}`} onClick={() => patchDraft(d.key, { kind: 'preorder' })}>พรีออเดอร์</button>
                 </div>
-                <label className="l">รูปสินค้า (1–4 รูป)</label>
-                <div className="listing-photos">
-                  {d.photos.map((photo, photoIndex) => <button type="button" key={photo.url} className="listing-photo" onClick={() => patchDraft(d.key, { photos: d.photos.filter((_, i) => i !== photoIndex) })} aria-label="ลบรูปสินค้า"><img src={photo.url} alt="" /><span>×</span></button>)}
-                  {d.photos.length < 4 && <button type="button" className="listing-photo listing-photo-add" onClick={() => setCropKey(d.key)} aria-label="เพิ่มรูปสินค้า">＋</button>}
-                </div>
+                <label className="l">รูปสินค้า</label>
+                <ListingPhotos photos={d.photos} onChange={(photos) => patchDraft(d.key, { photos })} />
                 <label className="l" htmlFor={`title-${d.key}`}>ชื่อสินค้า</label>
                 <input id={`title-${d.key}`} maxLength={60} value={d.title} placeholder="เช่น เก้าอี้ทำงาน" onChange={(e) => { patchDraft(d.key, { title: e.target.value }); setBannedMsg(null); }} />
                 <label className="l" htmlFor={`category-${d.key}`}>หมวดหมู่</label>
@@ -255,29 +251,17 @@ export function SellNewPage() {
           <button className="btn y" disabled={busy} onClick={() => void save()}>{busy ? 'กำลังลงขาย…' : bannedMsg ? 'ยืนยันและลงขายทั้งหมด' : `ลงขาย ${drafts.length} รายการ`}</button>
         </>}
       </main>
-      <PhotoCrop
-        open={cropKey !== null}
-        onClose={() => setCropKey(null)}
-        kind="square"
-        onDone={(blob, url) => {
-          if (cropKey) setDrafts((rows) => rows.map((row) => row.key === cropKey && row.photos.length < 4 ? { ...row, photos: [...row.photos, { blob, url }] } : row));
-          setBannedMsg(null);
-          setCropKey(null);
-        }}
-      />
     </Ix>
   );
 }
 
-type EditPhoto = { url: string; blob?: Blob };
 export function SellEditPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const { data: listing, error } = useApi<ListingDto>(`/listings/${id}`);
   const initialized = useRef<string | null>(null);
   const [kind, setKind] = useState<'used' | 'preorder'>('used');
-  const [photos, setPhotos] = useState<EditPhoto[]>([]);
-  const [cropOpen, setCropOpen] = useState(false);
+  const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(LISTING_CATEGORIES[0]!);
@@ -335,17 +319,14 @@ export function SellEditPage() {
 
   if (error) return <ErrorBox message={error} />;
   if (!listing || initialized.current !== listing.id) return <Loading />;
-  const valid = title.trim() && category.trim() && photos.length > 0 && photos.length <= 4 && pickup.length > 0 && /^\d+(\.\d{1,2})?$/.test(price) && Number(price) <= 1_000_000 && Number(qty) >= 1 && Number(qty) <= 999 && (kind !== 'preorder' || (!!closeAt && Date.parse(closeAt) > Date.now() && (!deliverAt || Date.parse(deliverAt) > Date.parse(closeAt))));
+  const valid = title.trim() && category.trim() && photos.length > 0 && photos.length <= LISTING_MAX_PHOTOS && pickup.length > 0 && /^\d+(\.\d{1,2})?$/.test(price) && Number(price) <= 1_000_000 && Number(qty) >= 1 && Number(qty) <= 999 && (kind !== 'preorder' || (!!closeAt && Date.parse(closeAt) > Date.now() && (!deliverAt || Date.parse(deliverAt) > Date.parse(closeAt))));
   return <Ix>
     <Bar title="แก้ไขประกาศ" back="/market/mine" />
     <main className="section-body listing-flow">
       {listing.status !== 'active' && <div className="ban">ประกาศที่ปิดแล้วหรือขายหมดไม่สามารถแก้ไขได้</div>}
       <div className="box listing-shared"><b>ประเภทสินค้า</b><div className="chips"><button type="button" className={`chip ${kind === 'used' ? 'on' : ''}`} onClick={() => setKind('used')}>มีของพร้อมส่ง</button><button type="button" className={`chip ${kind === 'preorder' ? 'on' : ''}`} onClick={() => setKind('preorder')}>พรีออเดอร์</button></div></div>
-      <label className="l">รูปสินค้า (1–4 รูป)</label>
-      <div className="listing-photos">
-        {photos.map((photo, index) => <button type="button" key={`${photo.url}-${index}`} className="listing-photo" onClick={() => setPhotos((rows) => rows.filter((_, i) => i !== index))} aria-label="ลบรูปสินค้า"><img src={photo.blob ? photo.url : apiUrl(photo.url)} alt="" /><span>×</span></button>)}
-        {photos.length < 4 && <button type="button" className="listing-photo listing-photo-add" onClick={() => setCropOpen(true)} aria-label="เพิ่มรูปสินค้า">＋</button>}
-      </div>
+      <label className="l">รูปสินค้า</label>
+      <ListingPhotos photos={photos} onChange={setPhotos} />
       <label className="l" htmlFor="edit-title">ชื่อสินค้า</label><input id="edit-title" maxLength={60} value={title} onChange={(e) => { setTitle(e.target.value); setBannedMsg(null); }} />
       <label className="l" htmlFor="edit-category">หมวดหมู่</label><CategoryPicker id="edit-category" value={category} onChange={setCategory} />
       {kind === 'used' && <><label className="l" htmlFor="edit-condition">สภาพสินค้า</label><select id="edit-condition" value={condition} onChange={(e) => setCondition(e.target.value as ListingCondition)}>{LISTING_CONDITIONS.map((item) => <option key={item} value={item}>{CONDITION_LABELS[item]}</option>)}</select></>}
@@ -364,6 +345,5 @@ export function SellEditPage() {
         <p className="meta" style={{ textAlign: 'center' }}>ใช้เมื่อขายของชิ้นนี้ไปแล้วนอกแอป ประกาศจะย้ายไปอยู่ในแท็บ “สำเร็จ”</p>
       </>}
     </main>
-    <PhotoCrop open={cropOpen} onClose={() => setCropOpen(false)} kind="square" onDone={(blob, url) => { setPhotos((rows) => rows.length < 4 ? [...rows, { blob, url }] : rows); setCropOpen(false); }} />
   </Ix>;
 }

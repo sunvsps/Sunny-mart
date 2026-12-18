@@ -96,6 +96,9 @@ export type CheckoutBody = z.input<typeof checkoutBody>;
 export const LISTING_CONDITIONS = ['new', 'like_new', 'good', 'fair'] as const;
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
 
+/** A listing shows up to this many photos; the first one is its cover. */
+export const LISTING_MAX_PHOTOS = 10;
+
 export const listingBody = z.object({
   kind: z.enum(['used', 'preorder']),
   title: z.string().trim().min(1, 'กรุณาใส่ชื่อสินค้า').max(60),
@@ -104,7 +107,7 @@ export const listingBody = z.object({
   condition: z.enum(LISTING_CONDITIONS).nullish(),
   priceSatang: z.number().int().min(0).max(100_000_000),
   qty: z.number().int().min(1).max(999),
-  photoUrls: z.array(z.string().max(300)).min(1, 'ใส่รูปอย่างน้อย 1 รูป').max(4),
+  photoUrls: z.array(z.string().max(300)).min(1, 'ใส่รูปอย่างน้อย 1 รูป').max(LISTING_MAX_PHOTOS, `ใส่รูปได้ไม่เกิน ${LISTING_MAX_PHOTOS} รูป`),
   pickup: z.array(z.enum(ZONES)).min(1),
   closeAt: z.coerce.date().nullish(),
   deliverAt: z.coerce.date().nullish(),

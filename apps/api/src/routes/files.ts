@@ -10,7 +10,7 @@ const SAMPLE_MENU_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40
 export const fileRoutes: FastifyPluginAsync = async (app) => {
   const { storage } = app.deps;
 
-  app.post('/uploads', { preHandler: app.authenticate, config: { rateLimit: { max: 60, timeWindow: '10 minutes' } } }, async (req, reply) => {
+  app.post('/uploads', { preHandler: app.authenticate, config: { rateLimit: { max: 150, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const { file } = await readImageUpload(req);
     const key = await storage.put('public', file!.ext, file!.data);
     reply.status(201);

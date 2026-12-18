@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 /**
  * File storage. Local disk for dev and the pilot; swap for an S3-compatible bucket
@@ -14,7 +14,11 @@ export interface Storage {
   put(area: 'public' | 'private' | 'secure', ext: string, data: Buffer): Promise<string>;
   get(key: string): Promise<Buffer | null>;
   remove(key: string): Promise<void>;
+  /** Every stored file under `public/`, with when it was written (used to sweep unused photos). */
+  listPublic(): AsyncIterable<StoredFile>;
 }
+
+export type StoredFile = { key: string; modifiedAt: Date };
 
 export class LocalStorage implements Storage {
   constructor(private readonly root: string) {}
@@ -44,6 +48,14 @@ export class LocalStorage implements Storage {
   async remove(key: string) {
     await rm(this.path(key), { force: true });
   }
+
+  async *listPublic() {
+    const names = await readdir(this.path('public')).catch(() => [] as string[]);
+    for (const name of names) {
+      const info = await stat(this.path(`public/${name}`)).catch(() => null);
+      if (info?.isFile()) yield { key: `public/${name}`, modifiedAt: info.mtime };
+    }
+  }
 }
 
 /** Cloudflare R2 storage through its S3-compatible API. */
@@ -68,14 +80,24 @@ export class R2Storage implements Storage {
   async remove(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
+  async *listPublic() {
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: 'public/', ContinuationToken: token }));
+      for (const item of page.Contents ?? []) if (item.Key && item.LastModified) yield { key: item.Key, modifiedAt: item.LastModified };
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+  }
 }
 
 /** In-memory storage for tests. */
 export class MemoryStorage implements Storage {
   files = new Map<string, Buffer>();
+  modified = new Map<string, Date>();
   async put(area: 'public' | 'private' | 'secure', ext: string, data: Buffer) {
     const key = `${area}/${randomUUID()}.${ext}`;
     this.files.set(key, data);
+    this.modified.set(key, new Date());
     return key;
   }
   async get(key: string) {
@@ -83,6 +105,10 @@ export class MemoryStorage implements Storage {
   }
   async remove(key: string) {
     this.files.delete(key);
+    this.modified.delete(key);
+  }
+  async *listPublic() {
+    for (const key of [...this.files.keys()]) if (key.startsWith('public/')) yield { key, modifiedAt: this.modified.get(key) ?? new Date() };
   }
 }
 
