@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Ic } from '../ix/icons';
 import { apiUrl } from '../lib/api';
 import { compressImage } from '../lib/image';
-import { PhotoEditor } from './PhotoEditor';
+import { PHOTO_SIDE, PhotoEditor } from './PhotoEditor';
 
 /** A photo already saved on a listing has only `url`; a new one also has the blob still to upload. */
 export type ListingPhoto = { url: string; blob?: Blob };
@@ -33,7 +33,7 @@ export function ListingPhotos({ photos, onChange, max = LISTING_MAX_PHOTOS }: { 
     setPreparing(taken.length);
     const added: ListingPhoto[] = [];
     for (const file of taken) {
-      const blob = await compressImage(file);
+      const blob = await compressImage(file, PHOTO_SIDE, true);
       added.push({ blob, url: URL.createObjectURL(blob) });
     }
     setPreparing(0);

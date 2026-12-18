@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 type Box = { x: number; y: number; w: number; h: number };
 type Grip = 'move' | 'nw' | 'ne' | 'sw' | 'se';
 const FULL: Box = { x: 0, y: 0, w: 1, h: 1 };
-const MIN = 0.08;
-const MAX_SIDE = 1280;
+/** Every listing photo comes out this long on its long side: a small crop is enlarged (zoomed) to it. */
+export const PHOTO_SIDE = 1280;
+/** The crop can't go below this many source pixels a side, so the zoom stays at most PHOTO_SIDE / MIN_PX (4×). */
+const MIN_PX = 320;
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -100,13 +102,17 @@ export function PhotoEditor({ src, onCancel, onDone }: { src: string; onCancel: 
     // The corner opposite the one being dragged stays put.
     const ax = west ? s.x + s.w : s.x;
     const ay = north ? s.y + s.h : s.y;
-    let w = Math.max(MIN, west ? s.w - dx : s.w + dx);
-    let h = Math.max(MIN, north ? s.h - dy : s.h + dy);
+    // Smallest frame allowed, as a fraction of each side (a tiny photo can't be cropped at all).
+    const minW = Math.min(s.w, MIN_PX / nat.w);
+    const minH = Math.min(s.h, MIN_PX / nat.h);
+    let w = Math.max(minW, west ? s.w - dx : s.w + dx);
+    let h = Math.max(minH, north ? s.h - dy : s.h + dy);
     w = Math.min(w, west ? ax : 1 - ax);
     h = Math.min(h, north ? ay : 1 - ay);
     if (square) {
       // Same size in pixels, limited by both the drag and the room left.
-      const side = Math.min(Math.max(w * nat.w, h * nat.h), (west ? ax : 1 - ax) * nat.w, (north ? ay : 1 - ay) * nat.h);
+      const room = Math.min((west ? ax : 1 - ax) * nat.w, (north ? ay : 1 - ay) * nat.h);
+      const side = Math.min(Math.max(w * nat.w, h * nat.h, Math.min(MIN_PX, s.w * nat.w)), room);
       w = side / nat.w;
       h = side / nat.h;
     }
@@ -145,11 +151,14 @@ export function PhotoEditor({ src, onCancel, onDone }: { src: string; onCancel: 
       const sy = box.y * nat.h;
       const sw = box.w * nat.w;
       const sh = box.h * nat.h;
-      const k = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+      const k = PHOTO_SIDE / Math.max(sw, sh);
       const cv = document.createElement('canvas');
       cv.width = Math.round(sw * k);
       cv.height = Math.round(sh * k);
-      cv.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      const ctx = cv.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
       const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', 0.85));
       if (blob) onDone(blob, URL.createObjectURL(blob));
     } finally {
