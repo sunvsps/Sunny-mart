@@ -217,7 +217,7 @@ function Shell() {
   const showNav = FOOD_TABS.includes(loc.pathname);
   useLiveNotices(!!me);
   const isAdminRoute = loc.pathname === '/admin';
-  const publicPage = isAdminRoute || /^(\/|\/login|\/food|\/shop\/[^/]+(?:\/reviews)?|\/cart(?:\/[^/]+)?|\/market|\/market\/cart|\/market\/item\/[^/]+|\/board|\/board\/[^/]+|\/search|\/browse\/[^/]+)$/.test(loc.pathname)
+  const publicPage = isAdminRoute || /^(\/|\/login|\/food|\/shop\/[^/]+(?:\/reviews)?|\/cart(?:\/[^/]+)?|\/market|\/market\/cart|\/market\/item\/[^/]+|\/board|\/board\/[^/]+|\/search|\/browse\/[^/]+|\/s\/[^/]+(?:\/[^/]+)?|\/m\/[^/]+)$/.test(loc.pathname)
     && loc.pathname !== '/board/new';
   if (!me && !publicPage) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   if (me && loc.pathname === '/login') {
