@@ -27,8 +27,7 @@
   /* Market item: photos on the left, details on the right */
   .ix .mitem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;row-gap:16px;align-items:start}
   .ix .mitem>*{grid-column:2}
-  .ix .mitem>.mitem-photos{grid-column:1;grid-row:1 / span 12;margin:0;border-radius:18px;overflow:hidden;position:sticky;top:76px}
-  .ix .mitem-photos:has(img+img) img{width:100%}
+  .ix .mitem>.photo-gallery{grid-column:1;grid-row:1 / span 12;margin:0;border-radius:18px;overflow:hidden;position:sticky;top:76px}
 
   /* Order pages: two balanced columns, read top to bottom then left to right */
   .fx .order-page,.fx .mo{column-count:2;column-gap:20px}
