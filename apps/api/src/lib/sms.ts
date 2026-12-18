@@ -29,14 +29,21 @@ export class ConsoleSms implements SmsSender {
 /** The OTP text. Thai SMS holds 70 characters; a longer one is billed as two. */
 export const otpSmsText = (code: string) => `รหัส OTP ยืนยันเบอร์มือถือ ตลาดลูกบ้าน: ${code} ใช้ได้ภายใน 5 นาที`;
 
+/**
+ * A provider's error reply, safe to log: runs of 4+ digits (phone numbers, codes) become "####",
+ * whitespace is collapsed and it is cut to 300 characters. It says why a send was refused
+ * ("invalid sender", "missing field") without leaking who it was for.
+ */
+export const safeProviderReply = (text: string) => text.replace(/\d{4,}/g, '####').replace(/\s+/g, ' ').trim().slice(0, 300);
+
 /** "+66812345678" -> "0812345678", the local form Thai SMS gateways expect. */
 export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.slice(3)}` : e164);
 
 /**
  * THSMS (thsms.org) delivery. Our own otpService still creates, limits and checks the code;
  * THSMS only carries the text. The API key stays on the server.
- * Request shape follows the thsms.org example: POST https://api.thsms.org/v1/sms/send with an
- * X-API-Key header and JSON { sender, recipients: [..], message, type }.
+ * Request shape follows the thsms.org API docs (dashboard → API Documentation): POST https://api.thsms.org/v1/sms/send
+ * with an X-API-Key header and JSON { sender_name, recipient: "0891234567", message, message_type }.
  */
 export class ThsmsSms implements SmsSender {
   readonly exposesCode = false;
@@ -52,17 +59,24 @@ export class ThsmsSms implements SmsSender {
       method: 'POST',
       headers: { 'x-api-key': this.apiKey, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
-        sender: this.sender,
-        recipients: [toThaiLocal(phoneE164)],
+        sender_name: this.sender,
+        recipient: toThaiLocal(phoneE164),
         message: otpSmsText(code),
-        type: this.messageType,
+        message_type: this.messageType,
       }),
       signal: AbortSignal.timeout(10000),
     });
-    // Never include the response body in the error: it can echo the phone number.
-    if (!response.ok) throw new Error(`THSMS delivery failed (HTTP ${response.status})`);
-    const data = (await response.json().catch(() => null)) as { success?: boolean } | null;
-    if (data && data.success === false) throw new Error('THSMS delivery was rejected');
+    // The reply goes into the error (and the log) only after numbers in it are masked.
+    const text = await response.text().catch(() => '');
+    const reply = safeProviderReply(text);
+    if (!response.ok) throw new Error(`THSMS delivery failed (HTTP ${response.status})${reply ? `: ${reply}` : ''}`);
+    let data: { success?: boolean } | null = null;
+    try {
+      data = JSON.parse(text) as { success?: boolean };
+    } catch {
+      data = null;
+    }
+    if (data && data.success === false) throw new Error(`THSMS delivery was rejected${reply ? `: ${reply}` : ''}`);
   }
 }
 

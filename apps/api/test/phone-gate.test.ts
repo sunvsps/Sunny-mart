@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { ThsmsSms, toThaiLocal } from '../src/lib/sms.js';
+import { safeProviderReply, ThsmsSms, toThaiLocal } from '../src/lib/sms.js';
 import { resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -82,7 +82,7 @@ describe('THSMS sender', () => {
     expect(url).toBe('https://api.thsms.org/v1/sms/send');
     expect((init.headers as Record<string, string>)['x-api-key']).toBe('tok');
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ sender: 'TalatLB', recipients: ['0812345678'], type: 'superfast' });
+    expect(body).toEqual({ sender_name: 'TalatLB', recipient: '0812345678', message: expect.stringContaining('123456'), message_type: 'superfast' });
     expect(body.message).toContain('123456');
   });
 
@@ -92,5 +92,15 @@ describe('THSMS sender', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 200 })));
     await expect(new ThsmsSms('tok', 'X').sendOtp('+66812345678', '1')).rejects.toThrow('rejected');
     expect(toThaiLocal('+66912345678')).toBe('0912345678');
+  });
+
+  it('puts the provider reason in the error, with numbers masked', async () => {
+    const reply = JSON.stringify({ success: false, message: 'Invalid sender name', recipients: ['0812345678'] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(reply, { status: 400 })));
+    const err = await new ThsmsSms('tok', 'X').sendOtp('+66812345678', '123456').catch((e: Error) => e);
+    expect(String(err)).toContain('HTTP 400');
+    expect(String(err)).toContain('Invalid sender name');
+    expect(String(err)).not.toContain('812345678');
+    expect(safeProviderReply('code 123456 to 0812345678')).toBe('code #### to ####');
   });
 });
