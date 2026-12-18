@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ListingCard, ModeList, ShopCard, ShopResults, isSnack } from '../components/cards';
 import { IconBack, IconSearch } from '../components/icons';
 import { Loading, TopBar } from '../components/ui';
+import { useGoBack } from '../lib/goBack';
 import { useApi, useDebounced } from '../lib/hooks';
 
 const TITLE: Record<string, string> = { food: 'ร้านอาหาร', snack: 'ขนม & เบเกอรี่', used: 'เฟอร์นิเจอร์ & ของใช้', pre: 'พรีออเดอร์ / ฝากหิ้ว' };
@@ -83,6 +84,7 @@ const RECENT_KEY = 'sm.recent';
 /** Full-screen search (prototype `vSearch`). */
 export function SearchPage() {
   const nav = useNavigate();
+  const goBack = useGoBack();
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
   const providers = useApi<ProviderCardDto[]>('/services');
@@ -106,7 +108,7 @@ export function SearchPage() {
   return (
     <>
       <div className="sbar2">
-        <button className="ib" aria-label="กลับ" onClick={() => nav(-1)}>
+        <button className="ib" aria-label="กลับ" onClick={goBack}>
           <IconBack />
         </button>
         <div className="sbox">

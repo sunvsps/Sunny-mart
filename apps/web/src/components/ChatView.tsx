@@ -1,6 +1,7 @@
 import { formatThaiTime } from '@sunnymart/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGoBack } from '../lib/goBack';
 import { compressImage } from '../lib/image';
 import { useLang } from '../lib/lang';
 import { AuthImage } from './ui';
@@ -108,7 +109,7 @@ export function ChatView({
 
   // Step back to wherever the chat was opened from (order page, chat list, a heads-up).
   // Only when the chat is the first page of the visit, swap it for `back` so back never loops.
-  const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(back, { replace: true }));
+  const goBack = useGoBack(back);
 
   return (
     <div className="cv">
