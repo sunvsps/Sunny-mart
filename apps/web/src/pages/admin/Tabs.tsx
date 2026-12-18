@@ -21,7 +21,7 @@ export function usePagedList<T>(base: string, initial: Record<string, string>) {
   const [q, setQState] = useState('');
   const [filters, setFilters] = useState(initial);
   const params = new URLSearchParams({ page: String(page), q, ...filters });
-  const result = useApi<Paged<T>>(`${base}?${params}`);
+  const result = useApi<Paged<T>>(`${base}?${params}`, { quiet: true });
   useAdminChanges(result.reload);
   const setQ = useCallback((v: string) => { setQState(v); setPage(1); }, []);
   const setFilter = (key: string, value: string) => { setFilters((f) => ({ ...f, [key]: value })); setPage(1); };
@@ -37,7 +37,7 @@ type Health = {
 };
 
 export function HealthTab({ navigate }: { navigate: (section: Section, filter?: string) => void }) {
-  const { data, error, reload } = useApi<Health>('/admin/health', { pollMs: 60_000 });
+  const { data, error, reload } = useApi<Health>('/admin/health', { pollMs: 60_000, quiet: true });
   useAdminChanges(reload);
   if (error) return <ErrorLine error={error} reload={reload} />;
   if (!data) return <Loading />;
@@ -66,7 +66,7 @@ export function HealthTab({ navigate }: { navigate: (section: Section, filter?: 
 }
 
 export function SystemTab() {
-  const { data, error, reload } = useApi<Health>('/admin/health', { pollMs: 60_000 });
+  const { data, error, reload } = useApi<Health>('/admin/health', { pollMs: 60_000, quiet: true });
   if (error) return <ErrorLine error={error} reload={reload} />;
   if (!data) return <Loading />;
   const up = data.uptimeSeconds >= 86400 ? `${Math.floor(data.uptimeSeconds / 86400)} วัน ${Math.floor((data.uptimeSeconds % 86400) / 3600)} ชั่วโมง` : `${Math.floor(data.uptimeSeconds / 3600)} ชั่วโมง ${Math.floor((data.uptimeSeconds % 3600) / 60)} นาที`;
@@ -117,7 +117,7 @@ type ReportRow = {
 
 export function ReportsTab({ initialFilter }: { initialFilter: string }) {
   const [filter, setFilter] = useState(initialFilter);
-  const { data, error, loading, reload } = useApi<ReportRow[]>('/admin/reports' + (filter ? '?status=' + filter : ''));
+  const { data, error, loading, reload } = useApi<ReportRow[]>('/admin/reports' + (filter ? '?status=' + filter : ''), { quiet: true });
   useAdminChanges(reload);
   const inspect = useInspect();
   const after = async (ok: boolean) => { if (ok) await reload(); };
@@ -199,7 +199,7 @@ const TARGETS: Record<string, string> = { user: 'สมาชิก', order: '�
 export function AuditTab() {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
-  const { data, error, reload } = useApi<{ items: AuditRow[]; total: number; pageSize: number }>(`/admin/audit?page=${page}&pageSize=50${action ? '&action=' + encodeURIComponent(action) : ''}`);
+  const { data, error, reload } = useApi<{ items: AuditRow[]; total: number; pageSize: number }>(`/admin/audit?page=${page}&pageSize=50${action ? '&action=' + encodeURIComponent(action) : ''}`, { quiet: true });
   const inspect = useInspect();
   const open = (row: AuditRow) => {
     if (!row.targetId) return null;

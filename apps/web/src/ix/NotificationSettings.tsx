@@ -46,6 +46,8 @@ function usePush() {
     try {
       await disablePush();
       setStatus('off');
+    } catch {
+      toast('ปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
     } finally {
       setBusy(false);
     }

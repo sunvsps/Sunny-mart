@@ -266,7 +266,7 @@ function PayBox({ o, onChange }: { o: OrderDto; onChange: (o: OrderDto) => void 
             {p.promptpayName && <div className="meta">ชื่อบัญชี: {p.promptpayName}</div>}
           </div>
           {p.promptpayId && (
-            <button type="button" className="copybtn" onClick={async () => toast((await copyText(p.promptpayId!)) ? 'คัดลอกเลขพร้อมเพย์แล้ว' : 'คัดลอกไม่สำเร็จ')}>
+            <button type="button" className="copybtn" onClick={async () => (await copyText(p.promptpayId!)) ? toast('คัดลอกเลขพร้อมเพย์แล้ว') : toast('คัดลอกไม่สำเร็จ', 'error')}>
               คัดลอกเลข
             </button>
           )}

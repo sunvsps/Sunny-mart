@@ -13,7 +13,7 @@ import { shareUrl } from '../../components/ShareButton';
 type Tab = 'new' | 'cooking' | 'awaiting_pay' | 'done';
 
 export function MyShopPage() {
-  const shop = useApi<MyShopDto>('/my/shop', { pollMs: 30_000 });
+  const shop = useApi<MyShopDto>('/my/shop', { pollMs: 30_000, quiet: true });
   if (shop.error && !shop.data)
     return shop.error.includes('ยังไม่ได้เปิดร้าน') ? (
       <>
@@ -189,7 +189,7 @@ function NowOrders({ roundId }: { roundId?: string | null }) {
   const isRound = roundId !== undefined;
   const [tab, setTab] = useState<Tab>(isRound ? 'cooking' : 'new');
   const counts = useApi<Record<string, number>>(isRound ? null : '/orders/seller-counts?kind=food', { pollMs: 10_000 });
-  const list = useApi<Paged<OrderDto>>(roundId === null ? null : `/orders?scope=seller&kind=food&tab=${tab}&pageSize=50${roundId ? `&roundId=${roundId}` : ''}`, { pollMs: 10_000 });
+  const list = useApi<Paged<OrderDto>>(roundId === null ? null : `/orders?scope=seller&kind=food&tab=${tab}&pageSize=50${roundId ? `&roundId=${roundId}` : ''}`, { pollMs: 10_000, quiet: true });
   const tabs = isRound
     ? [
         { value: 'cooking' as const, label: 'เตรียมส่ง' },
@@ -344,7 +344,7 @@ function InviteText({ shop }: { shop: MyShopDto }) {
     <div>
       <p className="meta" style={{ margin: '6px 0 0' }}>บอทโพสต์ในกลุ่มไม่ได้ เลยเตรียมข้อความให้ คัดลอกแล้วไปวางใน OpenChat ได้เลย ลูกค้ากดลิงก์แล้วเข้าหน้าร้านคุณทันที</p>
       <div className="sharepv">{text}</div>
-      <button className="btn y" onClick={async () => toast((await copyText(text)) ? 'คัดลอกแล้ว ไปวางใน OpenChat ได้เลย' : 'คัดลอกไม่สำเร็จ กดค้างที่ข้อความเพื่อคัดลอก')}>
+      <button className="btn y" onClick={async () => (await copyText(text)) ? toast('คัดลอกแล้ว ไปวางใน OpenChat ได้เลย') : toast('คัดลอกไม่สำเร็จ กดค้างที่ข้อความเพื่อคัดลอก', 'error')}>
         คัดลอกข้อความ
       </button>
     </div>

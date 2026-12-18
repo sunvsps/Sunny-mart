@@ -89,7 +89,7 @@ type BookingRow = { id: string; number: number; startAt: string; minutes: number
 const SERVICE_CATEGORIES: Record<string, string> = { ac: 'ล้างแอร์', maid: 'แม่บ้าน', swim: 'สอนว่ายน้ำ', ot: 'กายภาพ / OT', trainer: 'เทรนเนอร์' };
 
 export function ServicesTab() {
-  const providers = useApi<Provider[]>('/admin/services');
+  const providers = useApi<Provider[]>('/admin/services', { quiet: true });
   useAdminChanges(providers.reload);
   const list = usePagedList<BookingRow>('/admin/bookings', { status: 'all' });
   const inspect = useInspect();
@@ -153,7 +153,7 @@ type Sent = { id: string; at: string; title: string; body: string; audience: str
 const AUDIENCE: Record<string, string> = { all: 'ลูกบ้านทุกคน', A: 'อาคาร A', B: 'อาคาร B' };
 
 export function BroadcastTab() {
-  const history = useApi<Sent[]>('/admin/broadcasts');
+  const history = useApi<Sent[]>('/admin/broadcasts', { quiet: true });
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState('all');

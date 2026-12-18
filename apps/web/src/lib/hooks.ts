@@ -19,7 +19,17 @@ const load = <T,>(p: string) => api<T>(p);
  * Backed by a shared cache (see apiCache): a screen opened again shows its last data at once and
  * refreshes behind it, and screens on the same path share requests and results.
  */
-export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
+/** Last time each path told the user it failed to load, so a polling screen does not repeat it every tick. */
+const loadErrorToldAt = new Map<string, number>();
+
+/**
+ * `quiet`: this screen shows `error` itself, or it is a background count (badges): no toast.
+ * Otherwise, when a load fails and there is nothing on screen for this path, the user gets a toast
+ * instead of an endless spinner or an empty list that looks like "nothing here".
+ */
+export function useApi<T>(path: string | null, opts: { pollMs?: number; quiet?: boolean } = {}) {
+  const quietRef = useRef(opts.quiet);
+  quietRef.current = opts.quiet;
   const [data, setDataState] = useState<T | null>(() => (path ? readCache<T>(path)?.data ?? null : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !!path && !readCache(path));
@@ -40,7 +50,12 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
     try {
       await fetchShared<T>(p, load, notBefore); // the result arrives through the subscription below
     } catch (e) {
-      if (pathRef.current === p) setError(e instanceof ApiFailure ? e.message : 'โหลดข้อมูลไม่สำเร็จ');
+      const message = e instanceof ApiFailure ? e.message : 'โหลดข้อมูลไม่สำเร็จ';
+      if (pathRef.current === p) setError(message);
+      if (pathRef.current === p && !quietRef.current && !readCache(p) && Date.now() - (loadErrorToldAt.get(p) ?? 0) > 30_000) {
+        loadErrorToldAt.set(p, Date.now());
+        toast(`โหลดข้อมูลไม่สำเร็จ: ${message} · ดึงหน้าจอลงหรือเปิดหน้านี้ใหม่เพื่อลองอีกครั้ง`, 'error');
+      }
     } finally {
       if (pathRef.current === p) setLoading(false);
     }

@@ -7,7 +7,7 @@ import { useApi } from '../lib/hooks';
 import { formatThaiTime } from '@sunnymart/shared';
 
 export function FoodChatPage() {
-  const chats = useApi<FoodOrderChatDto[]>('/orders/chats', { pollMs: 10_000 });
+  const chats = useApi<FoodOrderChatDto[]>('/orders/chats', { pollMs: 10_000, quiet: true });
   return (
     <>
       <TopBar title="แชท" back={false} />
