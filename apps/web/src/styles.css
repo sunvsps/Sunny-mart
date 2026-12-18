@@ -168,7 +168,7 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .fx .chatphoto{display:block;width:220px;max-width:100%;border-radius:12px;margin:-2px -2px 6px;max-height:280px;object-fit:cover}
 .fx .ticks{font-style:normal;color:#aaa;margin-left:4px;font-size:12px;letter-spacing:-3px}.fx .ticks.read{color:#2684ff}
 .fx .attach{border:0;background:none;font-size:24px;width:38px;height:40px;cursor:pointer}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:20;font-size:15px;max-width:90%;text-align:center}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:70;font-size:15px;max-width:90%;text-align:center}
 .fx .note{font-size:13px;color:var(--mut)}
 .fx .empty{text-align:center;color:var(--mut);padding:40px 20px}
 .fx .ph{display:block;width:100%;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:14px;background:var(--card);display:grid;place-items:center;color:var(--mut);cursor:pointer;overflow:hidden}
@@ -814,3 +814,6 @@ body{background:var(--out);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Th
 .cfm-b:active{transform:scale(.98)}
 .cfm-b:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.cfm-shade{animation:cfm-f .15s ease-out}.cfm{animation:cfm-p .18s ease-out}@keyframes cfm-f{from{opacity:0}}@keyframes cfm-p{from{opacity:0;transform:scale(.94)}}}
+
+/* Error text inside the phone/email OTP sheets (PhoneVerifySheet, หน้า "ฉัน"). Toasts also sit above sheets (z-index 70 > .ix .ov 50). */
+.otp-err{color:#b8321c;font-size:14px;margin:8px 0 0;line-height:1.4}

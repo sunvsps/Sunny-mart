@@ -19,7 +19,7 @@ import type { Condo, User } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { hmac } from '../lib/crypto.js';
 import { conflict } from '../lib/errors.js';
-import { otpService } from '../lib/otp.js';
+import { channelUnavailable, maskTarget, otpService } from '../lib/otp.js';
 import { isPhoneVerified, mustVerifyPhone } from '../lib/verified.js';
 import type { Env } from '../env.js';
 
@@ -47,7 +47,15 @@ export const deletedSnapshot = (u: User) => ({
   memberSince: u.createdAt.toISOString(),
 });
 
-export const toMe = (u: User & { condo: Condo }, env: Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER'>): Me => ({
+type MeEnv = Pick<Env, 'REQUIRE_PHONE_OTP' | 'SMS_PROVIDER' | 'NODE_ENV' | 'BREVO_API_KEY' | 'BREVO_SENDER_EMAIL'>;
+
+/** Which OTP channels can deliver a code, so the app can say so instead of failing on send. Mirrors app.ts. */
+export const otpChannels = (env: MeEnv) => ({
+  sms: env.SMS_PROVIDER !== 'disabled',
+  email: Boolean(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL) || env.NODE_ENV !== 'production',
+});
+
+export const toMe = (u: User & { condo: Condo }, env: MeEnv): Me => ({
   id: u.id,
   condoId: u.condoId,
   condoName: u.condo.name,
@@ -60,6 +68,7 @@ export const toMe = (u: User & { condo: Condo }, env: Pick<Env, 'REQUIRE_PHONE_O
   phoneVerified: isPhoneVerified(u),
   mustVerifyPhone: mustVerifyPhone(env, u),
   email: u.emailVerifiedAt ? u.email : null,
+  otpChannels: otpChannels(env),
   avatarUrl: u.avatarUrl,
 });
 
@@ -140,11 +149,15 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
   app.post('/me/phone/request', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     const { phone } = otpRequestBody.parse(req.body);
     const ph = phoneHash(phone);
-    if (ph === req.user!.phoneHash) throw conflict('same_phone', 'นี่คือเบอร์ปัจจุบันของคุณอยู่แล้ว');
+    const refuse = (code: string, message: string) => {
+      req.log.info({ otp: { channel: 'sms', purpose: 'change_phone', to: maskTarget(phone), result: code } }, `OTP sms not sent: ${code}`);
+      return conflict(code, message);
+    };
+    if (ph === req.user!.phoneHash) throw refuse('same_phone', 'นี่คือเบอร์ปัจจุบันของคุณอยู่แล้ว');
     const taken = await db.user.findUnique({ where: { phoneHash: ph } });
-    if (taken && taken.status !== 'deleted') throw conflict('phone_taken', 'เบอร์นี้มีบัญชีในแอปแล้ว');
-    const code = await otp.issue(ph);
-    await sms.sendOtp(phone, code);
+    if (taken && taken.status !== 'deleted') throw refuse('phone_taken', 'เบอร์นี้มีบัญชีในแอปแล้ว');
+    if (!sms.enabled) throw channelUnavailable('sms', 'change_phone', phone, req.log);
+    const code = await otp.send(ph, { channel: 'sms', purpose: 'change_phone', target: phone, deliver: (c) => sms.sendOtp(phone, c), log: req.log });
     return sent(code, sms.exposesCode);
   });
 
@@ -170,10 +183,15 @@ export const meRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/me/email/request', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     const { email } = emailOtpRequestBody.parse(req.body);
+    const refuse = (code: string, message: string) => {
+      req.log.info({ otp: { channel: 'email', purpose: 'change_email', to: maskTarget(email), result: code } }, `OTP email not sent: ${code}`);
+      return conflict(code, message);
+    };
+    if (req.user!.emailVerifiedAt && req.user!.email === email) throw refuse('same_email', 'นี่คืออีเมลปัจจุบันของคุณอยู่แล้ว');
     const taken = await db.user.findUnique({ where: { email } });
-    if (taken && taken.id !== req.user!.id && taken.emailVerifiedAt) throw conflict('email_taken', 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว');
-    const code = await otp.issue(emailKey(email));
-    await mail.sendOtp(email, code);
+    if (taken && taken.id !== req.user!.id && taken.emailVerifiedAt && taken.status !== 'deleted') throw refuse('email_taken', 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว');
+    if (!mail.enabled) throw channelUnavailable('email', 'change_email', email, req.log);
+    const code = await otp.send(emailKey(email), { channel: 'email', purpose: 'change_email', target: email, deliver: (c) => mail.sendOtp(email, c), log: req.log });
     return sent(code, mail.exposesCode);
   });
 

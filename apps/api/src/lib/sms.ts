@@ -3,11 +3,14 @@ import type { FastifyBaseLogger } from 'fastify';
 export interface SmsSender {
   /** Whether the code may be echoed back to the client (local dev or explicit QA only). */
   readonly exposesCode: boolean;
+  /** False when nothing can be delivered (no provider configured). */
+  readonly enabled: boolean;
   sendOtp(phoneE164: string, code: string): Promise<void>;
 }
 
 export class DisabledSms implements SmsSender {
   readonly exposesCode = false;
+  readonly enabled = false;
   async sendOtp(): Promise<void> {
     throw new Error('SMS delivery is not configured');
   }
@@ -16,6 +19,7 @@ export class DisabledSms implements SmsSender {
 /** Test sender: never sends a real SMS. The code is returned as devCode. */
 export class ConsoleSms implements SmsSender {
   readonly exposesCode = true;
+  readonly enabled = true;
   constructor(private readonly log: FastifyBaseLogger) {}
   async sendOtp(_phone: string, code: string) {
     this.log.info({ otpDev: code }, 'dev OTP generated (not sent)');
@@ -36,6 +40,7 @@ export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.
  */
 export class ThsmsSms implements SmsSender {
   readonly exposesCode = false;
+  readonly enabled = true;
   constructor(
     private readonly apiKey: string,
     private readonly sender: string,
@@ -63,12 +68,15 @@ export class ThsmsSms implements SmsSender {
 
 export interface EmailSender {
   readonly exposesCode: boolean;
+  /** False when nothing can be delivered (no provider configured). */
+  readonly enabled: boolean;
   sendOtp(email: string, code: string): Promise<void>;
 }
 
 /** Test email sender: logs instead of sending, and lets the client show the code. */
 export class ConsoleEmail implements EmailSender {
   readonly exposesCode = true;
+  readonly enabled = true;
   constructor(private readonly log: FastifyBaseLogger) {}
   async sendOtp(_email: string, code: string) {
     this.log.info({ otpDev: code }, 'dev email OTP generated (not sent)');
@@ -78,6 +86,7 @@ export class ConsoleEmail implements EmailSender {
 /** Transactional email delivery. The API key stays on the server. */
 export class BrevoEmail implements EmailSender {
   readonly exposesCode = false;
+  readonly enabled = true;
   constructor(private readonly apiKey: string, private readonly senderEmail: string, private readonly senderName: string) {}
   async sendOtp(email: string, code: string) {
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -97,6 +106,7 @@ export class BrevoEmail implements EmailSender {
 
 export class DisabledEmail implements EmailSender {
   readonly exposesCode = false;
+  readonly enabled = false;
   async sendOtp(): Promise<void> {
     throw new Error('Email delivery is not configured');
   }

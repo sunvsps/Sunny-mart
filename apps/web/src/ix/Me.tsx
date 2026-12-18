@@ -1,7 +1,7 @@
 import type { Me, OtpRequestResponse } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, upload } from '../lib/api';
+import { api, ApiFailure, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { toast, useAction, useApi } from '../lib/hooks';
 import { useLang } from '../lib/lang';
@@ -25,25 +25,29 @@ export function MePage() {
   const [name, setName] = useState('');
   const [otp, setOtp] = useState<Otp | null>(null);
   const [code, setCode] = useState('');
+  /** The last error for the phone/email sheet, shown inside it so it never goes unseen. */
+  const [otpErr, setOtpErr] = useState('');
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings');
   const myShop = useApi<{ name: string }>('/my/shop');
   if (!me) return null;
+  const channelOff = Boolean(otp && me.otpChannels && !me.otpChannels[otp.k === 'email' ? 'email' : 'sms']);
 
   const sendOtp = () =>
     run(async () => {
       const o = otp!;
       const r = await api<OtpRequestResponse>(`/me/${o.k}/request`, { body: o.k === 'email' ? { email: o.v } : { phone: o.v } });
       setCode('');
+      setOtpErr('');
       setOtp({ ...o, step: 2, dev: r.devCode });
-    }).catch(() => undefined);
+    }).catch((e) => setOtpErr(e instanceof ApiFailure ? e.message : L('ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'Something went wrong. Try again.')));
   const verifyOtp = () =>
     run(async () => {
       const o = otp!;
       setMe(await api<Me>(`/me/${o.k}/verify`, { body: o.k === 'email' ? { email: o.v, code } : { phone: o.v, code } }));
       setOtp(null);
-    }, L('ยืนยันแล้ว', 'Verified')).catch(() => undefined);
+    }, L('ยืนยันแล้ว', 'Verified')).catch((e) => setOtpErr(e instanceof ApiFailure ? e.message : L('ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'Something went wrong. Try again.')));
 
   return (
     <Ix>
@@ -110,7 +114,7 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
-        <button className="li" onClick={() => setOtp({ k: 'phone', step: 1, v: '' })}>
+        <button className="li" onClick={() => { setOtpErr(''); setOtp({ k: 'phone', step: 1, v: '' }); }}>
           <Ic n="phone" />
           <div className="b">
             {L('เบอร์โทร', 'Phone')} {me.phoneMasked !== '—' && <span className="pill ok">{L('ยืนยันแล้ว', 'Verified')}</span>}
@@ -120,7 +124,7 @@ export function MePage() {
           </div>
           <Ic n="chev" />
         </button>
-        <button className="li" onClick={() => setOtp({ k: 'email', step: 1, v: '' })}>
+        <button className="li" onClick={() => { setOtpErr(''); setOtp({ k: 'email', step: 1, v: '' }); }}>
           <Ic n="mail" />
           <div className="b">
             {L('อีเมล', 'Email')} {me.email ? <span className="pill ok">{L('ยืนยันแล้ว', 'Verified')}</span> : <span className="pill">{L('ยังไม่ได้ใส่', 'Not added')}</span>}
@@ -217,16 +221,25 @@ export function MePage() {
               {...(otp.k === 'email' ? { type: 'email' } : { inputMode: 'tel' as const })}
               placeholder={otp.k === 'email' ? 'name@email.com' : '08x-xxx-xxxx'}
               value={otp.v}
-              onChange={(e) => setOtp({ ...otp, v: e.target.value })}
+              onChange={(e) => {
+                setOtpErr('');
+                setOtp({ ...otp, v: e.target.value });
+              }}
             />
-            <br />
+            {channelOff ? (
+              <p className="otp-err" role="alert">
+                {otp.k === 'email' ? L('ระบบยังไม่เปิดส่งอีเมลตอนนี้ ลองใหม่ภายหลัง', 'Email codes are not available yet. Try again later.') : L('ระบบยังไม่เปิดส่ง SMS ตอนนี้ ลองใหม่ภายหลัง', 'SMS codes are not available yet. Try again later.')}
+              </p>
+            ) : (
+              otpErr && <p className="otp-err" role="alert">{otpErr}</p>
+            )}
             <br />
             <button
               className="btn y"
-              disabled={busy}
+              disabled={busy || channelOff}
               onClick={() => {
                 const ok = otp.k === 'email' ? /^\S+@\S+\.\S+$/.test(otp.v.trim()) : otp.v.replace(/\D/g, '').length >= 9;
-                if (!ok) toast(L('รูปแบบไม่ถูกต้อง', 'Invalid format'), 'error');
+                if (!ok) setOtpErr(otp.k === 'email' ? L('รูปแบบอีเมลไม่ถูกต้อง', 'Invalid email address') : L('เบอร์มือถือไม่ถูกต้อง', 'Invalid mobile number'));
                 else void sendOtp();
               }}
             >
@@ -239,7 +252,8 @@ export function MePage() {
             <p className="hint">
               {L('ส่งรหัสไปที่', 'Code sent to')} <b>{otp.v}</b> {otp.k === 'email' ? L('(เช็กกล่องอีเมล)', '(check your inbox)') : '(SMS)'}
             </p>
-            <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="OTP" />
+            <input className="otp" autoFocus inputMode="numeric" maxLength={6} autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setOtpErr(''); setCode(e.target.value.replace(/\D/g, '')); }} aria-label="OTP" />
+            {otpErr && <p className="otp-err" role="alert">{otpErr}</p>}
             <p className="hint">{L('ส่งใหม่ได้ใน 60 วินาที', 'Resend in 60s')}</p>
             {otp.dev && (
               <button className="btn demo" onClick={() => setCode(otp.dev!)}>
