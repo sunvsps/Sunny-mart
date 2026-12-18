@@ -113,6 +113,8 @@ type ReportRow = {
   listing: { id: string; title: string; status: string } | null;
   post: { id: string; title: string; hidden: boolean } | null;
   booking: { id: string; number: number; status: string; providerName: string } | null;
+  /** Optional so an older API build still parses. */
+  menuItem?: { id: string; name: string; archived: boolean; shopId: string; shopName: string } | null;
 };
 
 export function ReportsTab({ initialFilter }: { initialFilter: string }) {
@@ -149,6 +151,7 @@ export function ReportsTab({ initialFilter }: { initialFilter: string }) {
           {r.listing && <>ประกาศ: <Link to={`/market/item/${r.listing.id}`} target="_blank">{r.listing.title}</Link> <Pill status={r.listing.status} /></>}
           {r.post && <button className="admin-link" onClick={() => inspect('post', r.post!.id)}>กระทู้: {r.post.title}{r.post.hidden && ' (ซ่อนแล้ว)'}</button>}
           {r.booking && <>การจอง #{r.booking.number} {r.booking.providerName} <Pill status={r.booking.status} /></>}
+          {r.menuItem && <button className="admin-link" onClick={() => inspect('shop', r.menuItem!.shopId)}>เมนู: {r.menuItem.name} · {r.menuItem.shopName}{r.menuItem.archived && ' (เอาออกแล้ว)'}</button>}
         </p>
         {r.detail && <blockquote>{r.detail}</blockquote>}
         {evidence(r.evidence).length > 0 && <ul className="admin-list">{evidence(r.evidence).map((e, i) => <li key={i}>หลักฐาน: {e}</li>)}</ul>}
