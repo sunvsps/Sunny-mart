@@ -11,10 +11,12 @@ import { ShareButton } from '../components/ShareButton';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { PhotoViewer } from '../ix/kit';
+import { useGoBack } from '../lib/goBack';
 
 export function ShopPage() {
   const { id } = useParams();
   const nav = useNavigate();
+  const goBack = useGoBack('/food');
   const [params, setParams] = useSearchParams();
   const { data: shop, error, reload } = useApi<ShopDetailDto>(`/shops/${id}`, { pollMs: 60_000 });
   const imagePaths = shop ? [shop.photoUrl, ...shop.menu.map((item) => item.photoUrl)].filter((src): src is string => !!src) : [];
@@ -106,7 +108,7 @@ export function ShopPage() {
     <>
       <div className="shopcover">
         <div className="bar shopbar">
-          <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+          <button className="ib" aria-label="กลับ" onClick={goBack}>
             <IconBack />
           </button>
           <span style={{ flex: 1 }} />
@@ -169,7 +171,7 @@ export function ShopPage() {
 
       <div className="sbar g">
         <div className="sbar-search-row">
-          {showStickyBack && <button className="ib shop-search-back" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/food'))}>
+          {showStickyBack && <button className="ib shop-search-back" aria-label="กลับ" onClick={goBack}>
             <IconBack />
           </button>}
           <input type="search" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} aria-label="ค้นหาเมนูในร้าน" />

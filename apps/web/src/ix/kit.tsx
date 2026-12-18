@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useGoBack } from '../lib/goBack';
 import { useLang } from '../lib/lang';
 import { Ic } from './icons';
 import { type NavIconName } from '../components/navIcons';
@@ -70,10 +71,11 @@ export const Ix = ({ children }: { children: ReactNode }) => <div className="ix"
 /** Sticky title bar with a back arrow (prototype `bar()`). `back` is a path, or "<" for history back. */
 export function Bar({ title, back, right, sub }: { title: ReactNode; back: string; right?: ReactNode; sub?: ReactNode }) {
   const nav = useNavigate();
+  const goBack = useGoBack();
   const { L } = useLang();
   return (
     <div className="bar">
-      <button className="ib" aria-label={L('กลับ', 'Back')} onClick={() => (back === '<' ? (history.length > 1 ? nav(-1) : nav('/')) : nav(back))}>
+      <button className="ib" aria-label={L('กลับ', 'Back')} onClick={() => (back === '<' ? goBack() : nav(back))}>
         <Ic n="back" />
       </button>
       <h2>
