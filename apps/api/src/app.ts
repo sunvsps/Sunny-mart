@@ -52,7 +52,10 @@ export type AppDeps = {
 };
 
 function smsSender(env: Env, log: FastifyBaseLogger): SmsSender {
-  if (env.SMS_PROVIDER === 'thsms' && env.THSMS_API_TOKEN && env.THSMS_SENDER) return new ThsmsSms(env.THSMS_API_TOKEN, env.THSMS_SENDER, env.THSMS_API_URL);
+  const thsmsKey = env.THSMS_API_KEY ?? env.THSMS_API_TOKEN;
+  if (env.SMS_PROVIDER === 'thsms' && thsmsKey && env.THSMS_SENDER) {
+    return new ThsmsSms(thsmsKey, env.THSMS_SENDER, env.THSMS_API_URL, env.THSMS_MESSAGE_TYPE);
+  }
   if (env.SMS_PROVIDER === 'disabled') return new DisabledSms();
   return new ConsoleSms(log);
 }
