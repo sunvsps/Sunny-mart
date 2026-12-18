@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { runJobs } from '../src/jobs.js';
+import { DisabledEmail, DisabledSms, type SmsSender } from '../src/lib/sms.js';
+import { maskTarget, otpService } from '../src/lib/otp.js';
 import { otpLogin, resident, setupApp } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -44,6 +46,82 @@ describe('หน้า "ฉัน"', () => {
     await resident(ctx.app, '0822223333', 'ต้น');
     const res = await u.call('POST', '/me/phone/request', { phone: '0822223333' });
     expect(res.statusCode).toBe(409);
+  });
+
+  it('says so when the new number is already the current one', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    const res = await u.call('POST', '/me/phone/request', { phone: '081-111-1111' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatchObject({ code: 'same_phone', message: 'นี่คือเบอร์ปัจจุบันของคุณอยู่แล้ว' });
+  });
+
+  it('says so when the new email is already the current one, or taken by someone else', async () => {
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    const first = await u.call('POST', '/me/email/request', { email: 'sunny@example.com' });
+    await u.call('POST', '/me/email/verify', { email: 'sunny@example.com', code: first.json().devCode });
+    const same = await u.call('POST', '/me/email/request', { email: 'Sunny@Example.com' });
+    expect(same.statusCode).toBe(409);
+    expect(same.json().error).toMatchObject({ code: 'same_email', message: 'นี่คืออีเมลปัจจุบันของคุณอยู่แล้ว' });
+
+    const other = await resident(ctx.app, '0822223333', 'ต้น');
+    const taken = await other.call('POST', '/me/email/request', { email: 'sunny@example.com' });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().error).toMatchObject({ code: 'email_taken', message: 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว' });
+  });
+
+  it('tells the user when the SMS could not be sent, without using up the resend wait', async () => {
+    let fail = false;
+    const flaky: SmsSender = {
+      exposesCode: true,
+      enabled: true,
+      async sendOtp() {
+        if (fail) throw new Error('gateway down');
+      },
+    };
+    await ctx.app.close();
+    await ctx.db.$disconnect();
+    ctx = await setupApp({ sms: flaky });
+    const u = await resident(ctx.app, '0811111111', 'ซันนี่');
+    fail = true;
+    const res = await u.call('POST', '/me/phone/request', { phone: '0822223333' });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toMatchObject({ code: 'sms_send_failed', message: 'ส่ง SMS ไม่สำเร็จ ตรวจเบอร์แล้วลองใหม่อีกครั้ง' });
+    expect(res.json().devCode).toBeUndefined();
+    // The failed code was discarded, so trying again right away is allowed.
+    fail = false;
+    expect((await u.call('POST', '/me/phone/request', { phone: '0822223333' })).statusCode).toBe(200);
+  });
+
+  it('logs whether each code was sent, failed or was rate limited, with the target masked', async () => {
+    const lines: { level: string; obj: { otp: Record<string, unknown> }; msg: string }[] = [];
+    const log = {
+      info: (obj: object, msg: string) => lines.push({ level: 'info', obj: obj as never, msg }),
+      warn: (obj: object, msg: string) => lines.push({ level: 'warn', obj: obj as never, msg }),
+    };
+    const otp = otpService(ctx.db, ctx.env.PHONE_HASH_KEY);
+    const send = (key: string, deliver: () => Promise<void>) => otp.send(key, { channel: 'sms', purpose: 'change_phone', target: '+66812345678', deliver, log });
+
+    await send('k1', async () => undefined);
+    await expect(send('k2', async () => { throw new Error('THSMS delivery failed (HTTP 401)'); })).rejects.toMatchObject({ statusCode: 502 });
+    await expect(send('k1', async () => undefined)).rejects.toMatchObject({ statusCode: 429 });
+
+    expect(lines.map((l) => [l.level, l.obj.otp.result])).toEqual([['info', 'sent'], ['warn', 'failed'], ['info', 'limited']]);
+    expect(lines[0]!.obj.otp).toMatchObject({ channel: 'sms', purpose: 'change_phone', to: 'xxx-xxx-5678' });
+    expect(lines[1]).toMatchObject({ msg: 'OTP sms send FAILED', obj: { otp: { error: 'THSMS delivery failed (HTTP 401)' } } });
+    expect(JSON.stringify(lines)).not.toContain('812345678');
+    expect(maskTarget('sunny@example.com')).toBe('s***@example.com');
+  });
+
+  it('says SMS and email are not turned on instead of failing, and tells the app', async () => {
+    const working = await resident(ctx.app, '0811111111', 'ซันนี่');
+    expect(working.me.otpChannels).toEqual({ sms: true, email: true });
+    await ctx.app.close();
+    await ctx.db.$disconnect();
+    ctx = await setupApp({ sms: new DisabledSms(), mail: new DisabledEmail() });
+    const res = await ctx.app.inject({ method: 'POST', url: '/auth/email/request', payload: { email: 'a@example.com' } });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error).toMatchObject({ code: 'email_unavailable' });
+    expect(await ctx.db.otpChallenge.count()).toBe(0);
   });
 
   it('adds an email after the email code', async () => {
