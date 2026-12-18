@@ -31,7 +31,7 @@ export function SalesPage() {
   const copySummary = async () => {
     if (!t) return;
     const text = `สรุปยอดขาย${LAB[range]}\nออเดอร์ ${t.orders}\nได้รับเงินแล้ว ${formatBaht(t.paidSatang)}\nค้างรับ ${formatBaht(t.outstandingSatang)}\nสุทธิ ${formatBaht(t.netSatang)}\n\nขายดี\n${data!.topItems.map((i) => `${i.name} × ${i.qty} = ${formatBaht(i.salesSatang)}`).join('\n')}`;
-    toast((await copyText(text)) ? 'คัดลอกแล้ว ไปวางในไลน์ได้เลย' : 'คัดลอกไม่สำเร็จ');
+    (await copyText(text)) ? toast('คัดลอกแล้ว ไปวางในไลน์ได้เลย') : toast('คัดลอกไม่สำเร็จ', 'error');
   };
 
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, Loading } from '../components/ui';
-import { api } from '../lib/api';
+import { api, ApiFailure } from '../lib/api';
 
 /**
  * Short share link: /s/<shop>[/<menu item>] or /m/<listing>. Looks the shop or listing up by the
@@ -20,7 +20,7 @@ export function ShortLinkPage({ kind }: { kind: 'shop' | 'listing' }) {
         const to = kind === 'shop' ? `/shop/${id}${item ? `?item=${encodeURIComponent(item)}` : ''}` : `/market/item/${id}`;
         nav(to, { replace: true });
       })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'ไม่พบหน้านี้'); });
+      .catch((e: unknown) => { if (active) setError(e instanceof ApiFailure ? e.message : 'ไม่พบหน้านี้ หรือลิงก์หมดอายุแล้ว'); });
     return () => { active = false; };
   }, [kind, code, item, nav]);
   return error ? <ErrorBox message={error} /> : <Loading />;

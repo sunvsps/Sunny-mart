@@ -100,7 +100,7 @@ function announce(notices: Notice[]) {
  */
 function useLiveNotices(signedIn: boolean) {
   // Buyer: every in-progress order, all kinds.
-  const buyer = useApi<Paged<OrderDto>>(signedIn ? '/orders?scope=buyer&tab=active&pageSize=50' : null, { pollMs: 30_000 });
+  const buyer = useApi<Paged<OrderDto>>(signedIn ? '/orders?scope=buyer&tab=active&pageSize=50' : null, { pollMs: 30_000, quiet: true });
   const buyerOrders = buyer.data?.items ?? null;
   const prevBuyer = useRef<OrderDto[] | null>(null);
   useEffect(() => {
@@ -118,7 +118,7 @@ function useLiveNotices(signedIn: boolean) {
   }, [buyerOrders]);
 
   // Sellers must notice a new order quickly: check every 10 seconds (the request is a cheap count).
-  const sellerCounts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(signedIn ? '/orders/seller-counts' : null, { pollMs: 10_000 });
+  const sellerCounts = useApi<{ new: number; cooking: number; awaiting_pay: number }>(signedIn ? '/orders/seller-counts' : null, { pollMs: 10_000, quiet: true });
   const counts = sellerCounts.data;
   // Seller: when the waiting count changes, look at the waiting orders and announce the new ones.
   const knownNew = useRef<Set<string> | null>(null);
@@ -144,7 +144,7 @@ function useLiveNotices(signedIn: boolean) {
   }, [counts?.new]);
 
   // Seller orders waiting for money: only polled while there are some.
-  const sellerPay = useApi<Paged<OrderDto>>(counts?.awaiting_pay ? '/orders?scope=seller&tab=awaiting_pay&pageSize=50' : null, { pollMs: 30_000 });
+  const sellerPay = useApi<Paged<OrderDto>>(counts?.awaiting_pay ? '/orders?scope=seller&tab=awaiting_pay&pageSize=50' : null, { pollMs: 30_000, quiet: true });
   const prevSeller = useRef<OrderDto[] | null>(null);
   useEffect(() => {
     if (!counts?.awaiting_pay) prevSeller.current = null;
@@ -156,7 +156,7 @@ function useLiveNotices(signedIn: boolean) {
   }, [sellerPay.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // New chat messages, unless that section's chats are already on screen.
-  const chats = useApi<UnreadChatsDto>(signedIn ? '/chats/unread' : null, { pollMs: 15_000 });
+  const chats = useApi<UnreadChatsDto>(signedIn ? '/chats/unread' : null, { pollMs: 15_000, quiet: true });
   const unreadChats = chats.data;
   const prevChats = useRef<UnreadChatsDto | null>(null);
   useEffect(() => {
@@ -165,7 +165,7 @@ function useLiveNotices(signedIn: boolean) {
     prevChats.current = unreadChats;
   }, [unreadChats]);
 
-  const notifications = useApi<NotificationRow[]>(signedIn ? '/notifications' : null, { pollMs: 30_000 });
+  const notifications = useApi<NotificationRow[]>(signedIn ? '/notifications' : null, { pollMs: 30_000, quiet: true });
   const seenNotifications = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!notifications.data) return;

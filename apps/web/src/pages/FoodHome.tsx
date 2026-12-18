@@ -28,7 +28,7 @@ export function FoodHomePage() {
     const t = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const shops = useApi<ShopCardDto[]>(`/shops${dq ? `?q=${encodeURIComponent(dq)}` : ''}`, { pollMs: 60_000 });
+  const shops = useApi<ShopCardDto[]>(`/shops${dq ? `?q=${encodeURIComponent(dq)}` : ''}`, { pollMs: 60_000, quiet: true });
   const active = useApi<Paged<OrderDto>>('/orders?scope=buyer&tab=active&kind=food&pageSize=10', { pollMs: 20_000 });
   const ss = (shops.data ?? []).filter((s) => k === 'all' || shopKinds(s.category).includes(KIND_TH[k]));
   // Keep the skeleton until the first shop cards' photos are decoded, so pictures and text appear together.

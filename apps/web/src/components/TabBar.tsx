@@ -78,7 +78,7 @@ const waitingForPayment = (o: OrderDto) => !!o.payRequestedAt && o.payment?.stat
 /** My purchases where the seller is waiting for my payment. */
 export function useToPayCount(kind?: 'food' | 'market') {
   const { me } = useAuth();
-  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=buyer&tab=active${kind ? `&kind=${kind}` : ''}&pageSize=50` : null, { pollMs: 30_000 });
+  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=buyer&tab=active${kind ? `&kind=${kind}` : ''}&pageSize=50` : null, { pollMs: 30_000, quiet: true });
   return r.data?.items.filter(waitingForPayment).length ?? 0;
 }
 
@@ -86,21 +86,21 @@ export function useToPayCount(kind?: 'food' | 'market') {
  * order still in progress, the same count as the ต้องจัดการ tab in ร้านค้าของฉัน. */
 export function useNewSalesCount(kind: 'food' | 'market') {
   const { me } = useAuth();
-  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=seller&kind=${kind}&tab=${kind === 'market' ? 'active' : 'new'}&pageSize=1` : null, { pollMs: 30_000 });
+  const r = useApi<Paged<OrderDto>>(me ? `/orders?scope=seller&kind=${kind}&tab=${kind === 'market' ? 'active' : 'new'}&pageSize=1` : null, { pollMs: 30_000, quiet: true });
   return r.data?.total ?? 0;
 }
 
 /** Bookings waiting for me to confirm, as a service provider. */
 export function useNewBookingsCount() {
   const { me } = useAuth();
-  const r = useApi<BookingDto[]>(me ? '/my/bookings?scope=seller' : null, { pollMs: 30_000 });
+  const r = useApi<BookingDto[]>(me ? '/my/bookings?scope=seller' : null, { pollMs: 30_000, quiet: true });
   return r.data?.filter((b) => b.status === 'pending').length ?? 0;
 }
 
 /** Chat messages I have not opened yet, per section. */
 export function useUnreadChats(): UnreadChatsDto {
   const { me } = useAuth();
-  const r = useApi<UnreadChatsDto>(me ? '/chats/unread' : null, { pollMs: 15_000 });
+  const r = useApi<UnreadChatsDto>(me ? '/chats/unread' : null, { pollMs: 15_000, quiet: true });
   return r.data ?? { food: 0, market: 0, service: 0 };
 }
 
