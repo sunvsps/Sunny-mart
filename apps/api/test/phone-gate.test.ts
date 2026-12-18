@@ -82,7 +82,7 @@ describe('THSMS sender', () => {
     expect(url).toBe('https://api.thsms.org/v1/sms/send');
     expect((init.headers as Record<string, string>)['x-api-key']).toBe('tok');
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ sender: 'TalatLB', recipients: ['0812345678'], type: 'superfast' });
+    expect(body).toEqual({ sender_name: 'TalatLB', recipient: '0812345678', message: expect.stringContaining('123456'), message_type: 'superfast' });
     expect(body.message).toContain('123456');
   });
 

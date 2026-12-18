@@ -42,8 +42,8 @@ export const toThaiLocal = (e164: string) => (e164.startsWith('+66') ? `0${e164.
 /**
  * THSMS (thsms.org) delivery. Our own otpService still creates, limits and checks the code;
  * THSMS only carries the text. The API key stays on the server.
- * Request shape follows the thsms.org example: POST https://api.thsms.org/v1/sms/send with an
- * X-API-Key header and JSON { sender, recipients: [..], message, type }.
+ * Request shape follows the thsms.org API docs (dashboard → API Documentation): POST https://api.thsms.org/v1/sms/send
+ * with an X-API-Key header and JSON { sender_name, recipient: "0891234567", message, message_type }.
  */
 export class ThsmsSms implements SmsSender {
   readonly exposesCode = false;
@@ -59,10 +59,10 @@ export class ThsmsSms implements SmsSender {
       method: 'POST',
       headers: { 'x-api-key': this.apiKey, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
-        sender: this.sender,
-        recipients: [toThaiLocal(phoneE164)],
+        sender_name: this.sender,
+        recipient: toThaiLocal(phoneE164),
         message: otpSmsText(code),
-        type: this.messageType,
+        message_type: this.messageType,
       }),
       signal: AbortSignal.timeout(10000),
     });
