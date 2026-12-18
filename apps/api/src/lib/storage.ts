@@ -8,7 +8,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
  * (Cloudflare R2 / Supabase Storage) by implementing the same interface.
  * - public/  menu, shop and listing photos (anyone can view)
  * - private/ delivery photos (buyer, seller and admin only)
- * - secure/  payment slips, AES-256-GCM encrypted at rest, kept 1 year
+ * - secure/  payment slips, AES-256-GCM encrypted at rest, kept 3 months
  */
 export interface Storage {
   put(area: 'public' | 'private' | 'secure', ext: string, data: Buffer): Promise<string>;

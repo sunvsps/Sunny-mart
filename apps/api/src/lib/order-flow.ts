@@ -5,12 +5,13 @@ import type { OrderFull } from './order-dto.js';
 type Tx = Prisma.TransactionClient | Db;
 
 export const CHAT_TTL_MS = 12 * 3600_000;
-export const RETAIN_MS = 365 * 24 * 3600_000;
+/** Slips are kept 3 months after the order ends (signup consent), then deleted by runJobs. */
+export const RETAIN_MS = 90 * 24 * 3600_000;
 export const SHOP_ACCEPT_TIMEOUT_MS = 15 * 60_000;
 export const UNPAID_CANCEL_AFTER_MS = 2 * 3600_000;
 export const STRIKES_TO_SUSPEND = 2;
 
-/** Mark an order as finished: starts the 12h chat countdown and the 1-year slip retention clock. */
+/** Mark an order as finished: starts the 12h chat countdown and the 3-month slip retention clock. */
 export async function endOrder(tx: Tx, orderId: string, data: Prisma.OrderUpdateManyMutationInput, expected?: OrderFull['status']) {
   const endedAt = new Date();
   const order = await tx.order.updateMany({ where: { id: orderId, status: expected }, data: { ...data, endedAt } });

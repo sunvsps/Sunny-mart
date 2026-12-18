@@ -11,11 +11,30 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CONDO_NAME } from '../components/Logo';
-import { Ix } from '../ix/kit';
+import { Ix, Sheet } from '../ix/kit';
 import { ApiFailure, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
 import { externalBrowserName, externalBrowserUrl, inLineBrowser } from '../lib/lineBrowser';
+
+const CONDO_APP_EN = 'Talat Luk Baan';
+
+/** What the signup consent covers. Keep in step with RETAIN_MS (slips), runJobs and /me/delete. */
+function PdpaDetails({ en }: { en: boolean }) {
+  const items: [string, string][] = [
+    ['ข้อมูลที่เก็บ: ชื่อเล่น ห้อง อาคาร เบอร์โทร อีเมล รูปโปรไฟล์ บัญชีรับเงิน (ถ้ามี) และประวัติการซื้อขาย', 'What we collect: nickname, room, building, phone, email, profile photo, payout details (if any) and your trade history.'],
+    ['ใช้เพื่อ: ให้บริการสั่งซื้อ ส่งของ รับชำระเงิน แจ้งเตือน และตรวจสอบข้อพิพาทหรือการโกง', 'Used to: run orders, deliveries, payments and notifications, and to check disputes or fraud.'],
+    ['เปิดเผยให้: ร้านค้า/ผู้ขายที่คุณสั่งซื้อเห็นชื่อเล่นและห้องเพื่อส่งของ แอดมินคอนโดเห็นข้อมูลเพื่อดูแลระบบ (ทุกครั้งที่เปิดดูเบอร์เต็มหรือสลิปจะถูกบันทึก)', 'Shared with: shops and sellers you buy from see your nickname and room for delivery; condo admins see your data to run the service (every view of a full phone number or slip is logged).'],
+    ['สลิปโอนเงิน: เข้ารหัสไว้ และลบอัตโนมัติ 3 เดือนหลังออเดอร์จบ', 'Payment slips: encrypted, and deleted automatically 3 months after the order ends.'],
+    ['แชทในออเดอร์: ลบอัตโนมัติ 12 ชั่วโมงหลังออเดอร์จบ', 'Order chat: deleted automatically 12 hours after the order ends.'],
+    ['หากลบโปรไฟล์: ระบบซ่อนข้อมูลจากเพื่อนบ้านทันที แต่เก็บเบอร์โทร ห้อง ข้อมูลติดต่อ บัญชีรับเงิน และประวัติซื้อขายไว้ให้แอดมินตรวจสอบอีก 1 ปี เพื่อป้องกันการโกง แล้วจึงลบ', 'If you delete your profile: it is hidden from neighbours at once, but your phone, room, contact and payout details and trade history stay with admins for 1 year to prevent fraud, then are deleted.'],
+    ['สิทธิ์ของคุณ: ดูและแก้ข้อมูลได้ที่หน้า "ฉัน" ลบโปรไฟล์ได้เอง หรือติดต่อแอดมินคอนโด', 'Your rights: view and edit your data on the "Me" page, delete your profile yourself, or contact the condo admins.'],
+  ];
+  return <>
+    <h2>{en ? 'Personal data (PDPA)' : 'การคุ้มครองข้อมูลส่วนบุคคล (PDPA)'}</h2>
+    <ul className="pdpa-list">{items.map(([th, eng]) => <li key={th}>{en ? eng : th}</li>)}</ul>
+  </>;
+}
 
 function ProfileStep(props: {
   busy: boolean;
@@ -27,6 +46,7 @@ function ProfileStep(props: {
   const [room, setRoom] = useState('');
   const [building, setBuilding] = useState<Building>('A');
   const [consent, setConsent] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
 
   return (
     <form
@@ -49,14 +69,22 @@ function ProfileStep(props: {
         ))}
       </div>
       <p className="note">{en ? 'This is your default pickup location. You can change it for each order.' : 'ใช้เป็นจุดวางของตั้งต้นตอนสั่ง เปลี่ยนได้ทุกครั้ง'}</p>
-      <label className="radio" style={{ alignItems: 'flex-start', marginTop: 14 }}>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ marginTop: 3 }} />
-        <span style={{ fontSize: 14 }}>
+      <div className="pdpa-consent">
+        <input id="pdpa-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+        <label htmlFor="pdpa-consent">
+          {en ? 'I accept the ' : 'ข้าพเจ้ายอมรับ '}
+          <button type="button" className="pdpa-link" onClick={(e) => { e.preventDefault(); setPolicyOpen(true); }}>(PDPA)</button>
           {en
-            ? 'I agree to the privacy policy. For dispute and fraud checks, payment slips are kept for 1 year, and if I delete my profile, my phone number, room, contact and payout details and trade history are kept for admins for 1 year after deletion.'
-            : 'ยอมรับนโยบายความเป็นส่วนตัว และยินยอมให้เก็บสลิปโอนเงินไว้ 1 ปี และหากลบโปรไฟล์ ระบบจะเก็บเบอร์โทร ห้อง ข้อมูลติดต่อ บัญชีรับเงิน และประวัติซื้อขายไว้ให้แอดมินตรวจสอบอีก 1 ปีหลังลบ เพื่อใช้ตรวจสอบข้อพิพาทหรือการโกง'}
-        </span>
-      </label>
+            ? ` and consent to ${CONDO_APP_EN} collecting, using and disclosing my personal data to provide the service and prevent fraud.`
+            : ' และยินยอมให้ตลาดลูกบ้านเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลของข้าพเจ้าเพื่อการให้บริการและป้องกันการโกง'}
+        </label>
+      </div>
+      <Sheet open={policyOpen} onClose={() => setPolicyOpen(false)}>
+        <PdpaDetails en={en} />
+        <button type="button" className="btn y" style={{ width: '100%', marginTop: 12 }} onClick={() => { setConsent(true); setPolicyOpen(false); }}>
+          {en ? 'I accept' : 'ยอมรับ'}
+        </button>
+      </Sheet>
       <button className="btn y" disabled={props.busy || !consent}>
         {props.busy ? (en ? 'Creating account…' : 'กำลังสมัคร…') : (en ? 'Start using Talat Luk Baan' : 'เริ่มใช้ ตลาดลูกบ้าน')}
       </button>
