@@ -7,6 +7,7 @@ import { apiUrl, fetchBlob } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { setConfirmImpl, setNoticeImpl, setToastImpl, type ConfirmOptions, type Notice } from '../lib/hooks';
+import { useGoBack } from '../lib/goBack';
 import { compressImage } from '../lib/image';
 import { useUnreadCount } from '../lib/inbox';
 import { Ic } from '../ix/icons';
@@ -17,11 +18,11 @@ import { TabBar, useNewSalesCount, useToPayCount, useUnreadChats } from './TabBa
 export const Money = ({ satang }: { satang: number }) => <>{formatBaht(satang)}</>;
 
 export function TopBar({ title, back = true, right }: { title?: ReactNode; back?: boolean; right?: ReactNode }) {
-  const nav = useNavigate();
+  const goBack = useGoBack();
   return (
     <div className="bar">
       {back && (
-        <button className="ib" aria-label="กลับ" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))}>
+        <button className="ib" aria-label="กลับ" onClick={goBack}>
           <IconBack />
         </button>
       )}
