@@ -20,7 +20,7 @@ export async function runJobs(deps: { db: Db; storage: Storage; cipher: FieldCip
   for (const chat of expiredChats) if (chat.photoKey) await storage.remove(chat.photoKey);
   const chats = await db.chatMessage.deleteMany({ where: { id: { in: expiredChats.map((x) => x.id) } } });
 
-  // 3. Slips are deleted 1 year after the order ends (decision #15).
+  // 3. Slips are deleted 3 months after the order ends (decision #15, shortened from 1 year).
   const expiredSlips = await db.payment.findMany({ where: { retainUntil: { lte: now }, slipKeyEnc: { not: null } }, select: { id: true, slipKeyEnc: true } });
   for (const p of expiredSlips) {
     await storage.remove(cipher.decrypt(p.slipKeyEnc!).split('|')[0]!);

@@ -74,15 +74,15 @@ describe('phone OTP before selling, opening a shop or ordering food', () => {
 describe('THSMS sender', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('posts the code to THSMS with the token and the local number', async () => {
+  it('posts the code to thsms.org with the API key and the local number', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     await new ThsmsSms('tok', 'TalatLB').sendOtp('+66812345678', '123456');
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://thsms.com/api/send-sms');
-    expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok');
+    expect(url).toBe('https://api.thsms.org/v1/sms/send');
+    expect((init.headers as Record<string, string>)['x-api-key']).toBe('tok');
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ sender: 'TalatLB', msisdn: ['0812345678'] });
+    expect(body).toMatchObject({ sender: 'TalatLB', recipients: ['0812345678'], type: 'superfast' });
     expect(body.message).toContain('123456');
   });
 

@@ -93,7 +93,7 @@ pnpm dev
 | Seller | Open shop instantly, normal vs pre-order mode (one at a time, locked while a round has orders), open/busy/paused, new/cooking/awaiting-pay/done tabs with 5-min countdown, prep-time chips, drop with photo + slot, slip check + confirm, Add Menu with photo and option-group templates, sold out today/indefinite, import menu from an OpenChat post, rounds (limits, kitchen sheet, notify everyone to pay in one tap), POS summary with chase list, pagination and CSV, OpenChat invite text |
 | Admin | System health today, reports, suspend/unsuspend, hide listings/menus, GP per shop, audit log, full phone and slip view with a logged reason |
 
-Background jobs (every minute in the API process): auto-cancel orders not accepted in 15 minutes, close rounds at cut-off, hard-delete chat 12h after an order ends, delete slips and audit rows after 1 year.
+Background jobs (every minute in the API process): auto-cancel orders not accepted in 15 minutes, close rounds at cut-off, hard-delete chat 12h after an order ends, delete slips 3 months after the order ends and audit rows after 1 year.
 
 ## Not in MVP1 yet
 
