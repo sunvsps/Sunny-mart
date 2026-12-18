@@ -192,6 +192,8 @@ export function LoginPage() {
   const [resendIn, setResendIn] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** A plain success line, e.g. after a new password was set. */
+  const [info, setInfo] = useState('');
   const params = new URLSearchParams(location.search);
   useEffect(() => rememberAfterLogin((location.state as { from?: unknown } | null)?.from), [location.state]);
   const lineStatus = params.get('line');
@@ -221,7 +223,7 @@ export function LoginPage() {
   }, [lineStatus]);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setInfo('');
     try { await fn(); }
     catch (e) { setError(e instanceof ApiFailure ? e.message : en ? 'Something went wrong. Please try again.' : 'ระบบขัดข้อง กรุณาลองใหม่'); }
     finally { setBusy(false); }
@@ -232,7 +234,7 @@ export function LoginPage() {
     setEmail(target); setCode(''); setDevCode(res.devCode); setResendIn(res.resendInSeconds);
     setStep(reset ? 'resetCode' : 'otp');
   });
-  const switchStep = (next: typeof step) => { setError(''); setCode(''); setDevCode(undefined); setPassword(''); setStep(next); };
+  const switchStep = (next: typeof step) => { setError(''); setInfo(''); setCode(''); setDevCode(undefined); setPassword(''); setStep(next); };
   const submitLogin = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => complete(await api<OtpVerifyResponse>('/auth/password/login', { body: { email, password } }, false)));
@@ -304,6 +306,7 @@ export function LoginPage() {
           else void run(async () => {
             await api('/auth/password/reset/verify', { body: { email, code, password } }, false);
             switchStep('login');
+            setInfo(en ? 'Password changed. Log in with your new password.' : 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย');
           });
         }}>
           <label htmlFor="email-otp">OTP</label>
@@ -320,6 +323,7 @@ export function LoginPage() {
           signIn(res, res.me);
         })} />}
         {step !== 'login' && <button type="button" className="login-text-link" onClick={() => switchStep('login')}>{en ? 'Back to log in' : 'กลับเข้าสู่ระบบ'}</button>}
+        {info && !error && <div className="ban ok" role="status">{info}</div>}
         {(error || lineStatus === 'error') && <div className="ban" role="alert">{error || lineFailure || (en ? 'LINE login failed. Please try again.' : 'เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่')}</div>}
       </section>
       </div>

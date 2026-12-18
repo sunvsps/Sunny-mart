@@ -213,6 +213,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         listing: { select: { id: true, title: true, status: true, seller: person } },
         post: { select: { id: true, title: true, deletedAt: true, author: person } },
         booking: { select: { id: true, number: true, status: true, buyer: person, provider: { select: { name: true, owner: person } } } },
+        menuItem: { select: { id: true, name: true, archivedAt: true, shop: { select: { id: true, name: true, owner: person } } } },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -224,6 +225,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         : r.listing ? r.listing.seller
         : r.post ? r.post.author
         : r.booking ? (r.booking.buyer.id === r.reporterId ? r.booking.provider.owner : r.booking.buyer)
+        : r.menuItem ? r.menuItem.shop.owner
         : null;
       return {
         id: r.id, reason: r.reason, detail: r.detail, evidence: r.evidence, status: r.status, result: r.result,
@@ -232,6 +234,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         listing: r.listing && { id: r.listing.id, title: r.listing.title, status: r.listing.status },
         post: r.post && { id: r.post.id, title: r.post.title, deletedAt: r.post.deletedAt, hidden: !!r.post.deletedAt },
         booking: r.booking && { id: r.booking.id, number: r.booking.number, status: r.booking.status, providerName: r.booking.provider.name },
+        menuItem: r.menuItem && { id: r.menuItem.id, name: r.menuItem.name, archived: !!r.menuItem.archivedAt, shopId: r.menuItem.shop.id, shopName: r.menuItem.shop.name },
       };
     });
   });

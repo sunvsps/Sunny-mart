@@ -2,10 +2,12 @@ import type { Me, OtpRequestResponse } from '@sunnymart/shared';
 import { useEffect, useState } from 'react';
 import { api, ApiFailure } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useAction } from '../lib/hooks';
+import { useAction, useResendTimer } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { askForPhone, PHONE_REQUIRED_EVENT, takePendingPhoneRequest } from '../lib/phone-required';
 import { Sheet } from '../ix/kit';
+
+const linkStyle = { border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' } as const;
 
 /** Returns false and opens the phone OTP sheet when this resident still has to verify a phone. */
 export function usePhoneGate() {
@@ -40,6 +42,7 @@ export function PhoneVerifySheet() {
   const [code, setCode] = useState('');
   const [dev, setDev] = useState<string | undefined>();
   const [err, setErr] = useState('');
+  const resend = useResendTimer();
 
   useEffect(() => {
     const show = () => {
@@ -58,6 +61,8 @@ export function PhoneVerifySheet() {
   if (!me || !open) return null;
   const smsOff = me.otpChannels?.sms === false;
   const close = () => setOpen(false);
+  const target = phone.replace(/\D/g, '');
+  const waitFor = resend.left(target);
 
   const send = () => {
     if (phone.replace(/\D/g, '').length < 9) {
@@ -66,6 +71,7 @@ export function PhoneVerifySheet() {
     }
     run(async () => {
       const r = await api<OtpRequestResponse>('/me/phone/request', { body: { phone } });
+      resend.start(target, r.resendInSeconds);
       setCode('');
       setDev(r.devCode);
       setErr('');
@@ -96,8 +102,8 @@ export function PhoneVerifySheet() {
             err && <p className="otp-err" role="alert">{err}</p>
           )}
           <br />
-          <button className="btn y" disabled={busy || smsOff} onClick={send}>
-            {L('ส่งรหัส OTP', 'Send OTP')}
+          <button className="btn y" disabled={busy || smsOff || waitFor > 0} onClick={send}>
+            {waitFor > 0 ? L(`ขอรหัสใหม่ได้ใน ${waitFor} วินาที`, `Resend in ${waitFor}s`) : L('ส่งรหัส OTP', 'Send OTP')}
           </button>
         </>
       ) : (
@@ -109,8 +115,12 @@ export function PhoneVerifySheet() {
           <input className="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setErr(''); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} aria-label="OTP" />
           {err && <p className="otp-err" role="alert">{err}</p>}
           <p className="hint">
-            <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy} onClick={() => { setErr(''); setStep(1); }}>
-              {L('แก้เบอร์ / ขอรหัสใหม่', 'Change number / resend')}
+            <button type="button" style={linkStyle} disabled={busy || waitFor > 0} onClick={send}>
+              {waitFor > 0 ? L(`ขอรหัสใหม่ได้ใน ${waitFor} วินาที`, `Resend in ${waitFor}s`) : L('ส่งรหัสอีกครั้ง', 'Resend code')}
+            </button>
+            {' · '}
+            <button type="button" style={linkStyle} disabled={busy} onClick={() => { setErr(''); setStep(1); }}>
+              {L('แก้เบอร์', 'Change number')}
             </button>
           </p>
           {dev && (

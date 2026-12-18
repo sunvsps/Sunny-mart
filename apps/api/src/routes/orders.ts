@@ -394,11 +394,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       bankAccountNumber: z.string().trim().max(40).optional(),
       instructions: z.string().trim().max(300).optional(),
     }).parse(Object.fromEntries(Object.entries(fields).filter(([key]) => !['slot', 'handover', 'meetPlace', 'meetAt'].includes(key)))) : null;
-    const key = file ? await storage.put('private', file.ext, file.data) : null;
     const now = new Date();
     const free = o.totalSatang <= 0;
     const requestPay = !o.roundId && !free; // rounds notify everyone in one tap later; free orders never ask
     const paymentInfo = o.listingId || free ? null : await paymentInfoOf(o);
+    // Stored only once every check above passed; removed again if the transaction below is refused.
+    const key = file ? await storage.put('private', file.ext, file.data) : null;
     await db.$transaction(async (tx) => {
       // Only from 'accepted': a double tap, or a buyer cancelling a round order meanwhile, must not be overwritten.
       const dropped = await tx.order.updateMany({
@@ -442,6 +443,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       } else if (free) await freePayment(tx, o.id);
       else if (paymentInfo) await ensurePayment(tx, o, paymentInfo);
       await maybeComplete(tx, o.id);
+    }).catch(async (err) => {
+      if (key) await storage.remove(key).catch((e) => req.log.warn({ err: e }, 'could not remove unused drop photo'));
+      throw err;
     });
     await logStatus(req, o, 'order.drop', { status: 'dropped', slot, ...(meet ? { handover: 'meet' } : {}) });
     // Rounds tell everyone to pay in one tap later (see notify-pay); a normal order asks right away.
@@ -533,6 +537,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     await db.payment.update({
       where: { orderId: o.id },
       data: { slipKeyEnc: cipher.encrypt(`${key}|${file!.ext}`), status: 'slip_uploaded' },
+    }).catch(async (err) => {
+      await storage.remove(key).catch((e) => req.log.warn({ err: e }, 'could not remove unused slip'));
+      throw err;
     });
     await db.order.update({ where: { id: o.id }, data: { slipAt: new Date() } });
     if (old) await storage.remove(cipher.decrypt(old).split('|')[0]!);
@@ -653,14 +660,15 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         reason: z.enum(Object.keys(REPORT_REASONS) as [keyof typeof REPORT_REASONS]),
         detail: z.string().trim().max(1000).nullish(),
       })
-      .refine((b) => b.orderId || b.listingId || b.postId || b.bookingId, 'ต้องระบุรายการที่ต้องการแจ้ง')
+      .refine((b) => b.orderId || b.listingId || b.postId || b.bookingId || b.shopItemId, 'ต้องระบุรายการที่ต้องการแจ้ง')
       .parse(req.body);
     if (body.orderId) await loadOrder(req, body.orderId);
     if (body.listingId && !(await db.listing.findFirst({ where: { id: body.listingId, condoId: req.user!.condoId } }))) throw notFound();
     if (body.postId && !(await db.post.findFirst({ where: { id: body.postId, deletedAt: null, author: { condoId: req.user!.condoId } } }))) throw notFound();
+    if (body.shopItemId && !(await db.menuItem.findFirst({ where: { id: body.shopItemId, shop: { condoId: req.user!.condoId } } }))) throw notFound();
     if (body.bookingId && !(await db.booking.findFirst({ where: { id: body.bookingId, OR: [{ buyerId: req.user!.id }, { provider: { ownerId: req.user!.id } }] } }))) throw notFound();
     const report = await db.report.create({
-      data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, postId: body.postId ?? null, bookingId: body.bookingId ?? null, reason: body.reason, detail: body.detail ?? null },
+      data: { reporterId: req.user!.id, orderId: body.orderId ?? null, listingId: body.listingId ?? null, postId: body.postId ?? null, bookingId: body.bookingId ?? null, menuItemId: body.shopItemId ?? null, reason: body.reason, detail: body.detail ?? null },
     });
     const admins = await db.user.findMany({ where: { condoId: req.user!.condoId, role: 'admin', status: 'active' }, select: { id: true } });
     await Promise.all(admins.map(a => notify(db, { userId: a.id, kind: 'report_new', title: 'มีเรื่องร้องเรียนใหม่', body: 'มีลูกบ้านส่งเรื่องให้ตรวจสอบ', href: '/admin' })));

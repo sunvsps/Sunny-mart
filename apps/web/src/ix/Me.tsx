@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiFailure, upload } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { toast, useAction, useApi } from '../lib/hooks';
+import { toast, useAction, useApi, useResendTimer } from '../lib/hooks';
 import { useLang } from '../lib/lang';
 import { InstallApp } from '../components/InstallApp';
 import { NotificationSettings } from './NotificationSettings';
@@ -27,17 +27,21 @@ export function MePage() {
   const [code, setCode] = useState('');
   /** The last error for the phone/email sheet, shown inside it so it never goes unseen. */
   const [otpErr, setOtpErr] = useState('');
+  const resend = useResendTimer();
   const reports = useApi<ReportRow[]>('/my/reports', { pollMs: 30_000 });
   const trust = useApi<Trust>('/me/trust', { pollMs: 60_000 });
   const paymentSettings = useApi<PaymentSettings>('/me/payment-settings', { quiet: true });
   const myShop = useApi<{ name: string }>('/my/shop', { quiet: true }); // No shop yet is normal here, not an error
   if (!me) return null;
   const channelOff = Boolean(otp && me.otpChannels && !me.otpChannels[otp.k === 'email' ? 'email' : 'sms']);
+  const otpTarget = (o: Otp) => `${o.k}:${o.k === 'email' ? o.v.trim().toLowerCase() : o.v.replace(/\D/g, '')}`;
+  const waitFor = otp ? resend.left(otpTarget(otp)) : 0;
 
   const sendOtp = () =>
     run(async () => {
       const o = otp!;
       const r = await api<OtpRequestResponse>(`/me/${o.k}/request`, { body: o.k === 'email' ? { email: o.v } : { phone: o.v } });
+      resend.start(otpTarget(o), r.resendInSeconds);
       setCode('');
       setOtpErr('');
       setOtp({ ...o, step: 2, dev: r.devCode });
@@ -236,14 +240,14 @@ export function MePage() {
             <br />
             <button
               className="btn y"
-              disabled={busy || channelOff}
+              disabled={busy || channelOff || waitFor > 0}
               onClick={() => {
                 const ok = otp.k === 'email' ? /^\S+@\S+\.\S+$/.test(otp.v.trim()) : otp.v.replace(/\D/g, '').length >= 9;
                 if (!ok) setOtpErr(otp.k === 'email' ? L('รูปแบบอีเมลไม่ถูกต้อง', 'Invalid email address') : L('เบอร์มือถือไม่ถูกต้อง', 'Invalid mobile number'));
                 else void sendOtp();
               }}
             >
-              {L('ส่งรหัส OTP', 'Send OTP')}
+              {waitFor > 0 ? L(`ขอรหัสใหม่ได้ใน ${waitFor} วินาที`, `Resend in ${waitFor}s`) : L('ส่งรหัส OTP', 'Send OTP')}
             </button>
           </>
         ) : otp ? (
@@ -254,7 +258,15 @@ export function MePage() {
             </p>
             <input className="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" value={code} onChange={(e) => { setOtpErr(''); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); }} aria-label="OTP" />
             {otpErr && <p className="otp-err" role="alert">{otpErr}</p>}
-            <p className="hint">{L('ส่งใหม่ได้ใน 60 วินาที', 'Resend in 60s')}</p>
+            <p className="hint">
+              <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy || waitFor > 0} onClick={() => void sendOtp()}>
+                {waitFor > 0 ? L(`ขอรหัสใหม่ได้ใน ${waitFor} วินาที`, `Resend in ${waitFor}s`) : L('ส่งรหัสอีกครั้ง', 'Resend code')}
+              </button>
+              {' · '}
+              <button type="button" style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} disabled={busy} onClick={() => { setOtpErr(''); setOtp({ ...otp, step: 1 }); }}>
+                {otp.k === 'email' ? L('แก้อีเมล', 'Change email') : L('แก้เบอร์', 'Change number')}
+              </button>
+            </p>
             {otp.dev && (
               <button className="btn demo" onClick={() => setCode(otp.dev!)}>
                 {L('โหมดทดสอบ: ใส่รหัส', 'Test mode: fill code')} {otp.dev}

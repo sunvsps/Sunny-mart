@@ -203,3 +203,24 @@ export const confirmDialog: ConfirmFn = (o) =>
 export const setConfirmImpl = (fn: ConfirmFn | null) => {
   confirmImpl = fn;
 };
+
+/** Seconds left from `until` (ms since epoch), never below 0. */
+export const secondsLeft = (until: number, now = Date.now()) => Math.max(0, Math.ceil((until - now) / 1000));
+
+/**
+ * The OTP resend wait, per target (a phone or email), so the button can count down instead of
+ * letting the resident hit the server's "try again in N seconds". A different target is not held back.
+ */
+export function useResendTimer() {
+  const [wait, setWait] = useState<{ target: string; until: number } | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setInterval(() => (Date.now() >= wait.until ? setWait(null) : tick((n) => n + 1)), 1000);
+    return () => clearInterval(timer);
+  }, [wait]);
+  return {
+    left: (target: string) => (wait && wait.target === target ? secondsLeft(wait.until) : 0),
+    start: (target: string, seconds: number) => setWait({ target, until: Date.now() + seconds * 1000 }),
+  };
+}
