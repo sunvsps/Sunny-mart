@@ -1,9 +1,9 @@
 import { LISTING_MAX_PHOTOS } from '@sunnymart/shared';
 import { useRef, useState } from 'react';
-import { Cropper } from '../ix/kit';
 import { Ic } from '../ix/icons';
 import { apiUrl } from '../lib/api';
 import { compressImage } from '../lib/image';
+import { PhotoEditor } from './PhotoEditor';
 
 /** A photo already saved on a listing has only `url`; a new one also has the blob still to upload. */
 export type ListingPhoto = { url: string; blob?: Blob };
@@ -12,13 +12,13 @@ const srcOf = (p: ListingPhoto) => (p.blob ? p.url : apiUrl(p.url));
 
 /**
  * Listing photos, picked several at once from the phone's photo library (or taken with the camera).
- * The first photo is the cover; tap another to make it the cover, × removes one, ✎ crops a new one.
+ * The first photo is the cover; tap another to make it the cover, × removes one, ✎ opens the editor (crop, rotate, square).
  */
 export function ListingPhotos({ photos, onChange, max = LISTING_MAX_PHOTOS }: { photos: ListingPhoto[]; onChange: (next: ListingPhoto[]) => void; max?: number }) {
   const input = useRef<HTMLInputElement>(null);
   const [preparing, setPreparing] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
-  const [cropAt, setCropAt] = useState<number | null>(null);
+  const [edit, setEdit] = useState<{ at: number; src: string } | null>(null);
   const left = max - photos.length;
   const pick = () => {
     setNotice(null);
@@ -44,6 +44,18 @@ export function ListingPhotos({ photos, onChange, max = LISTING_MAX_PHOTOS }: { 
     const gone = photos[i];
     if (gone?.blob) URL.revokeObjectURL(gone.url);
     onChange(photos.filter((_, j) => j !== i));
+  };
+  const openEditor = async (i: number) => {
+    const p = photos[i];
+    if (!p) return;
+    if (p.blob) return setEdit({ at: i, src: p.url });
+    // A photo already on the listing: edit a local copy, so the canvas can read it.
+    try {
+      const blob = await fetch(apiUrl(p.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('load'))));
+      setEdit({ at: i, src: URL.createObjectURL(blob) });
+    } catch {
+      setNotice('โหลดรูปนี้มาแก้ไม่ได้ ลองใหม่อีกครั้ง');
+    }
   };
   const makeCover = (i: number) => {
     if (i === 0) return;
@@ -79,7 +91,7 @@ export function ListingPhotos({ photos, onChange, max = LISTING_MAX_PHOTOS }: { 
                 {i === 0 && <span className="lp-badge">รูปหลัก</span>}
               </button>
               <button type="button" className="lp-x" onClick={() => remove(i)} aria-label={`ลบรูปที่ ${i + 1}`}><Ic n="x" /></button>
-              {p.blob && <button type="button" className="lp-crop" onClick={() => setCropAt(i)} aria-label={`ครอปรูปที่ ${i + 1}`}>✎</button>}
+              <button type="button" className="lp-crop" onClick={() => void openEditor(i)} aria-label={`แก้ไขรูปที่ ${i + 1}`}>✎</button>
             </div>
           ))}
           {Array.from({ length: preparing }, (_, i) => <div key={`prep-${i}`} className="lp-item lp-prep" aria-hidden="true" />)}
@@ -97,16 +109,19 @@ export function ListingPhotos({ photos, onChange, max = LISTING_MAX_PHOTOS }: { 
       </p>
       {preparing > 0 && <p className="lp-meta" role="status">กำลังเตรียม {preparing} รูป…</p>}
       {notice && <p className="lp-notice" role="status">{notice}</p>}
-      {cropAt !== null && photos[cropAt]?.blob && (
-        <Cropper
-          src={photos[cropAt]!.url}
-          ratios={[[1, '1:1']]}
-          onCancel={() => setCropAt(null)}
+      {edit && (
+        <PhotoEditor
+          src={edit.src}
+          onCancel={() => {
+            if (!photos[edit.at]?.blob) URL.revokeObjectURL(edit.src);
+            setEdit(null);
+          }}
           onDone={(blob, url) => {
-            const old = photos[cropAt]!;
-            URL.revokeObjectURL(old.url);
-            onChange(photos.map((p, j) => (j === cropAt ? { blob, url } : p)));
-            setCropAt(null);
+            const old = photos[edit.at];
+            if (old?.blob) URL.revokeObjectURL(old.url);
+            else URL.revokeObjectURL(edit.src);
+            onChange(photos.map((p, j) => (j === edit.at ? { blob, url } : p)));
+            setEdit(null);
           }}
         />
       )}
