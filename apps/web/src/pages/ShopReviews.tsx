@@ -19,7 +19,7 @@ function relativeDate(value: string) {
 export function ShopReviewsPage() {
   const { id } = useParams();
   const [filter, setFilter] = useState<RatingFilter>('all');
-  const shop = useApi<ShopDetailDto>(`/shops/${id}`);
+  const shop = useApi<ShopDetailDto>(`/shops/${id}`, { quiet: true });
   const reviews = useApi<ShopDetailDto['reviews']>(`/shops/${id}/reviews`);
   const counts = useMemo(() => [5, 4, 3, 2, 1].map((rating) => reviews.data?.filter((r) => r.rating === rating).length ?? 0), [reviews.data]);
   const average = shop.data?.rating?.avg ?? (reviews.data?.length ? reviews.data.reduce((sum, review) => sum + review.rating, 0) / reviews.data.length : 0);

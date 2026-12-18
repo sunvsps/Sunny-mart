@@ -15,7 +15,7 @@ export function Services() {
   const { L } = useLang();
   const [cat, choose] = useState(''),
     [q, set] = useState('');
-  const { data, error } = useApi<ProviderCardDto[]>('/services');
+  const { data, error } = useApi<ProviderCardDto[]>('/services', { quiet: true });
   const rows = data?.filter(
     (p) => (!cat || p.category === cat) && [p.name, p.description, ...p.packages.map((x) => x.name)].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
   );
@@ -40,7 +40,7 @@ export function Provider() {
     { me } = useAuth(),
     nav = useNavigate();
   const { add } = useBasket<Line>('svc');
-  const { data, error } = useApi<ProviderCardDto[]>('/services');
+  const { data, error } = useApi<ProviderCardDto[]>('/services', { quiet: true });
   const p = data?.find((v) => v.id === id);
   return (
     <Ix>
@@ -82,7 +82,7 @@ export function ServiceCart() {
     { L } = useLang(),
     { busy, run } = useAction(),
     nav = useNavigate();
-  const providers = useApi<ProviderCardDto[]>('/services');
+  const providers = useApi<ProviderCardDto[]>('/services', { quiet: true });
   return (
     <SectionPage section="svc" title={L('รถเข็นบริการ', 'Service cart')} back="/svc">
       {providers.error}
@@ -180,7 +180,7 @@ function Booking({ b, seller = false, reload }: { b: BookingDto; seller?: boolea
 export function BookingDetail() {
   const { id } = useParams(),
     { L } = useLang();
-  const { data, error, reload } = useApi<BookingDto[]>('/my/bookings?scope=buyer', { pollMs: 10000 });
+  const { data, error, reload } = useApi<BookingDto[]>('/my/bookings?scope=buyer', { pollMs: 10000, quiet: true });
   const b = data?.find((x) => x.id === id);
   return (
     <Ix>
@@ -196,8 +196,8 @@ export function BookingDetail() {
 export function MyService() {
   const { me } = useAuth(),
     { L } = useLang();
-  const providers = useApi<ProviderCardDto[]>('/services');
-  const { data, error, reload } = useApi<BookingDto[]>('/my/bookings?scope=seller', { pollMs: 15000 });
+  const providers = useApi<ProviderCardDto[]>('/services', { quiet: true });
+  const { data, error, reload } = useApi<BookingDto[]>('/my/bookings?scope=seller', { pollMs: 15000, quiet: true });
   const mine = providers.data?.find((p) => p.owner.id === me?.id);
   const [edit, set] = useState(false);
   return (
