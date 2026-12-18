@@ -87,6 +87,8 @@ export const meSchema = z.object({
   mustVerifyPhone: z.boolean(),
   /** Verified email, or null when the resident never added one. */
   email: z.string().nullable(),
+  /** Whether a code can be sent by SMS / email right now. Optional so older API builds still parse. */
+  otpChannels: z.object({ sms: z.boolean(), email: z.boolean() }).optional(),
   avatarUrl: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;

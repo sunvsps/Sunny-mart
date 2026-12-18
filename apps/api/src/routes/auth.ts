@@ -23,7 +23,7 @@ import { hmac } from '../lib/crypto.js';
 import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.js';
 import { adminAccounts } from '../lib/admin-accounts.js';
 import { verifyTotp } from '../lib/totp.js';
-import { otpService } from '../lib/otp.js';
+import { channelUnavailable, otpService } from '../lib/otp.js';
 import { verifyGoogleCredential } from '../lib/google.js';
 import { hashPassword, validPassword, verifyPassword } from '../lib/password.js';
 import { exchangeLineCode, LineLoginError, lineAuthorizeUrl, newLineState } from '../lib/line.js';
@@ -175,8 +175,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post('/password/reset/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     assertBrowserOrigin(req.headers.origin);
     const { email } = emailOtpRequestBody.parse(req.body);
-    const code = await otp.issue(resetKey(email));
-    await mail.sendOtp(email, code);
+    if (!mail.enabled) throw channelUnavailable('email', 'password_reset', email, req.log);
+    const code = await otp.send(resetKey(email), { channel: 'email', purpose: 'password_reset', target: email, deliver: (c) => mail.sendOtp(email, c), log: req.log });
     return { expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_SECONDS, ...(mail.exposesCode ? { devCode: code } : {}) };
   });
 
@@ -213,8 +213,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post('/email/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     assertBrowserOrigin(req.headers.origin);
     const { email } = emailOtpRequestBody.parse(req.body);
-    const code = await otp.issue(emailKey(email));
-    await mail.sendOtp(email, code);
+    if (!mail.enabled) throw channelUnavailable('email', 'email_login', email, req.log);
+    const code = await otp.send(emailKey(email), { channel: 'email', purpose: 'email_login', target: email, deliver: (c) => mail.sendOtp(email, c), log: req.log });
     return { expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_SECONDS, ...(mail.exposesCode ? { devCode: code } : {}) };
   });
 
@@ -261,8 +261,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post('/otp/request', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
     requireLegacyPhoneLogin();
     const { phone } = otpRequestBody.parse(req.body);
-    const code = await otp.issue(phoneHash(phone));
-    await sms.sendOtp(phone, code);
+    if (!sms.enabled) throw channelUnavailable('sms', 'login', phone, req.log);
+    const code = await otp.send(phoneHash(phone), { channel: 'sms', purpose: 'login', target: phone, deliver: (c) => sms.sendOtp(phone, c), log: req.log });
     const res: OtpRequestResponse = { expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_SECONDS };
     if (sms.exposesCode) res.devCode = code;
     return res;
